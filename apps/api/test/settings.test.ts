@@ -1,0 +1,117 @@
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { beforeAll, describe, expect, it } from 'vitest';
+import * as schema from '../src/db/schema';
+import type { Database } from '../src/db/client';
+import { AuditService } from '../src/modules/platform/audit.service';
+import { IdentityAdminService } from '../src/modules/identity/identity-admin.service';
+
+const db = drizzle(new PGlite(), { schema }) as unknown as Database;
+const audit = new AuditService(db);
+const identity = new IdentityAdminService(db, audit);
+let tenantAId = '';
+let tenantBId = '';
+const actorId = randomUUID();
+
+let permissionA = '';
+let permissionB = '';
+
+beforeAll(async () => {
+  await db.execute(sql`set row_security = off`);
+  await migrate(db as never, { migrationsFolder: path.resolve(__dirname, '../migrations') });
+  const [tA] = await db.insert(schema.tenant).values({ tenantCode: 'STA', tenantName: '设置租户A' }).returning();
+  const [tB] = await db.insert(schema.tenant).values({ tenantCode: 'STB', tenantName: '设置租户B' }).returning();
+  tenantAId = tA.id;
+  tenantBId = tB.id;
+  const [pA] = await db.insert(schema.permission).values({ permissionCode: 'test:alpha:view', permissionName: 'Alpha 查看', moduleCode: 'test' }).returning();
+  const [pB] = await db.insert(schema.permission).values({ permissionCode: 'test:beta:manage', permissionName: 'Beta 管理', moduleCode: 'test' }).returning();
+  permissionA = pA.id;
+  permissionB = pB.id;
+});
+
+describe('系统设置：角色权限与审计查询', () => {
+  it('新建角色、配置权限、读取权限、审计留痕', async () => {
+    const created = await identity.createRole(tenantAId, actorId, { roleCode: 'SALES_MGR', roleName: '销售经理' }, {});
+    expect(created.roleCode).toBe('SALES_MGR');
+    await expect(identity.createRole(tenantAId, actorId, { roleCode: 'SALES_MGR', roleName: '重复' }, {})).rejects.toMatchObject({ status: 409 });
+    const saved = await identity.setRolePermissions(tenantAId, actorId, created.id, { permissionIds: [permissionA, permissionB] }, {});
+    expect(saved.permissionCount).toBe(2);
+    const got = await identity.getRolePermissions(tenantAId, created.id);
+    expect(got.permissionIds.sort()).toEqual([permissionA, permissionB].sort());
+    const perms = await identity.listPermissions();
+    expect(perms.length).toBeGreaterThanOrEqual(2);
+    const roles = await identity.listRoles(tenantAId);
+    expect(roles.find((r) => r.id === created.id)?.permissionCount).toBe(2);
+  });
+
+  it('系统内置角色权限不可修改；错误权限 ID 被拒', async () => {
+    const [sys] = await db.insert(schema.role).values({ tenantId: tenantAId, roleCode: 'ADMIN', roleName: '管理员', isSystem: true }).returning();
+    await expect(identity.setRolePermissions(tenantAId, actorId, sys.id, { permissionIds: [permissionA] }, {})).rejects.toMatchObject({ status: 400 });
+    const role = await identity.createRole(tenantAId, actorId, { roleCode: 'TEMP', roleName: '临时角色' }, {});
+    await expect(identity.setRolePermissions(tenantAId, actorId, role.id, { permissionIds: [randomUUID()] }, {})).rejects.toMatchObject({ status: 400 });
+    expect((await identity.getRolePermissions(tenantBId, role.id).catch((e) => e)).status).toBe(404);
+  });
+
+  it('审计日志按租户过滤、按关键字搜索、可按动作回查', async () => {
+    await db.transaction(async (tx) => {
+      await audit.record(tx as unknown as Database, {
+        tenantId: tenantAId,
+        userId: actorId,
+        action: 'test.sample.action',
+        resourceType: 'sample',
+        resourceId: 'res-1',
+        payload: { foo: 'bar' },
+      });
+    });
+    const listA = await audit.listEvents(tenantAId, { page: 1, size: 20, keyword: 'sample' });
+    expect(listA.total).toBeGreaterThanOrEqual(1);
+    expect(listA.items.some((e) => e.action === 'test.sample.action')).toBe(true);
+    const listB = await audit.listEvents(tenantBId, { page: 1, size: 20, keyword: 'sample' });
+    expect(listB.total).toBe(0);
+  });
+
+  it('角色可重命名与删除；已分配用户的角色不可删；系统内置角色不可改删；返回用户数', async () => {
+    const role = await identity.createRole(tenantAId, actorId, { roleCode: 'OPS_VIEW', roleName: '运营查看' }, {});
+    const updated = await identity.updateRole(tenantAId, actorId, role.id, { roleName: '运营专员' }, {});
+    expect(updated.roleName).toBe('运营专员');
+
+    const [sys] = await db.insert(schema.role).values({ tenantId: tenantAId, roleCode: 'SYS_LOCK', roleName: '系统锁定角色', isSystem: true }).returning();
+    await expect(identity.updateRole(tenantAId, actorId, sys.id, { roleName: '改' }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(identity.deleteRole(tenantAId, actorId, sys.id, {})).rejects.toMatchObject({ status: 400 });
+
+    const user = await identity.createUser(tenantAId, actorId, {
+      loginName: 'ops_user', displayName: '运营用户', password: 'Passw0rd!', roleIds: [role.id],
+    }, {});
+    const roles = await identity.listRoles(tenantAId);
+    expect(roles.find((r) => r.id === role.id)).toMatchObject({ permissionCount: 0, userCount: 1 });
+    await expect(identity.deleteRole(tenantAId, actorId, role.id, {})).rejects.toMatchObject({ status: 409 });
+
+    await identity.updateUser(tenantAId, actorId, user.id, { roleIds: [] }, {});
+    await identity.deleteRole(tenantAId, actorId, role.id, {});
+    expect((await identity.listRoles(tenantAId)).some((r) => r.id === role.id)).toBe(false);
+  });
+
+  it('不能修改当前登录账号的角色；最后一名启用管理员不可停用或被撤销 ADMIN 角色', async () => {
+    const [adminRole] = await db.select().from(schema.role).where(eq(schema.role.roleCode, 'ADMIN')).limit(1);
+    expect(adminRole).toBeTruthy();
+    const u1 = await identity.createUser(tenantAId, actorId, {
+      loginName: 'admin_one', displayName: '管理员一', password: 'Passw0rd!', roleIds: [adminRole.id],
+    }, {});
+    const u2 = await identity.createUser(tenantAId, actorId, {
+      loginName: 'admin_two', displayName: '管理员二', password: 'Passw0rd!', roleIds: [adminRole.id],
+    }, {});
+    // 自己不能改自己的角色
+    await expect(identity.updateUser(tenantAId, u1.id, u1.id, { roleIds: [] }, {})).rejects.toMatchObject({ status: 400 });
+    // 停用其中一名后，另一名成为最后一名启用管理员，不可再停用或撤销 ADMIN
+    await identity.updateUser(tenantAId, actorId, u1.id, { accountStatus: 'DISABLED' }, {});
+    await expect(identity.updateUser(tenantAId, actorId, u2.id, { accountStatus: 'DISABLED' }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(identity.updateUser(tenantAId, actorId, u2.id, { roleIds: [] }, {})).rejects.toMatchObject({ status: 400 });
+    // 恢复第一名管理员后，第二名可被撤销 ADMIN
+    await identity.updateUser(tenantAId, actorId, u1.id, { accountStatus: 'ACTIVE' }, {});
+    await identity.updateUser(tenantAId, actorId, u2.id, { roleIds: [] }, {});
+  });
+});

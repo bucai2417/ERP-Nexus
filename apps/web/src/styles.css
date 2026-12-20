@@ -1,0 +1,290 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  background: #f5f6fa;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(79, 91, 232, 0.18);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 统一滚动条，保持克制 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #dbe2ec;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c7d0de;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nx-fields,
+.nx-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+.nx-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.nx-metrics .ant-card {
+  border-radius: 14px;
+  border-color: #eef2f7;
+}
+.nx-metrics .ant-card-body {
+  color: #64748b;
+  padding: 18px 20px;
+  font-size: 13px;
+}
+.nx-metrics strong {
+  display: block;
+  color: #0f172a;
+  margin-top: 6px;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nx-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.nx-heading .ant-typography {
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+.nx-table > .ant-card-body {
+  padding: 4px 20px 12px;
+}
+.nx-table .ant-table-small .ant-table-tbody > tr > td {
+  padding-block: 13px;
+}
+
+/* 通用玻璃/浮起卡片 */
+.nx-card-soft {
+  background: #fff;
+  border: 1px solid #eef2f7;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.nx-stat {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #eef2f7;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px rgba(15, 23, 42, 0.035);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.nx-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 14px 30px rgba(15, 23, 42, 0.06);
+}
+.nx-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.nx-stat-label {
+  font-size: 13px;
+  color: #64748b;
+}
+.nx-stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+.nx-stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 650;
+  color: #0f172a;
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
+}
+.nx-stat-value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0;
+}
+.nx-stat-sub {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.nx-link {
+  color: #4f5be8;
+  cursor: pointer;
+  font-size: 12px;
+}
+.nx-link:hover {
+  color: #3d48cc;
+}
+
+/* 迷你柱状图 */
+.nx-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 170px;
+  padding: 18px 4px 0;
+}
+.nx-bars-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+.nx-bars-value {
+  font-size: 11px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nx-bars-bar {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, #7c86ff 0%, #4f5be8 100%);
+  min-height: 4px;
+  transition: height 0.35s ease;
+}
+.nx-bars-bar.muted {
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+}
+.nx-bars-label {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+  .nx-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .nx-metrics .ant-card-body {
+    padding: 12px;
+  }
+  .nx-table > .ant-card-body {
+    padding-inline: 12px;
+  }
+}
+
+/* 侧边栏：固定头部/底部，菜单区域独立滚动，避免菜单溢出 */
+.nx-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.nx-sider .ant-menu-inline .ant-menu-sub.ant-menu-inline {
+  background: #fafbfd;
+}
+.nx-sider .ant-menu-item,
+.nx-sider .ant-menu-submenu-title {
+  height: 36px;
+  line-height: 36px;
+}
+
+/* 打印预览：A4 纸张观感；window.print 时仅输出 #nx-print-area 区域 */
+.nx-print-area {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 28px 32px;
+  color: #0f172a;
+}
+.nx-print-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 24px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.nx-print-field span {
+  color: #64748b;
+}
+.nx-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.nx-print-table th,
+.nx-print-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+}
+.nx-print-table th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #nx-print-area,
+  #nx-print-area * {
+    visibility: visible;
+  }
+  #nx-print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    padding: 10mm;
+    overflow: visible;
+  }
+}

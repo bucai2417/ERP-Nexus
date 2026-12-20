@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.data
+**/.env
+**/.env.*
+**/*.log
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.blend
+.git
+.claude
+.playwright-mcp
+design

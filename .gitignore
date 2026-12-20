@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.data/
+.env
+*.log
+*.tsbuildinfo
+.playwright-mcp/
+.tmp_*
+.DS_Store
+Thumbs.db

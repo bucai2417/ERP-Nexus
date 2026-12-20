@@ -1,0 +1,82 @@
+import { pgTable, index, uniqueIndex, varchar, uuid, timestamp, numeric, integer, date, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
+import { tenant } from './tenant';
+
+export const ledgerAccount = pgTable(
+  'ledger_account',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    accountCode: varchar('account_code', { length: 20 }).notNull(),
+    accountName: varchar('account_name', { length: 100 }).notNull(),
+    accountType: varchar('account_type', { length: 20 }).notNull().default('ASSET'),
+    status: varchar('status', { length: 20 }).notNull().default('ACTIVE'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_ledger_account_code').on(t.tenantId, t.accountCode)],
+);
+
+export const accountingPeriod = pgTable(
+  'accounting_period',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    period: varchar('period', { length: 7 }).notNull(),
+    status: varchar('status', { length: 20 }).notNull().default('OPEN'),
+    reason: varchar('reason', { length: 500 }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closedBy: uuid('closed_by'),
+    reopenedAt: timestamp('reopened_at', { withTimezone: true }),
+    reopenedBy: uuid('reopened_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_accounting_period').on(t.tenantId, t.period)],
+);
+
+export const journalEntry = pgTable(
+  'journal_entry',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
+    voucherNo: varchar('voucher_no', { length: 50 }).notNull(),
+    voucherDate: date('voucher_date').notNull(),
+    description: varchar('description', { length: 300 }).notNull(),
+    sourceType: varchar('source_type', { length: 30 }),
+    sourceId: uuid('source_id'),
+    sourceNo: varchar('source_no', { length: 50 }),
+    status: varchar('status', { length: 20 }).notNull().default('POSTED'),
+    reversalOfId: uuid('reversal_of_id').references((): AnyPgColumn => journalEntry.id),
+    reversalReason: varchar('reversal_reason', { length: 500 }),
+    reversedAt: timestamp('reversed_at', { withTimezone: true }),
+    reversedBy: uuid('reversed_by'),
+    totalDebit: numeric('total_debit', { precision: 20, scale: 6 }).notNull().default('0'),
+    totalCredit: numeric('total_credit', { precision: 20, scale: 6 }).notNull().default('0'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uk_journal_voucher_no').on(t.tenantId, t.voucherNo),
+    uniqueIndex('uk_journal_reversal').on(t.tenantId, t.reversalOfId),
+    index('idx_journal_source').on(t.tenantId, t.sourceType, t.sourceId),
+    index('idx_journal_date').on(t.tenantId, t.voucherDate),
+  ],
+);
+
+export const journalLine = pgTable(
+  'journal_line',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
+    lineNo: integer('line_no').notNull(),
+    accountId: uuid('account_id').notNull().references(() => ledgerAccount.id),
+    summary: varchar('summary', { length: 200 }),
+    debit: numeric('debit', { precision: 20, scale: 6 }).notNull().default('0'),
+    credit: numeric('credit', { precision: 20, scale: 6 }).notNull().default('0'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_journal_line').on(t.tenantId, t.entryId, t.lineNo)],
+);

@@ -1,0 +1,504 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import type { RoleCreateInput, RolePermissionsUpdateInput, RoleUpdateInput, UserCreateInput, UserUpdateInput } from '@nexus/shared';
+import { ERROR_CODES } from '@nexus/shared';
+import * as argon2 from 'argon2';
+import { v7 as uuidv7 } from 'uuid';
+import type { PageQuery, Paged } from '../../common/pagination';
+import { isUniqueViolation } from '../../common/zod';
+import type { Database } from '../../db/client';
+import { orgUnit, permission, role, rolePermission, userAccount, userRole, userTenantMembership } from '../../db/schema';
+import { withTenant } from '../../db/tenant-tx';
+import { AuditService } from '../platform/audit.service';
+import { DATABASE } from '../platform/database.token';
+import type { RequestMeta } from '../organization/organization.service';
+
+export interface UserListItem {
+  id: string;
+  loginName: string;
+  displayName: string;
+  email: string | null;
+  accountStatus: string;
+  lastLoginAt: Date | null;
+  orgUnitId: string | null;
+  orgUnitName: string | null;
+  roles: { id: string; code: string; name: string }[];
+}
+
+export interface RoleListItem {
+  id: string;
+  roleCode: string;
+  roleName: string;
+  scopeType: string;
+  isSystem: boolean;
+  permissionCount: number;
+  userCount: number;
+}
+
+@Injectable()
+export class IdentityAdminService {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
+
+  async listUsers(tenantId: string, query: PageQuery): Promise<Paged<UserListItem>> {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const base = and(
+        eq(userTenantMembership.tenantId, tenantId),
+        query.keyword
+          ? or(
+              ilike(userAccount.loginName, `%${query.keyword}%`),
+              ilike(userAccount.displayName, `%${query.keyword}%`),
+            )
+          : undefined,
+      );
+
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(userAccount)
+        .innerJoin(userTenantMembership, eq(userTenantMembership.userId, userAccount.id))
+        .where(base);
+
+      const rows = await tx
+        .select({
+          id: userAccount.id,
+          loginName: userAccount.loginName,
+          displayName: userAccount.displayName,
+          email: userAccount.email,
+          accountStatus: userAccount.accountStatus,
+          lastLoginAt: userAccount.lastLoginAt,
+          orgUnitId: userTenantMembership.orgUnitId,
+          orgUnitName: orgUnit.orgName,
+        })
+        .from(userAccount)
+        .innerJoin(userTenantMembership, eq(userTenantMembership.userId, userAccount.id))
+        .leftJoin(orgUnit, and(eq(orgUnit.tenantId, tenantId), eq(orgUnit.id, userTenantMembership.orgUnitId)))
+        .where(base)
+        .orderBy(userAccount.loginName)
+        .limit(query.size)
+        .offset((query.page - 1) * query.size);
+
+      const ids = rows.map((r) => r.id);
+      const roleRows =
+        ids.length > 0
+          ? await tx
+              .select({
+                userId: userRole.userId,
+                id: role.id,
+                code: role.roleCode,
+                name: role.roleName,
+              })
+              .from(userRole)
+              .innerJoin(role, eq(userRole.roleId, role.id))
+              .where(and(eq(userRole.tenantId, tenantId), inArray(userRole.userId, ids)))
+          : [];
+
+      const roleMap = new Map<string, { id: string; code: string; name: string }[]>();
+      for (const r of roleRows) {
+        const list = roleMap.get(r.userId) ?? [];
+        list.push({ id: r.id, code: r.code, name: r.name });
+        roleMap.set(r.userId, list);
+      }
+
+      const items: UserListItem[] = rows.map((r) => ({ ...r, roles: roleMap.get(r.id) ?? [] }));
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+    });
+  }
+
+  async createUser(
+    tenantId: string,
+    actorId: string,
+    input: UserCreateInput,
+    meta: RequestMeta,
+  ): Promise<{ id: string; loginName: string }> {
+    const existing = await this.database
+      .select({ id: userAccount.id })
+      .from(userAccount)
+      .where(eq(userAccount.loginName, input.loginName))
+      .limit(1);
+    if (existing.length > 0) {
+      throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '登录名已存在' });
+    }
+
+    await this.assertRolesInTenant(tenantId, input.roleIds);
+    if (input.orgUnitId) await this.assertOrgUnitInTenant(tenantId, input.orgUnitId);
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+
+    try {
+      return await withTenant(this.database, tenantId, async (tx) => {
+        const [created] = await tx
+          .insert(userAccount)
+          .values({
+            loginName: input.loginName,
+            displayName: input.displayName,
+            email: input.email || null,
+            passwordHash,
+          })
+          .returning({ id: userAccount.id, loginName: userAccount.loginName });
+
+        await tx.insert(userTenantMembership).values({ tenantId, userId: created.id, orgUnitId: input.orgUnitId ?? null });
+
+        if (input.roleIds.length > 0) {
+          await tx.insert(userRole).values(
+            input.roleIds.map((roleId) => ({ tenantId, userId: created.id, roleId })),
+          );
+        }
+
+        await this.audit.record(tx, {
+          tenantId,
+          userId: actorId,
+          action: 'identity.user.create',
+          resourceType: 'user_account',
+          resourceId: created.id,
+          payload: { loginName: input.loginName, displayName: input.displayName, roleIds: input.roleIds, orgUnitId: input.orgUnitId ?? null },
+          ...meta,
+        });
+        return created;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '登录名已存在' });
+      }
+      throw err;
+    }
+  }
+
+  async updateUser(
+    tenantId: string,
+    actorId: string,
+    targetId: string,
+    input: UserUpdateInput,
+    meta: RequestMeta,
+  ): Promise<{ ok: true }> {
+    await this.assertUserInTenant(tenantId, targetId);
+
+    if (input.accountStatus === 'DISABLED' && targetId === actorId) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不能停用当前登录账号' });
+    }
+    if (input.roleIds && targetId === actorId) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不能修改当前登录账号的角色' });
+    }
+    if (input.roleIds) {
+      await this.assertRolesInTenant(tenantId, input.roleIds);
+    }
+    if (input.orgUnitId) {
+      await this.assertOrgUnitInTenant(tenantId, input.orgUnitId);
+    }
+
+    await withTenant(this.database, tenantId, async (tx) => {
+      if (input.accountStatus === 'DISABLED' || input.roleIds !== undefined) {
+        await this.assertNotLastAdmin(tx, tenantId, targetId, input);
+      }
+      if (input.displayName !== undefined || input.accountStatus !== undefined) {
+        await tx
+          .update(userAccount)
+          .set({
+            ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+            ...(input.accountStatus !== undefined ? { accountStatus: input.accountStatus } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(userAccount.id, targetId));
+      }
+      if (input.orgUnitId !== undefined) {
+        await tx
+          .update(userTenantMembership)
+          .set({ orgUnitId: input.orgUnitId })
+          .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, targetId)));
+      }
+      if (input.roleIds) {
+        await tx
+          .delete(userRole)
+          .where(and(eq(userRole.tenantId, tenantId), eq(userRole.userId, targetId)));
+        if (input.roleIds.length > 0) {
+          await tx
+            .insert(userRole)
+            .values(input.roleIds.map((roleId) => ({ tenantId, userId: targetId, roleId })));
+        }
+      }
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.user.update',
+        resourceType: 'user_account',
+        resourceId: targetId,
+        payload: { ...input },
+        ...meta,
+      });
+    });
+    return { ok: true };
+  }
+
+  async listRoles(tenantId: string): Promise<RoleListItem[]> {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          id: role.id,
+          roleCode: role.roleCode,
+          roleName: role.roleName,
+          scopeType: role.scopeType,
+          isSystem: role.isSystem,
+          permissionCount: sql<number>`count(${rolePermission.permissionId})::int`,
+          userCount: sql<number>`(select count(distinct ur.user_id)::int from user_role ur where ur.tenant_id = ${tenantId} and ur.role_id = ${role.id})`,
+        })
+        .from(role)
+        .leftJoin(rolePermission, eq(rolePermission.roleId, role.id))
+        .where(eq(role.tenantId, tenantId))
+        .groupBy(role.id, role.roleCode, role.roleName, role.scopeType, role.isSystem)
+        .orderBy(role.roleCode);
+      return rows;
+    });
+  }
+
+  async listPermissions() {
+    return this.database
+      .select({
+        id: permission.id,
+        permissionCode: permission.permissionCode,
+        permissionName: permission.permissionName,
+        moduleCode: permission.moduleCode,
+      })
+      .from(permission)
+      .orderBy(permission.moduleCode, permission.permissionCode);
+  }
+
+  async getRolePermissions(tenantId: string, roleId: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, isSystem: role.isSystem })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .limit(1);
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      const rows = await tx
+        .select({ permissionId: rolePermission.permissionId })
+        .from(rolePermission)
+        .where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)));
+      return { role: roleRow, permissionIds: rows.map((r) => r.permissionId) };
+    });
+  }
+
+  async setRolePermissions(
+    tenantId: string,
+    actorId: string,
+    roleId: string,
+    input: RolePermissionsUpdateInput,
+    meta: RequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, isSystem: role.isSystem })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .limit(1);
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (roleRow.isSystem) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色权限不可修改' });
+      }
+      const ids = [...new Set(input.permissionIds)];
+      if (ids.length > 0) {
+        const valid = await tx.select({ id: permission.id }).from(permission).where(inArray(permission.id, ids));
+        if (valid.length !== ids.length) {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '包含不存在的权限点' });
+        }
+      }
+      await tx.delete(rolePermission).where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)));
+      if (ids.length > 0) {
+        await tx.insert(rolePermission).values(ids.map((permissionId) => ({ tenantId, roleId, permissionId })));
+      }
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.role.permissions.update',
+        resourceType: 'role',
+        resourceId: roleId,
+        payload: { roleCode: roleRow.roleCode, permissionCount: ids.length },
+        ...meta,
+      });
+      return { ok: true as const, permissionCount: ids.length };
+    });
+  }
+
+  async createRole(tenantId: string, actorId: string, input: RoleCreateInput, meta: RequestMeta) {
+    try {
+      return await withTenant(this.database, tenantId, async (tx) => {
+        const [created] = await tx
+          .insert(role)
+          .values({ tenantId, roleCode: input.roleCode, roleName: input.roleName, scopeType: input.scopeType ?? 'ALL', isSystem: false })
+          .returning({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, scopeType: role.scopeType, isSystem: role.isSystem });
+        await this.audit.record(tx, {
+          tenantId,
+          userId: actorId,
+          action: 'identity.role.create',
+          resourceType: 'role',
+          resourceId: created.id,
+          payload: { roleCode: input.roleCode, roleName: input.roleName, scopeType: created.scopeType },
+          ...meta,
+        });
+        return created;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '角色编码已存在' });
+      }
+      throw err;
+    }
+  }
+
+  async updateRole(tenantId: string, actorId: string, roleId: string, input: RoleUpdateInput, meta: RequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, scopeType: role.scopeType, isSystem: role.isSystem })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .for('update');
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (roleRow.isSystem) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色不可修改' });
+      }
+      const [updated] = await tx
+        .update(role)
+        .set({
+          ...(input.roleName !== undefined ? { roleName: input.roleName } : {}),
+          ...(input.scopeType !== undefined ? { scopeType: input.scopeType } : {}),
+        })
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .returning({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, scopeType: role.scopeType, isSystem: role.isSystem });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.role.update',
+        resourceType: 'role',
+        resourceId: roleId,
+        payload: {
+          roleCode: roleRow.roleCode,
+          before: { roleName: roleRow.roleName, scopeType: roleRow.scopeType },
+          after: { roleName: updated.roleName, scopeType: updated.scopeType },
+        },
+        ...meta,
+      });
+      return updated;
+    });
+  }
+
+  async deleteRole(tenantId: string, actorId: string, roleId: string, meta: RequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode, roleName: role.roleName, isSystem: role.isSystem })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .for('update');
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (roleRow.isSystem) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色不可删除' });
+      }
+      const [assigned] = await tx
+        .select({ count: sql<number>`count(distinct ${userRole.userId})::int` })
+        .from(userRole)
+        .where(and(eq(userRole.tenantId, tenantId), eq(userRole.roleId, roleId)));
+      if ((assigned?.count ?? 0) > 0) {
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该角色已分配给用户，请先解除分配后再删除' });
+      }
+      await tx.delete(rolePermission).where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)));
+      await tx.delete(role).where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.role.delete',
+        resourceType: 'role',
+        resourceId: roleId,
+        payload: { roleCode: roleRow.roleCode, roleName: roleRow.roleName },
+        ...meta,
+      });
+      return { ok: true as const };
+    });
+  }
+
+  /** 不允许停用/撤销最后一个启用状态的系统管理员（ADMIN 角色）。 */
+  private async assertNotLastAdmin(tx: Database, tenantId: string, targetId: string, input: UserUpdateInput) {
+    const [adminRole] = await tx
+      .select({ id: role.id })
+      .from(role)
+      .where(and(eq(role.tenantId, tenantId), eq(role.roleCode, 'ADMIN')))
+      .limit(1);
+    if (!adminRole) return;
+    const targetRoles = await tx
+      .select({ roleId: userRole.roleId })
+      .from(userRole)
+      .where(and(eq(userRole.tenantId, tenantId), eq(userRole.userId, targetId)));
+    if (!targetRoles.some((r) => r.roleId === adminRole.id)) return;
+    const losesAdmin =
+      (input.roleIds !== undefined && !input.roleIds.includes(adminRole.id)) || input.accountStatus === 'DISABLED';
+    if (!losesAdmin) return;
+    const [others] = await tx
+      .select({ count: sql<number>`count(distinct ${userRole.userId})::int` })
+      .from(userRole)
+      .innerJoin(userAccount, eq(userAccount.id, userRole.userId))
+      .innerJoin(
+        userTenantMembership,
+        and(
+          eq(userTenantMembership.userId, userAccount.id),
+          eq(userTenantMembership.tenantId, tenantId),
+          eq(userTenantMembership.membershipStatus, 'ACTIVE'),
+        ),
+      )
+      .where(
+        and(
+          eq(userRole.tenantId, tenantId),
+          eq(userRole.roleId, adminRole.id),
+          eq(userAccount.accountStatus, 'ACTIVE'),
+          sql`${userRole.userId} <> ${targetId}`,
+        ),
+      );
+    if ((others?.count ?? 0) === 0) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: '至少保留一名启用状态的系统管理员（ADMIN 角色）',
+      });
+    }
+  }
+
+  private async assertUserInTenant(tenantId: string, userId: string): Promise<void> {
+    const [row] = await withTenant(this.database, tenantId, (tx) =>
+      tx
+        .select({ id: userTenantMembership.id })
+        .from(userTenantMembership)
+        .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, userId)))
+        .limit(1),
+    );
+    if (!row) {
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '用户不存在' });
+    }
+  }
+
+  private async assertRolesInTenant(tenantId: string, roleIds: string[]): Promise<void> {
+    if (roleIds.length === 0) return;
+    const rows = await withTenant(this.database, tenantId, (tx) =>
+      tx
+        .select({ id: role.id })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), inArray(role.id, roleIds))),
+    );
+    if (rows.length !== new Set(roleIds).size) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '角色不存在或不属于当前租户' });
+    }
+  }
+
+  private async assertOrgUnitInTenant(tenantId: string, orgUnitId: string): Promise<void> {
+    const rows = await withTenant(this.database, tenantId, (tx) =>
+      tx
+        .select({ id: orgUnit.id })
+        .from(orgUnit)
+        .where(and(eq(orgUnit.tenantId, tenantId), eq(orgUnit.id, orgUnitId))),
+    );
+    if (rows.length === 0) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '部门不存在或不属于当前租户' });
+    }
+  }
+}

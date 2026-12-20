@@ -1,0 +1,103 @@
+import { BadRequestException, Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { ERROR_CODES, SESSION_COOKIE, changePasswordSchema, loginSchema, mfaCodeSchema, type SessionUser } from '@nexus/shared';
+import type { FastifyReply } from 'fastify';
+import { Public } from '../../common/public.decorator';
+import { sessionStore } from '../../common/session-store';
+import { parseOrThrow } from '../../common/zod';
+import { sessionTtlSeconds } from '../../config';
+import { sessionCookieOptions } from '../../common/session-cookie';
+import type { AuthenticatedRequest } from './session.guard';
+import { AuthService } from './auth.service';
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Post('login')
+  async login(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<{ ok: true }> {
+    await this.authService.checkLoginRate(req.ip);
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: '请输入用户名与至少 8 位密码',
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      });
+    }
+    const { sid } = await this.authService.login(
+      parsed.data.loginName,
+      parsed.data.password,
+      parsed.data.totp || undefined,
+    );
+    reply.setCookie(SESSION_COOKIE, sid, {
+      ...sessionCookieOptions,
+      maxAge: sessionTtlSeconds,
+    });
+    return { ok: true };
+  }
+
+  @Post('logout')
+  async logout(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<{ ok: true }> {
+    const sid = req.cookies?.[SESSION_COOKIE];
+    if (sid) await sessionStore.del(sid);
+    reply.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    return { ok: true };
+  }
+
+  @Get('me')
+  me(@Req() req: AuthenticatedRequest): { user: SessionUser } {
+    return { user: req.session! };
+  }
+
+  @Post('change-password')
+  async changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<{ ok: true }> {
+    await this.authService.checkLoginRate(req.ip);
+    const input = parseOrThrow(changePasswordSchema, body);
+    const result = await this.authService.changePassword(
+      req.session!.tenantId,
+      req.session!.userId,
+      input.currentPassword,
+      input.newPassword,
+    );
+    const sid = req.cookies?.[SESSION_COOKIE];
+    if (sid) await sessionStore.del(sid);
+    reply.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    return result;
+  }
+
+  @Get('mfa/status')
+  mfaStatus(@Req() req: AuthenticatedRequest) {
+    return this.authService.mfaStatus(req.session!.userId);
+  }
+
+  @Post('mfa/setup')
+  mfaSetup(@Req() req: AuthenticatedRequest) {
+    return this.authService.mfaSetup(req.session!.tenantId, req.session!.userId);
+  }
+
+  @Post('mfa/enable')
+  mfaEnable(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const input = parseOrThrow(mfaCodeSchema, body ?? {});
+    return this.authService.mfaEnable(req.session!.tenantId, req.session!.userId, input.code);
+  }
+
+  @Post('mfa/disable')
+  mfaDisable(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const input = parseOrThrow(mfaCodeSchema, body ?? {});
+    return this.authService.mfaDisable(req.session!.tenantId, req.session!.userId, input.code);
+  }
+}

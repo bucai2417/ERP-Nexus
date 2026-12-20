@@ -1,0 +1,351 @@
+# NEXUS ERP
+
+现代化智能 ERP 系统。规格基线见 `NEXUS_ERP_MASTER_SPEC.md`（V1.1），设计系统见 `DESIGN.md`，UI 概念图见 `design/`。
+
+## 技术栈
+
+- **前端**：React 19 + TypeScript + Vite + Ant Design 5 + TanStack Query + React Router 7
+- **后端**：Node.js + NestJS 11（Fastify）+ Drizzle ORM + PostgreSQL 17
+- **AI 助手**：LangChain（`@langchain/core` + `@langchain/openai`），默认本地查询模式，按租户显式启用模型
+- **数据库**：生产/私有化用 PostgreSQL（`docker-compose.yml` 提供 PG/Redis）；本地无 Docker 时自动回退 **PGlite**（WASM PostgreSQL，数据存 `apps/api/.data/pglite`，无需安装）
+- **会话**：默认内存存储（开发）；生产设置 `SESSION_DRIVER=redis`
+
+## 快速开始
+
+```bash
+pnpm install
+
+# 一键构建并启动（单端口：前端 + API 都在 http://localhost:3001）
+pnpm start
+```
+
+开发模式（可选，Vite 热更新，5173 代理 /api 到 3001）：
+
+```bash
+pnpm dev:api   # 或直接 pnpm start 后用产物
+pnpm dev:web
+```
+
+> Vite 通过 alias 直接读取 `packages/shared/src/index.ts`，不再依赖运行中可能过期的共享包预构建缓存。
+
+数据库命令（首次或 schema 变更后）：
+
+```bash
+pnpm db:generate   # 生成迁移（RLS 迁移为手写文件）
+pnpm db:migrate
+pnpm db:seed       # 幂等：权限点 / 演示租户 / 管理员
+```
+
+测试：
+
+```bash
+pnpm test          # shared 3 项 + API 190 项（隔离 / 工作流 / 委托 / 超时转办 / 主数据与导入 / 订单 / 库存与批次成本 / 财务 / 总账 / 履约 / 退货 / 费用 / 设置与角色权限 / 数据范围与管理员绕过 / 数据管理与数据源 / 通知与消息通道 / 扩展模块 / CRM / 预警 / 智能预警 / 资金 / 税务 / MRP / 门户 / AI / 变更历史 / 打印 / 附件 / 调度 / 批次追溯 / MFA / 自定义字段 / 报表订阅 / 备份恢复 / 第三方集成 / 业务自动化 / 全局搜索与经营简报）
+```
+
+OpenAPI 文档与类型化客户端：
+
+```bash
+pnpm openapi:generate   # 生成根目录 openapi.json（内存库，不触碰真实数据）
+pnpm openapi:sync       # 生成 apps/web/src/services/generated/{openapi.ts,api-paths.ts}
+# 运行后在线文档：http://localhost:3001/api/docs
+```
+
+演示账号：`admin / Admin@123456`（seed 数据，生产环境务必修改）。
+
+## 环境变量
+
+复制 `.env.example` 为 `.env`（可选，均有默认值）：
+
+| 变量 | 说明 |
+|---|---|
+| `PORT` | API 端口，默认 3001 |
+| `NEXUS_PUBLIC_ORIGIN` | 生产唯一 HTTPS 来源（协议+域名+可选端口，不含路径）；开发默认允许本机 3001/5173 |
+| `NEXUS_TRUST_PROXY` | 逗号分隔的可信代理 IP/CIDR，默认不信任；禁止通配符、true 或全网范围 |
+| `DATABASE_URL_FILE / REDIS_URL_FILE / NEXUS_ADMIN_PASSWORD_FILE` | 只读挂载的密钥文件；未提供对应环境变量时读取，避免秘密写入镜像 |
+| `DATABASE_URL` | PostgreSQL 连接串；留空用 PGlite |
+| `PGLITE_DIR` | PGlite 数据目录（相对 `apps/api`），默认 `.data/pglite`；可用于独立验收库 |
+| `SESSION_DRIVER` | `memory`（默认）/ `redis` |
+| `REDIS_URL` | Redis 连接串（`SESSION_DRIVER=redis` 时必填） |
+| `SESSION_TTL_HOURS` | 会话有效期，默认 12 |
+| `NEXUS_ADMIN_PASSWORD` | 首次创建生产管理员时必须提供的初始密码（8–128 位，不得为演示默认值）；不覆盖已有密码 |
+| `NEXUS_LOGIN_MAX_ATTEMPTS` | 账号连续失败上限，默认 5；计数与锁定存储在数据库 |
+| `NEXUS_LOGIN_LOCK_MINUTES` | 达到失败上限后的锁定时长，默认 15 分钟 |
+| `NEXUS_LOGIN_IP_MAX_ATTEMPTS` | 同 IP 在窗口内的登录尝试上限，默认 30（包括参数错误）；改密请求同样受限 |
+| `NEXUS_LOGIN_IP_WINDOW_SECONDS` | IP 限流窗口，默认 300 秒；Redis 会话模式下采用 Redis 原子共享计数 |
+| `NEXUS_AI_TENANTS` | 允许外发脱敏问题的租户 UUID（逗号分隔，默认空 = 仅本地） |
+| `NEXUS_AI_BASE_URL` | 兼容 OpenAI Chat Completions 的 HTTPS 根地址（或本机 http） |
+| `NEXUS_AI_MODEL` | 支持工具调用的模型名 |
+| `NEXUS_AI_KEY` | 模型 API Key，仅服务端读取 |
+| `NEXUS_UPLOAD_DIR` | 附件本地存储目录，默认 `apps/api/.data/uploads`（单文件 ≤ 5MB） |
+| `NEXUS_BACKUP_DIR` | 数据备份文件目录，默认 `apps/api/.data/backups` |
+| `NEXUS_SECRET_KEY` | 第三方集成凭据加密密钥材料（AES-256-GCM）；留空则使用 `NEXUS_SECRET_KEY_FILE` 或自动生成 `.data/secret.key` |
+| `NEXUS_SECRET_KEY_FILE` | 密钥文件路径（默认 `apps/api/.data/secret.key`） |
+| `NEXUS_SCHEDULER_TICK_MS` | 作业调度中心 tick 间隔（毫秒），默认 60000，`0` 关闭；`NEXUS_ESCALATION_INTERVAL_MS` 仍可覆盖超时转办周期 |
+
+## 目录
+
+```
+apps/api          NestJS 后端（db/schema 按域分文件，modules 按域分目录）
+apps/web          React 前端（pages / layouts / theme / services / services/generated）
+packages/shared   前后端共享：zod schema、状态枚举、权限点、错误码、agent 契约
+migrations        Drizzle 迁移（apps/api/migrations）
+design/           UI 概念图（生图参考稿）
+scripts/          OpenAPI 同步等脚本
+```
+
+## AI 助手安全边界
+
+- 默认 **本地查询模式**，不调用任何外部模型；`/ai` 页「模型分析」开关仅在服务端完成配置的租户可用。
+- 本地与模型模式共用同一套工具注册表和权限判定：每个工具都重新执行租户、成员、法人范围与业务权限校验。
+- 模型模式只把脱敏后的问题、授权指标的聚合结果发给模型（不发送订单明细、往来单位、邮箱、手机号、资金账号等）；模型只能请求已注册的白名单工具，未知/超预算工具调用会中止并降级到本地结果。
+- 高风险操作（付款、过账、库存调整、提权、自动审批等）直接提示需在业务模块处理，助手不执行任何写动作。
+- 写操作仅限「订单草稿」预览：先生成待确认单（15 分钟有效），用户确认时重新校验主数据、价格、权限并锁定确认单，确认后只生成 **草稿** 订单，仍需在订单页手动提交审批；重复确认幂等返回同一张草稿。
+- 对话、工具读取、确认/取消均写审计事件；按 `app.tenant_id` + `app.user_id` 双层 RLS 隔离个人会话。
+
+## 当前状态
+
+### Phase A — 平台基础（已完成）
+
+- [x] Monorepo 工程骨架、共享类型包、单测
+- [x] **单端口部署**：API 托管前端构建产物 + SPA fallback，统一 `http://localhost:3001`
+- [x] 数据库基线表 + RLS 租户策略迁移；认证闭环（argon2id + Session Cookie + `/auth/me`）
+- [x] 权限守卫 `@RequirePermissions` + 租户事务 `withTenant`；组织/用户 CRUD；跨租户测试
+- [x] Outbox worker 轮询投递审计事件；前端登录、驾驶舱、系统设置三 Tab
+
+### Phase B — 工作流引擎与审批待办（已完成）
+
+- [x] 工作流 8 张表 + RLS；流程定义版本化发布、或签 / 会签、条件路由 DSL、驳回、撤回、时间线
+- [x] 待我审批 / summary / 审批中心页面（待我审批 / 我发起的 / 流程定义）
+- [x] 订单提交与审批**同事务**关联（订单行锁），审批结果回写订单状态；订单类审批与服务端权限联动、禁止自审
+
+### Phase C — 主数据与核心业务（已完成）
+
+- [x] 主数据中心：客户 / 供应商 / 物料（分页搜索、启停、银行账号脱敏、审计不含敏感字段）
+- [x] 销售订单：明细行、服务端 Decimal 重算金额税额、`SO-YYYYMM-NNNN` 编号、提交审批、批准/完成/取消
+- [x] 采购订单：同构 `PO-` 编号与服务端重算，提交审批流程
+- [x] 库存：仓库、库存余额、库存流水；入库/出库原子条件扣减（不得动用预留）、`Idempotency-Key` 幂等、分单位汇总
+- [x] 驾驶舱：本月销售额（已批准/完成订单）、最近销售订单、待审批单据、待我审批实时联动
+
+### Phase D — AI 智能中心（已完成）
+
+- [x] LangChain 工具调用 Agent（可选模型），本地确定性查询引擎兜底
+- [x] `/ai` 智能助手页：最近会话、快捷问数、指标卡片与出处、待确认订单草稿
+- [x] OpenAPI：`/api/docs`、`openapi.json`、`openapi-typescript` 生成的类型 + `openapi-fetch` 强类型客户端
+
+### Phase E — 财务、报表与界面改版（已完成）
+
+- [x] 财务：`finance_payment` 表 + 收付款登记（RC/PM 编号、超额与方向校验、单据行锁、审计）
+- [x] 应收/应付台账由已批准/完成订单派生，实时计算已结、未结与结算状态；汇总回款率
+- [x] `/finance` 财务页：应收台账 / 应付台账 / 收付款记录 + 登记收款/付款弹窗
+- [x] `/reports` 报表中心：近 6 个月销售/采购柱状图、订单状态分布、库存概览
+- [x] **现代简约 UI 改版**：浅色白色侧栏、淡色图标 KPI 卡、渐变柱图、柔和阴影与圆角、全新登录页；驾驶舱全指标接入真实数据（销售额/回款率/待审批/库存预警/最近订单/库存提醒）
+
+### Phase F — 业务闭环深化与系统治理（已完成）
+
+- [x] **采购收货 / 销售发货 → 库存联动**：`goods_receipt` / `delivery_order` 及明细表；支持部分收货/发货、超收/超发拦截、订单自动完成；收货入库存、发货扣可用库存（含预留校验），同一事务行锁；订单详情显示已收/已发与未完成数量；`GET/POST /purchase/orders/:id/receipts`、`GET/POST /sales/orders/:id/deliveries`
+- [x] **费用报销**：`expense_claim` / `expense_claim_line`；服务端合计与 `EC-` 编号；提交接工作流（业务类型 `EXPENSE_CLAIM`），审批/驳回/撤回回写；`/expense` 页面（新建、明细、提交、撤回、取消）；权限 `expense:claim:view/manage`
+- [x] **角色权限配置**：权限点分组查询、角色权限读取/保存（内置角色保护）、新建角色；`/settings` 角色权限页支持勾选分组配置
+- [x] **审计日志查询**：`GET /audit/events`（按租户、关键字、分页）；`/settings` 新增「审计日志」页签，展开查看事件 payload
+- [x] 权限点新增 `sales:delivery:manage`、`purchase:receipt:manage`、`expense:claim:view/manage`；OpenAPI 61 paths
+- [x] 迁移 0015（6 张新表 + RLS）；设备独立 `PGLITE_DIR` 可用于验收库
+
+### Phase G — 总账、发票、库存作业、通知与扩展业务模块（已完成）
+
+- [x] 总账：`ledger_account` / `journal_entry` / `journal_line`；默认科目初始化；销售发货、采购收货、收付款**自动生成凭证**（借贷平衡校验）；手工凭证；科目余额表；`/finance` 新增 记账凭证 / 科目余额 页签
+- [x] 发票：`invoice`；按订单开票（金额取服务端订单）、重复开票 409、作废、重新开具；`/finance` 发票页签
+- [x] 库存调拨 / 盘点：`stock_transfer` / `stock_count` 及明细；同事务调出/调入、盘点差异自动盘盈盘亏；`/inventory` 调拨/盘点弹窗
+- [x] 通知中心：`notification`；审批派单/审批结果自动通知；顶部铃铛未读数、列表、单条/全部已读
+- [x] 扩展业务域（真实数据表 + 权限 + 审计 + 通用 CRUD 页面）：合同管理、项目管理、预算管理、质量检验、固定资产、人力资源、BOM、生产工单、零售门店、电商订单；侧栏「扩展业务」子菜单
+- [x] 权限点：`finance:ledger:*`、`finance:invoice:*`、`contract/project/budget/quality/asset/hr/manufacturing/retail/ecommerce` 的 `:view/:manage`；迁移 0016/0017（19 张新表 + RLS）；OpenAPI 75 paths
+- [x] 测试 69 项 API（新增 ledger 4 / notifications 1 / extended 4）
+
+### Phase H — CRM、经营预警与审批委托（已完成）
+
+- [x] CRM：`crm_lead` / `crm_opportunity` / `crm_activity` 表（迁移 0018 + RLS）；线索转化客户（同一事务生成客户主数据、回写转化链与状态、编码冲突 / 重复转化拦截、审计 `crm.lead.convert`）；`/crm/leads`、`/crm/opportunities`、`/crm/activities` 页面，线索列表支持「转化客户」
+- [x] 预警中心：`GET /alerts` 跨模块聚合六类预警（库存低水位、合同到期、预算超支、审批超时、应收逾期、供应商风险）并按严重级别排序；权限 `alert:view`；`/alerts` 页面（级别卡片筛选、类型筛选、刷新）；驾驶舱「风险预警」卡片接入最新预警
+- [x] 工作流委托：委托创建 / 列表 / 撤销 API 与「审批委托」弹窗；生效期内受托人待办显示「代 XX 审批」并可代审（任务处理人归属不变，审计记录 `delegatedFrom`）；审批中心计数含受托待办；同时间段重叠委托 409
+- [x] 权限点：`crm:view/manage`、`alert:view`；OpenAPI 79 paths；测试 79 项 API（新增 crm 4 / alerts 2 / workflow-delegation 4）
+
+### Phase I — 销售退货与采购退货闭环（已完成）
+
+- [x] 退货表：`sales_return` / `sales_return_line` / `purchase_return` / `purchase_return_line`（迁移 0019 + RLS）；单据编号 `SR-` / `PRT-`
+- [x] 退货规则：仅已批准/已完成订单可退；累计可退数量 = 已发（收）− 已退，超退拦截；订单行返回 `returnedQty`（已退数量）
+- [x] 库存与总账联动：销售退货回补库存（`SALES_RETURN` 流水入）、采购退货扣减库存（`PURCHASE_RETURN` 流水出）；同一事务生成红字冲减凭证（销退：借 6001/2221 贷 1122；采退：借 2202 贷 1405/2221）
+- [x] `GET/POST /sales/orders/:id/returns`、`GET/POST /purchase/orders/:id/returns`；订单详情新增「已退」列、「销售退货 / 采购退货」弹窗与退货记录表
+- [x] OpenAPI 81 paths；测试 82 项 API（新增 returns 3）
+
+### Phase J — 资金管理、批次成本、税务、供应链门户与体验深化（已完成）
+
+- [x] **资金管理（M11）**：`bank_account` / `fund_transfer` / `bank_statement_line` / `exchange_rate`（迁移 0020 + RLS）；账户余额 = 期初 + 收款 − 付款 + 转入 − 转出；内部转账（`FT-` 编号、余额/币种校验）；银行流水导入（CSV 行解析 → 自动匹配：方向一致 / 金额相等 / 日期 ±7 天 / 账户一致或未指定，重复流水号跳过）与手工匹配；资金汇总、近 6 个月现金流与预计结余；收付款登记可选资金账户；`/funds` 页面（账户 / 内部转账 / 银行流水 / 汇率维护）；权限 `funds:view/manage`
+- [x] **汇率维护**：`exchange_rate` 按币种 + 生效日期覆盖更新（本位币拦截），`/funds` 汇率页签展示最新参考汇率
+- [x] **审批超时自动转办**：`POST /workflow/escalations/run` + 每 10 分钟定时扫描（`NEXUS_ESCALATION_INTERVAL_MS` 可调）；有生效委托 → 提醒受托人；或签节点 → 自动转交给其他有权限成员（标记 `TRANSFER`，受让人可审批）；其余 → 超时提醒；幂等不重复处理；审批中心「超时转办」按钮
+- [x] **批次 / 序列号与保质期**：`inventory_batch` 表 + `inventory_transaction.batch_no`（迁移 0021 + RLS）；追踪方式为批次/序列号的物料出入库必须填写批次号、批次不足拦截、入库累计批次与有效期；`GET /inventory/batches` 与 `/inventory` 批次管理页签；批次临期/过期进入预警中心（`BATCH_EXPIRING`）
+- [x] **成本核算**：`GET /inventory/valuation` 移动加权平均存货估值（按流水顺序滚动计算平均成本与结存价值）；`/inventory` 成本核算页签
+- [x] **期初建账**：`POST /inventory/opening`（仅当仓库+物料无库存流水时允许录入，`OPENING` 业务类型）；`/inventory`「期初建账」弹窗
+- [x] **主数据批量导入**：`POST /masterdata/import/:kind`（客户 / 供应商 / 物料，逐条 zod 校验，重复编码跳过并返回错误清单）；主数据页各 Tab「批量导入」弹窗
+- [x] **税务测算**：`GET /reports/tax` 销项 / 进项 / 应纳或留抵 + 月度明细（仅已开具发票）；报表中心「税务测算」卡片
+- [x] **MRP 供需平衡**：`GET /manufacturing/mrp` 需求（未发销售订单）vs 供给（可用库存 + 采购在途），输出缺口与建议采购量；报表中心「MRP 供需平衡」卡片
+- [x] **供应链协同（M19）**：`portal_token` / `portal_record`（迁移 0023 + RLS）；`/portal` 授权管理页（生成受限门户链接、有效期、撤销）；公开门户 `/portal/:token`（供应商确认采购订单并通知创建人、对账确认、质量反馈；仅能访问所属主体单据）；权限 `portal:view/manage`
+- [x] **消息通道**：`notification_channel` / `notification_dispatch`（迁移 0022 + RLS）；支持企业微信群机器人 / 钉钉群机器人（加签）/ 通用 Webhook；通知生成时入外发队列，5 秒轮询投递、失败重试 3 次；系统设置「消息通道」页签（保存配置、发送测试）；权限 `notification:channel:manage`
+- [x] **PWA**：`manifest.webmanifest`、`icon.svg`、`sw.js`（App Shell 缓存与离线回退），生产环境注册 Service Worker
+- [x] **导航与权限视图深化**：侧边栏同类功能子菜单折叠（销售与 CRM / 采购与库存 / 商务与项目 / 生产与质量 / 人力与资产 / 零售与电商），按当前路由自动展开、菜单区域独立滚动，避免溢出；菜单项按权限码显隐（受限账号仅看到有权限的模块）
+- [x] **角色权限管理完善**：角色重命名（`PATCH identity/roles/:id`）与删除（`DELETE identity/roles/:id`，系统内置或已分配用户的角色受保护）；角色列表返回用户数；权限配置弹窗按模块分组、支持模块全选与全局全选 / 清空；用户保护（不能修改当前登录账号的角色、至少保留一名启用状态的 ADMIN 管理员）；`GET identity/roles` 允许用户管理或角色管理权限访问
+- [x] 权限点：`funds:view/manage`、`notification:channel:manage`、`portal:view/manage`；OpenAPI 105 paths；测试 105 项 API（新增 funds 5 / escalation 3 / inventory-batch 3 / planning-tax 2 / channel-import 4 / portal 4 / 角色权限 2）
+
+### Phase K — 权限入口一致化、部门数据权限与数据管理（已完成）
+
+- [x] **管理员不受限兜底**：`resolvePermissions` 对 `ADMIN` 角色直接返回 `permission` 表全部权限（不依赖 `role_permission` 显式授权）；`/auth/me` 增加 `orgUnitId`；前端新增统一 `usePermissions`（`can/canAny/isAdmin`）
+- [x] **前端权限显隐统一**：Dashboard 按权限启用查询与渲染卡片（受限用户不再产生 403 请求）；AlertsPage 增加页面级 403；FinancePage 按 `finance:payment:view` / `finance:ledger:view` / `finance:invoice:view` 动态构建页签（仅总账或发票权限的用户不再整页 403）；LedgerPanels 各自 403 兜底；ExpensePage / FinancePage 无权限按钮不再显示（替代 disabled）；顶栏「问 AI」按钮与菜单 `/ai` 按 `ai:assistant:use` 显隐；ReportsPage 的 MRP 卡片无 `manufacturing:view` 时隐藏
+- [x] **部门权限 / 数据范围**：`user_tenant_membership.org_unit_id` 归属部门（迁移 0024）；`role.scope_type` 启用数据范围 `ALL` / `DEPT_AND_SUB` / `DEPT` / `SELF`（历史 `TENANT` 迁移为 `ALL`）；`resolveDataScope` 经 `org_unit` 递归 CTE 计算部门闭包，`createdByScopeCondition` / `canAccessOwner` 统一注入条件；**销售订单、采购订单、费用报销**的列表与详情强制按数据范围过滤（无部门时回退仅本人；越权详情 404；ADMIN / ALL 不受限）；用户管理新增「部门」列与选择、角色管理新增「数据范围」列与配置
+- [x] **数据管理模块 `modules/data`**：`GET /data/overview` 实体计数；`GET /data/export/:entity` CSV 导出（客户/供应商/物料/销售订单/采购订单/库存余额/记账凭证白名单，需实体查看权限 + `data:export`，销售/采购订单遵循数据范围，UTF-8 BOM、CSV 转义、审计 `data.export`）；`data_source` / `data_source_run`（迁移 0024 + RLS）：数据源 CRUD（REST JSON / CSV URL，认证令牌保存后不回显）、测试连接、同步导入（复用主数据导入校验）、运行日志，令牌不出现在接口与审计中，8 秒超时 / 2MB 响应上限
+- [x] **数据管理页面 `/data`**：概览计数卡片 + 导出中心（按权限显隐实体与按钮）+ 数据源对接页签（新建/编辑/测试连接/同步导入/运行日志）；侧栏「系统」组新增「数据管理」入口
+- [x] 权限点：`data:view/export/manage`；OpenAPI 112 paths；测试 117 项 API（新增 data-scope 5 / data 7，settings 3→5 含角色改删与管理员保护）
+
+### Phase L — 平台能力补齐：打印、附件、变更历史、调度、批次追溯与 MFA（已完成）
+
+- [x] **字段级变更历史**：`field_change_log`（迁移 0025 + RLS）；主数据（客户/供应商/物料）更新按字段记录新旧值（仅记录实际变化，供应商银行账号脱敏比对）；销售/采购订单与费用报销的状态流转（含审批通过/驳回/撤回回写）写入变更；`GET /audit/changes?entityType=&entityId=`（审计查看权限或对应实体查看权限）；订单/报销详情展示「变更历史」
+- [x] **打印中心**：`print_template` / `print_record`（迁移 0025 + RLS）；系统内置四类单据默认模板（销售订单 / 采购订单 / 费用报销单 / 记账凭证），JSON 模板（标题、抬头字段、明细列循环、页脚字段）+ 自定义模板 CRUD；`GET /print/render/{entity}/{id}` 服务端组装变量与明细（遵循数据范围）；`POST /print/records` 写打印记录与审计 `print.record`；单据详情「打印」→ 预览弹窗（可选模板，打印写入审计）；`/settings` 新增「打印模板」页签（权限 `print:manage`）
+- [x] **附件管理**：`file_attachment`（迁移 0025 + RLS）+ 本地存储（`NEXUS_UPLOAD_DIR`，默认 `apps/api/.data/uploads`，JSON Base64 上传、单文件 ≤ 5MB）；`GET /attachments?entityType=&entityId=`、`POST /attachments`、`GET /attachments/:id/download`（原始字节 + Content-Disposition）、`DELETE /attachments/:id`；查看遵循单据查看权限，上传/删除需 `attachment:manage`；审计 `attachment.upload/delete`；订单 / 报销详情内嵌附件面板
+- [x] **作业调度中心**：`scheduled_job` / `scheduled_job_run`（迁移 0025）；内置任务 `WORKFLOW_ESCALATION`（审批超时自动转办）与 `INVENTORY_CHECK`（按库存流水重算余额并比对差异）；`GET /scheduler/jobs`、`PATCH /scheduler/jobs/:id`（启停 / 周期）、`POST /scheduler/jobs/:id/run`（手动触发）、`GET /scheduler/jobs/:id/runs`（运行记录）；后端每 60 秒 tick 执行到期任务（`NEXUS_SCHEDULER_TICK_MS` 可调）；`/settings` 新增「调度任务」页签（权限 `system:job:view/manage`）
+- [x] **批次追溯与流水来源补全**：库存流水记录来源单据（采购收货 / 销售发货 / 销售退货 / 采购退货 / 调拨 / 盘点 / 期初）；采购收货、销售发货、退货明细支持填写批次号（批次物料必填，收货可填有效期）；`GET /inventory/trace?batchNo=` 输出累计入出库、批次结存与全部事件（关联来源单号、订单号、往来单位）；库存管理新增「批次追溯」页签
+- [x] **MFA 两步验证（TOTP）**：Node 原生实现 RFC 6238（`common/totp.ts`）；`user_account` 增 `mfa_secret / mfa_enabled_at`；`GET /auth/mfa/status`、`POST /auth/mfa/setup|enable|disable`；启用后登录需动态验证码（`AUTH_MFA_REQUIRED / AUTH_MFA_INVALID`），登录页出现动态码输入框；右上角菜单「账号安全（两步验证）」管理绑定 / 停用（审计 `auth.mfa.*`）；登录会话补齐写入 `orgUnitId`
+- [x] 权限点：`attachment:manage`、`print:manage`、`system:job:view`、`system:job:manage`；迁移 0025（6 张新表 + MFA 列 + RLS）；OpenAPI 129 paths；测试 132 项 API（新增 change-log 2 / print 4 / attachments 2 / scheduler 3 / batch-trace 2 / mfa 2）
+
+### Phase M — 自定义字段与报表订阅（已完成）
+
+- [x] **自定义字段机制**：`custom_field_definition` / `custom_field_value`（迁移 0026 + RLS）；对象类型 客户 / 供应商 / 物料，字段类型 文本 / 数字 / 日期 / 是-否 / 下拉选项（含必填、选项、排序、启停）；定义 CRUD（`/custom-fields/definitions`，权限 `customfield:manage`）；值读写（`GET/POST /custom-fields/values`，写入按启用定义做类型 / 必填 / 选项校验，差异写字段级变更历史，审计 `customfield.values.set`）；主数据列表返回 `customValues` 并新增「自定义字段」列；新建 / 编辑弹窗动态渲染自定义字段；`/settings` 新增「自定义字段」页签
+- [x] **报表订阅**：`report_subscription`（迁移 0026 + RLS）；四类摘要（销售概览 / 采购概览 / 库存概览 / 税务概览，按当前月份计算）；`/reports/subscriptions` CRUD + 立即推送（`POST /reports/subscriptions/:id/run`）；到期推送生成站内通知（同时写入已启用消息通道队列）并记审计；调度中心新增内置任务 `REPORT_SUBSCRIPTION`（默认每 5 分钟检查到期订阅）；报表中心新增「报表订阅」卡片（新建 / 启停 / 立即推送 / 删除）
+- [x] 权限点：`customfield:manage`；迁移 0026（3 张新表 + RLS）；OpenAPI 135 paths；测试 138 项 API（新增 custom-fields 3 / subscriptions 3）
+- [x] 开发体验：`vite.config.ts` 开启 `optimizeDeps.force`，修复 workspace 共享包 dist 更新后 Vite dev 预构建缓存过期导致的 `ROLE_DATA_SCOPES undefined`（RolesTab 报错）
+
+### Phase N — 附件扩展与管理中心、扩展实体自定义字段、数据备份与恢复、第三方集成框架与 i18n（已完成）
+
+- [x] **附件扩展到 22 类实体 + 附件中心**：实体注册表（`common/entity-registry.ts`）覆盖单据 / 主数据 / 扩展业务 / CRM；`GET /attachments/overview`（总数、占用、类型分布）与 `GET /attachments/all`（跨实体、业务编号回填、上传人）；`/attachments` 附件中心页面（统计卡 + 类型分布 + 按类型/文件名检索 + 下载/删除），系统组菜单入口（`attachment:manage`）；扩展业务（合同 / 项目 / 预算 / 质量 / 资产 / 员工 / BOM / 工单 / 门店 / 电商 / CRM 三类）与主数据（客户 / 供应商 / 物料）列表行新增「附件」抽屉
+- [x] **自定义字段扩展到扩展业务实体**：`CUSTOM_FIELD_OBJECT_TYPES` 扩至 16 类（主数据 + 13 个扩展业务/CRM 实体）；定义对象存在性校验走统一实体注册表；权限映射覆盖 `contract/project/budget/quality/asset/hr/manufacturing/retail/ecommerce/crm` 的 view / manage；`ExtendedService.list` 返回 `customValues`；ExtendedPage 新建 / 编辑弹窗动态渲染自定义字段、列表新增「自定义字段」列、保存后写入值（记入变更历史）
+- [x] **数据备份与恢复**：`data_backup`（迁移 0027 + RLS）；`modules/backup` 租户级逻辑备份（introspect 全部含 `tenant_id` 表 → 外键拓扑排序导出 JSON → `NEXUS_BACKUP_DIR`）；`GET /backup/list`、`POST /backup/create`、`GET /backup/:id/download`、`POST /backup/:id/restore`（同事务清空租户业务表并按外键 + 自引用拓扑回填，jsonb 序列化，失败回滚）、`DELETE /backup/:id`；审计 `backup.create/restore/delete`；`/data` 新增「备份与恢复」页签（创建 / 下载 / 恢复 / 删除）；权限 `system:backup:manage`
+- [x] **第三方凭据接入框架**：`integration_config`（迁移 0027 + RLS）；四个适配提供方（银行 API 直连 / 电子签章 / 发票 OCR / 企业微信正式应用）字段元数据 `INTEGRATION_PROVIDER_META`；凭据以 **AES-256-GCM** 加密存储（`common/secret-box.ts`，`NEXUS_SECRET_KEY` / `.data/secret.key`），接口永不回显（仅 `configuredSecrets`）、留空保持 / 空串清除；`GET /integrations`、`PATCH /integrations/:provider`、`POST /integrations/:provider/test`（带凭据头探测 baseUrl，5s 超时，记录最近测试状态）、`DELETE /integrations/:provider`；`getRuntimeConfig` 供适配层内部解密读取；审计 `integration.update/test/reset`；`/settings` 新增「第三方集成」页签（配置 / 测试连接 / 重置）；权限 `integration:manage`
+- [x] **i18n 预留**：`apps/web/src/i18n`（`I18nProvider` / `useI18n`，`localStorage` 持久化 `nx_locale`）；顶栏中 / EN 切换 + AntD `ConfigProvider` locale 联动；已提取外壳菜单 / 页标题 / 顶栏 / 登录页文案（中文默认 + English 字典），后续页面文案可按 key 增量补充
+- [x] 权限点：`system:backup:manage`、`integration:manage`；迁移 0027（2 张新表 + RLS）；OpenAPI 145 paths；测试 147 项 API（新增 backup 4 / integrations 3 / attachments +1 / custom-fields +1）
+
+### Phase O — 业务自动化中心：事件驱动规则引擎与再订货点自动补货（已完成）
+
+- [x] **自动化规则**：`automation_rule` / `automation_run`（迁移 0028 + RLS）；6 类业务事件（销售/采购订单批准、销售/采购订单完成、发票开具、收付款登记）→ 按金额区间（含上下限，六位小数精确比较）过滤 → 执行动作（发送站内通知 / 自动开具发票）；同一规则对同一单据只成功处理一次（幂等去重）；运行日志记录成功 / 跳过 / 失败及原因
+- [x] **事件总线**：`common/automation-bus.ts`，业务事务提交后触发（不拖慢主流程，不与业务模块循环依赖）；挂钩点：工作流审批终审通过、订单手工完成、履约收货/发货收齐自动完成、开票、收付款登记
+- [x] **再订货点自动补货**：`reorder_policy`（仓库 + 物料唯一，指定供应商、再订货点、补货至）；可用量（结存 − 预留）≤ 再订货点时按差额生成采购订单草稿（单价与税率取自物料）；同供应商已有该物料的未完结采购单时跳过；单条策略失败不影响同批次其他草稿，失败单独计数；调度任务 `AUTO_REPLENISH` 默认每 30 分钟检查
+- [x] 页面 `/automation`（自动化规则 / 运行日志 / 自动补货 三个页签），权限 `automation:view`（查看）与 `automation:manage`（规则、策略、立即检查）；补货策略的仓库 / 物料 / 供应商下拉支持服务端搜索
+- [x] OpenAPI 契约补全：DELETE / PUT 操作与全部路径参数（含 `{token}` / `{provider}` / `{orderId}`）纳入生成，151 paths / 195 operations 全部带请求与响应定义
+- [x] 测试：`vitest.config.ts` 限制 fork 并发为 4，修复 37 个 PGlite 测试文件并行时的 V8 内存溢出；API 156 项（新增 automation 9）
+
+### Phase P — 好用与智能：全局搜索、批量审批、经营简报、智能预警（已完成）
+
+- [x] **全局命令面板**：顶栏「搜索」按钮或 `Ctrl / ⌘ + K` 打开；一次输入同时匹配页面入口与业务数据（销售/采购订单、客户、供应商、物料、发票、合同、待我审批），↑↓ 选择、回车跳转；`GET /search?q=` 在服务端按用户权限与部门数据范围裁剪，每类最多 5 条，关键字中的 `%`/`_` 按字面匹配
+- [x] **审批中心批量通过**：待办列表支持多选，`POST /workflow/tasks/batch-approve`（单次 1–50 条）逐条复用单条审批的全部校验（处理人或受托人、禁止自审、节点权限），单条失败不影响其余任务，返回每条结果并在页面提示未通过原因
+- [x] **经营简报**：`GET /briefing` 按需计算本月与上月对比（销售额、采购额、开票金额、回款/付款，口径与报表中心一致），叠加亮点、风险预警与待办；指标仅在用户有对应权限时纳入；驾驶舱新增简报卡片；调度任务 `DAILY_BRIEFING` 每日向拥有报表权限的成员推送站内通知（经消息通道同步外发）
+- [x] **智能预警**：预警中心新增三类规则——销售下滑（本月有效销售较上月下降 ≥ 20%，降幅 ≥ 40% 为严重）、客户集中（单一客户占本月销售 ≥ 50%，≥ 70% 为警告）、库存呆滞（有结存且近 90 天无出入库）；仅在数据量足够时触发；预警计算抽取为 `collectAlerts(tx, tenantId)` 供预警接口、简报与 AI 助手共用
+- [x] **AI 助手新工具**：`briefing`（销售采购环比、审批中订单、待我审批）与 `risks`（实时预警）；「经营概览 / 经营简报 / 本月经营情况」自动走简报工具，「风险 / 预警 / 异常」走风险工具
+- [x] OpenAPI 154 paths（新增 search / briefing / workflow/tasks/batch-approve）；测试 165 项 API（新增 insights 7 / smart-alerts 2；`vitest.config.ts` 改为 2 个 worker、每个 worker 堆上限 3 GB，避免本机内存紧张时 worker 无输出崩溃）
+
+### P0-2 — 登录安全加固（已完成）
+
+- 迁移 `0029_login_security`：账号增加失败次数、锁定截止时间、必须修改密码标记。默认连续失败 5 次锁定 15 分钟；错误 MFA 同样计数，未输入 MFA 的验证提示不计失败。数据库原子计数避免并发丢失；锁定在重启后仍有效，过期后重新计数，成功登录清零。
+- IP 默认每 300 秒允许 30 次尝试；登录参数校验前计数。开发使用内存窗口，`SESSION_DRIVER=redis` 时使用 Redis Lua 原子计数，Redis 不可用时拒绝登录而非取消防护。反向代理部署应按可信代理范围配置客户端 IP，不得无条件信任请求头。
+- 生产首次 seed 必须设置非演示默认值的 `NEXUS_ADMIN_PASSWORD`；已有管理员密码不被 seed 覆盖。生产启动检查已有管理员是否仍使用公开默认密码，若是则要求改密。标记实时从数据库解析，旧会话不能绕过。
+- 新增 `POST /auth/change-password`：验证当前密码，拒绝相同密码及公开默认密码；修改与审计在同一事务提交。所有旧会话下一次请求失效，当前会话清除 Cookie。登录后必须改密的账号只渲染改密界面，不加载业务页面；普通用户可从顶栏账号菜单主动改密。
+- 验证：API 40 个文件、173 项全部通过，shared 3 项通过；前端构建通过；OpenAPI 155 paths。浏览器验证强制改密、密码确认错误、业务接口 403、改密后重登录及普通账号菜单；开发 admin 密码未更改。
+- 验证边界：当前机器未安装 Redis 服务，本轮未实测 Redis 模式与 PostgreSQL 多实例并发；现有测试使用 PGlite。Cookie Secure、CSRF、HTTPS 与生产部署属于下一批上线加固项，不能以本项完成替代整体验收。
+
+### P0-1 — 月度会计期间与反向凭证冲销（已完成）
+
+- 新增迁移 `0030_accounting_periods_reversals`：租户统一自然月会计期间，未关闭月份默认开放；关账和反结账须填写原因并记录操作人、时间及审计，权限分别为 `finance:period:manage` 与 `finance:period:reopen`，查看使用 `finance:period:view`。
+- 手工凭证、自动凭证、采购收货、销售发货、销售/采购退货及收付款在同一业务事务内检查期间；关闭月份不能写入，零金额履约也不能绕过。期间共享锁与关账排他锁协调在途记账，关账前核对凭证合计与分录借贷一致性。
+- 新增 `POST /finance/journal-entries/:id/reverse`，使用独立权限 `finance:journal:reverse`。保留原凭证，在所选开放期间交换借贷方向生成反向凭证，记录原凭证关联与原因；同一原凭证只允许生成一张反向凭证，反向凭证不可再次冲销。仅调整总账，不撤销库存、订单或收付款业务。
+- 财务页新增“会计期间”页签；凭证列表显示已冲销/反向状态，详情可相互跳转。科目余额支持月份选择并显示期初、本期发生额及期末；原凭证仍参与统计，跨月冲销不回改原月发生额。
+- 验证：新增会计期间测试覆盖关账、反结账、租户和权限隔离、业务整体回滚、零金额拦截、重复冲销及跨月余额；备份恢复测试覆盖新期间表与自引用反向凭证。OpenAPI 159 paths；API 41 个测试文件、183 项全部通过，前后端构建通过。
+- 浏览器使用独立验收库的新凭证 `JE-202612-0005`（业务日期 2025-12-01）验证新建、2025-12 关账、记账被拒、反结账、生成反向凭证 `JE-202612-0006`；借贷 12.345678 元互相抵消，两个科目期末余额均为零。该测试月份已重新开放，未关闭现有业务月份。
+- 验证边界：PGlite 是单连接测试数据库；真实 PostgreSQL 多连接锁竞争和生产容量压测未执行。关账不等于完整法定月结：独立法人账套、凭证审核后过账、损益结转和正式财务报表仍待后续实现。
+
+### P0-3/4 — 同源请求保护与生产部署（实现完成，生产环境待验收）
+
+- 浏览器写请求统一带 `X-Nexus-CSRF: 1`，服务端校验精确 Origin 并拒绝跨站请求；不开放凭据 CORS。登录、业务写入和公开门户均受保护。此策略是“自定义头 + 同源检查”，不是随机 CSRF token；外部 API 客户端同样必须加该头。
+- 生产 Cookie 使用 `Secure / HttpOnly / SameSite=Lax`，删除 Cookie 使用相同路径与策略。生产写入必须经 HTTPS；只信任 `NEXUS_TRUST_PROXY` 指定的代理 IP/CIDR，禁止无条件信任代理头。
+- 生产启动要求唯一 HTTPS `NEXUS_PUBLIC_ORIGIN`、PostgreSQL、Redis 会话及至少32位稳定加密密钥；支持 `DATABASE_URL_FILE / REDIS_URL_FILE / NEXUS_SECRET_KEY_FILE / NEXUS_ADMIN_PASSWORD_FILE` 读取挂载秘密，不在镜像中写入口令。
+- `Dockerfile` 构建前后端并打包非 root 运行镜像；`docker-compose.production.yml` 仅 Caddy 暴露80/443，PostgreSQL和Redis仅内网可达。一次性 bootstrap 以数据库 owner 迁移/seed，运行应用使用普通 `nexus_app` 账号（非 owner、无 BYPASSRLS）；无网络且不挂载密钥的 `storage-init` 仅初始化持久卷根目录权限，应用和备份均等待其成功。开发 `docker-compose.yml` 未改动。
+- 迁移 `0031_portal_tenant_lookup` 提供仅解析有效门户令牌租户的受限函数，撤销 PUBLIC 执行权限；bootstrap 单独授权应用账号。测试以普通账号启用 RLS 验证门户跨主体隔离，避免正式部署依赖超级用户绕过。
+- 备份服务默认每900秒生成 PostgreSQL custom dump 和附件目录归档，保留7天，失败直接退出且日志可见。两份文件不构成严格同一时点快照；这不是 WAL 持续归档、异地备份或 RPO/RTO 保证。恢复前应停止写入、匹配数据库及附件归档，并在独立环境演练。
+
+在有 Docker Compose 的生产主机，于项目根目录执行：
+
+```bash
+node scripts/prepare-production.cjs
+# 设置 NEXUS_DOMAIN 为你实际拥有、DNS已指向服务器的域名（不含协议或路径）
+docker compose -f docker-compose.production.yml config --quiet
+docker compose -f docker-compose.production.yml up -d --build
+docker compose -f docker-compose.production.yml ps
+docker compose -f docker-compose.production.yml logs bootstrap api backup
+```
+
+- 密钥生成器不输出秘密、不覆盖已有文件；宿主密钥目录权限0700，文件只读0444以便容器非root进程读取。Windows部署须另外配置目录 ACL。初始管理员密码从受控的 `.data/deploy-secrets/initial_admin_password` 文件取得。
+- Caddy 自动申请和续期证书，需要公网 DNS、80/443可达；若172.29.50.0/24与现有网络冲突，须同时修改Compose网段、Caddy静态IP和可信代理配置。
+- 更新前先验证备份，停止旧 API 写入，然后运行 bootstrap 迁移，再启动新 API；迁移失败不得继续上线。不要执行删除数据卷的 `down -v`。镜像基于版本标签，正式发布还需锁定已验证镜像 digest、漏洞扫描与资源监控。
+- 不要在本项目的真实生产密钥目录运行自动测试；测试仅在系统临时目录生成密钥。
+- 验证：API 43 个测试文件、190 项全部通过，shared 3 项通过；前端构建及 OpenAPI 159 paths 同步通过。独立运行包检查验证 pg/ioredis/argon2/shared 依赖可加载，包内只包含允许的 dist/migrations，不包含开发数据库、测试源码或环境秘密。
+- **验证边界**：Node/Shell语法、Compose YAML和网络隔离检查、PGlite普通账号RLS、Fastify来源防护及浏览器登录/业务写入/门户反馈已验证。Docker镜像构建、Caddy证书申请、真实PostgreSQL+Redis服务联调、备份恢复演练未执行（本机无 Docker/Caddy/Redis）。因此部署文件可供预发布验证，不宣称已经正式生产上线。
+
+### 订单录入与草稿编辑增强（已完成）
+
+- 销售/采购订单新建与编辑弹窗显示逐行未税金额、税额、含税金额及整单合计：BigInt 微单位模拟服务端 ROUND_HALF_UP 口径，格式不完整时暂不显示整单合计，超限拦截提交；数量/单价/税率输入框支持 Enter 移到下一项。
+- 新增 `PATCH /sales/orders/:id` 与 `PATCH /purchase/orders/:id`（订单创建权限）：仅 DRAFT 可改且保留原单号，服务端重新校验往来单位并重算金额；`version` 乐观锁冲突返回 409，越租户/数据范围外返回 404，非草稿 400；变更写入字段级变更历史与审计（含 requestId）。
+- 订单详情新增「编辑草稿」，复用新建弹窗的预填与金额预览；保存后刷新详情、列表与变更历史缓存。
+- 验证：API 44 个测试文件、201 项全部通过（新增销售/采购草稿编辑各 3 项），shared 3 项通过，web 与 API 类型检查通过；浏览器验证编辑弹窗预填与 PATCH 请求载荷。当前 3001 服务仍运行旧 dist，新 PATCH 路由需重新构建后才生效，端到端保存未验证。
+
+### 订单列表 URL 筛选与跨单据直达（已完成）
+
+- 销售/采购订单列表的 `keyword` / `status` / `page` / `detail` 与 URL 查询串双向同步：刷新、分享链接或浏览器前进后退保留筛选条件与分页；`?detail=<id>` 直接打开订单详情抽屉，关闭后清除 detail。
+- 全局搜索命中销售/采购订单时 link 带 `detail=<id>` 直达详情；发票命中带 `tab=invoices&keyword=<发票号>` 打开财务页发票页签并回填搜索。
+- 财务页 `tab` 与发票搜索关键字、发票分页（`invoicePage`）走 URL 状态；发票列表「来源订单」可点击跳对应销售/采购订单详情，批次追溯「关联订单」可点击跳订单详情。
+- 验证：insights 搜索测试补充 link 断言（7 项通过）；web 与 API 类型检查通过；浏览器验证 URL 筛选回填、detail 直达、关闭清除、财务 tab+keyword 入口、发票来源订单链接跳详情。搜索 link 后端改动需重新构建后才会在 3001 服务生效。
+
+### 销售订单客户信用额度校验（已完成）
+
+- 提交销售订单时在同一事务内 `FOR UPDATE` 锁定客户行并校验 `customer.creditLimit`：额度 ≤ 0 视为不限额；已占用 = 该客户 PENDING_APPROVAL / APPROVED / COMPLETED 销售订单的未收金额（订单总额 − 已登记收款）；已占用 + 本单未税金额 > 额度 → 400「客户信用额度不足：信用额度 …，已占用 …，本单金额 …」。
+- 客户币种与订单币种不一致时拒绝并提示无法校验（不做汇率折算）；草稿、已取消、已驳回不计占用；登记收款后释放额度。
+- 验证：sales-order 测试 10 项（新增信用额度用例）；API 44 文件 202 项全部通过；API 类型检查通过。当前 3001 为旧 dist，新校验未在运行服务生效，未做浏览器端到端验证。
+
+### 资产负债表与利润表（已完成）
+
+- 新增 `GET /finance/reports/balance-sheet?period=YYYY-MM` 与 `GET /finance/reports/income-statement?period=YYYY-MM`（`finance:ledger:view`）：从已过账凭证按 `period` 期末汇总，无 `period` 为全部期间，`asOfDate` 为期末日。
+- 资产负债表：资产=科目借方余额，负债/权益=贷方余额，未结转损益=收入−费用，`totalEquity=权益+未结转损益`，`totalLiabilitiesAndEquity` 与 `totalAssets` 比较给出 `balanced`。利润表：收入类科目 贷−借，费用类科目 借−贷，输出 `totalRevenue` / `totalExpense` / `netProfit`。
+- 前端财务页新增「财务报表」页签（月份选择 + 资产负债表 / 利润表）。
+- 验证：ledger 测试 5 项（新增 1 项）及 API 44 文件 203 项全部通过；API/web 类型检查通过；浏览器用拦截响应验证「财务报表」页签渲染（3001 旧 dist 无新接口，真实接口未在运行服务验证）。OpenAPI 契约已登记，需下次构建生成。
+
+### 订单列表排序与空态引导（已完成）
+
+- 销售/采购订单列表新增服务端排序参数 `sort`（documentNo / businessDate / totalAmount / status / createdAt 白名单，未知值回退 createdAt）与 `order`（asc / desc）；排序与筛选、分页一样写入 URL，可刷新/分享保留。
+- 表头「订单号、业务日期、未税金额、状态、创建时间」可点击排序并显示 aria-sort；空态显示「未找到符合条件的订单 + 清除筛选」或「新建{title}」引导按钮。
+- 验证：sales-order 11 项、purchase-order 8 项（各新增排序用例），API 44 文件 205 项全部通过；web/API 类型检查通过；浏览器验证表头点击 URL/请求/aria-sort 与空态清除筛选。3001 旧 dist 忽略 sort 参数，服务端真实排序由单元测试覆盖，未在运行服务验证。
+
+### 审批流程条件路由 UI 与订单批量操作（已完成）
+
+- 审批流程新建弹窗的节点新增可选条件路由：条件字段（amount / customerId / supplierId）、运算符（eq / ne / gt / gte / lt / lte / contains）、条件值；留空则无条件，提交映射到既有 `WorkflowNode.condition`（后端原已支持并测试）。
+- 新增 `POST /sales/orders/batch-action` 与 `POST /purchase/orders/batch-action`（订单创建权限）：`ids` 1–50、`action` submit / cancel，逐条复用单条提交/取消事务与全部校验，返回每项成功/失败与汇总；不存在、非草稿等失败不影响成功项。
+- 订单列表增加仅草稿可勾选的多选列；选中后显示「批量提交审批 / 批量取消 / 清空选择」，完成后刷新列表并清空选择。
+- 验证：sales-order 12 项、purchase-order 9 项，API 44 文件 207 项、shared 3 项全部通过；web/API 类型检查通过；浏览器验证条件字段渲染、多选工具栏与批量请求体/成功回调（3001 旧 dist 无批量接口，批量回调用路由拦截验证，后端由测试覆盖）。
+
+### 固定资产折旧试算（已完成）
+
+- 新增 `GET /extended/assets/depreciation?asOf=YYYY-MM`（`asset:view`）：直线法、无残值，购入次月起计提，`monthsUsed = min(使用月数, 期间差)`，月折旧额 = 原值 / 使用月数（6 位小数），累计折旧封顶原值；返回逐资产与合计；无 `asOf` 默认当月，`asOf` 经 `accountingPeriodSchema` 校验。
+- ExtendedPage 资产页新增「折旧试算」按钮与弹窗（月份选择、合计、逐资产明细）。该功能是折旧试算，不生成折旧凭证，也不自动入账。
+- 验证：extended 测试 5 项（新增 1 项）；API 44 文件 208 项（因本机内存压力，本轮用 `--maxWorkers=1` 通过）、shared 3 项；web/API 类型检查通过；浏览器用路由拦截响应验证折旧弹窗渲染（3001 旧 dist 无新接口，真实接口由测试覆盖）。
+
+### 数据库与多人部署建议
+
+- 本地 PGlite 是开发/测试回退：可以通过单个 API 为多用户提供服务，但数据库单连接、资源与进程耦合，不应作为大数据或多实例生产方案。
+- 推荐沿用 **PostgreSQL + Redis**：PostgreSQL 保存订单、库存、凭证等业务事实，Redis 保存会话与共享限流计数。生产应配置连接池、非 owner 数据库账号/RLS、备份恢复、索引与慢 SQL 监控，并按真实数据规模压测。当前逻辑备份不等于生产数据库的连续归档或高可用。
+- MySQL + Redis 本身可用于多人 ERP，但本项目使用 PostgreSQL 专用 Drizzle schema、RLS、JSONB、SQL 和迁移。改用 MySQL 需要迁移数据并重写这些部分，不是修改连接串即可；Redis 也不会提高数据库持久化能力或自动解决慢查询。未经压测，不承诺固定并发人数或数据容量。
+
+### 外部系统对接说明（需第三方凭据）
+
+- 银行 API 直连、电子签章、发票 OCR 识别、企业微信/钉钉正式应用授权（当前通知通过群机器人 Webhook 对接）、多组织合并报表等属于依赖第三方凭证或特定会计政策的集成项，可在上述模块边界上按需接入。
+
+
+RLS 说明：策略迁移已就绪；PGlite 本地以超级用户运行不触发 RLS（服务层过滤仍生效并有测试覆盖），在真实 PostgreSQL + 非 owner 应用账号环境下自动生效。

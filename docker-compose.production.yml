@@ -1,0 +1,150 @@
+name: nexus-production
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: nexus
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d nexus"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-bookworm
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$$(cat /run/secrets/redis_password)"']
+    secrets: [redis_password]
+    volumes: [redisdata:/data]
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  bootstrap:
+    image: nexus-erp:production
+    build: .
+    command: [node, /app/scripts/bootstrap-production.cjs]
+    environment:
+      NODE_ENV: production
+    secrets: [postgres_password, app_password, initial_admin_password]
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  storage-init:
+    image: nexus-erp:production
+    build: .
+    user: "0:0"
+    network_mode: none
+    command: [node, -e, "const fs=require('node:fs');fs.mkdirSync('/appdata',{recursive:true});fs.chownSync('/appdata',1000,1000);fs.chmodSync('/appdata',0o700)"]
+    volumes: [appdata:/appdata]
+    restart: "no"
+
+  api:
+    image: nexus-erp:production
+    build: .
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      NEXUS_PUBLIC_ORIGIN: https://${NEXUS_DOMAIN:?设置真实生产域名 NEXUS_DOMAIN}
+      NEXUS_TRUST_PROXY: 172.29.50.2
+      DATABASE_URL_FILE: /run/secrets/app_database_url
+      SESSION_DRIVER: redis
+      REDIS_URL_FILE: /run/secrets/redis_url
+      NEXUS_SECRET_KEY_FILE: /run/secrets/secret_key
+    secrets: [app_database_url, redis_url, secret_key]
+    volumes: [appdata:/app/apps/api/.data]
+    networks: [frontend, backend]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3001/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  gateway:
+    image: caddy:2
+    environment:
+      NEXUS_DOMAIN: ${NEXUS_DOMAIN:?设置真实生产域名 NEXUS_DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    networks:
+      frontend:
+        ipv4_address: 172.29.50.2
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backup:
+    image: postgres:17-bookworm
+    command: [sh, /scripts/backup-production.sh]
+    environment:
+      BACKUP_INTERVAL_SECONDS: "900"
+      BACKUP_RETENTION_DAYS: "7"
+    secrets: [postgres_password]
+    volumes:
+      - ./scripts/backup-production.sh:/scripts/backup-production.sh:ro
+      - ./.data/production-backups:/backups
+      - appdata:/appdata:ro
+    networks: [backend]
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+networks:
+  backend:
+    internal: true
+  frontend:
+    ipam:
+      config:
+        - subnet: 172.29.50.0/24
+
+volumes:
+  pgdata:
+  redisdata:
+  appdata:
+  caddydata:
+  caddyconfig:
+
+secrets:
+  postgres_password:
+    file: ./.data/deploy-secrets/postgres_password
+  app_password:
+    file: ./.data/deploy-secrets/app_password
+  app_database_url:
+    file: ./.data/deploy-secrets/app_database_url
+  redis_password:
+    file: ./.data/deploy-secrets/redis_password
+  redis_url:
+    file: ./.data/deploy-secrets/redis_url
+  secret_key:
+    file: ./.data/deploy-secrets/secret_key
+  initial_admin_password:
+    file: ./.data/deploy-secrets/initial_admin_password

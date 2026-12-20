@@ -1,0 +1,947 @@
+import { z } from 'zod';
+
+export const loginSchema = z.object({
+  loginName: z.string().min(1).max(64),
+  password: z.string().min(8).max(128),
+  totp: z.string().trim().regex(/^\d{6}$/, '验证码应为 6 位数字').optional().or(z.literal('')),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8, '新密码至少 8 位').max(128),
+}).refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], message: '新密码不能与当前密码相同' });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const sessionUserSchema = z.object({
+  userId: z.string().uuid(),
+  loginName: z.string(),
+  displayName: z.string(),
+  tenantId: z.string().uuid(),
+  tenantName: z.string(),
+  legalEntityId: z.string().uuid().nullable(),
+  legalEntityName: z.string().nullable(),
+  roles: z.array(z.string()),
+  permissions: z.array(z.string()),
+  orgUnitId: z.string().uuid().nullable().optional(),
+  mustChangePassword: z.boolean().optional(),
+});
+
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+
+export const orgUnitCreateSchema = z.object({
+  orgCode: z.string().trim().min(1).max(50),
+  orgName: z.string().trim().min(1).max(200),
+  orgType: z.enum(['HQ', 'DEPARTMENT', 'BRANCH', 'FACTORY', 'STORE']),
+  parentId: z.string().uuid().nullable().optional(),
+  legalEntityId: z.string().uuid().nullable().optional(),
+});
+
+export type OrgUnitCreateInput = z.infer<typeof orgUnitCreateSchema>;
+
+export const orgUnitUpdateSchema = orgUnitCreateSchema.partial().extend({
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+});
+
+export type OrgUnitUpdateInput = z.infer<typeof orgUnitUpdateSchema>;
+
+export const userCreateSchema = z.object({
+  loginName: z.string().min(1).max(64),
+  displayName: z.string().min(1).max(100),
+  email: z.string().email().optional().or(z.literal('')),
+  password: z.string().min(8).max(128),
+  roleIds: z.array(z.string().uuid()).default([]),
+  orgUnitId: z.string().uuid().nullable().optional(),
+});
+
+export type UserCreateInput = z.infer<typeof userCreateSchema>;
+
+export const userUpdateSchema = z.object({
+  displayName: z.string().min(1).max(100).optional(),
+  accountStatus: z.enum(['ACTIVE', 'DISABLED']).optional(),
+  roleIds: z.array(z.string().uuid()).optional(),
+  orgUnitId: z.string().uuid().nullable().optional(),
+});
+
+export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
+
+export const workflowConditionSchema = z.object({
+  field: z.string().trim().min(1).max(50),
+  op: z.enum(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'contains']),
+  value: z.union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))]),
+});
+
+export type WorkflowCondition = z.infer<typeof workflowConditionSchema>;
+
+export const workflowNodeSchema = z.object({
+  key: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9_-]+$/, '节点 key 只能含字母、数字、下划线或连字符'),
+  name: z.string().min(1).max(100),
+  type: z.enum(['APPROVAL', 'CC']),
+  mode: z.enum(['ANY', 'ALL']).optional(),
+  assigneeIds: z.array(z.string().uuid()).min(1).max(50),
+  condition: workflowConditionSchema.optional(),
+});
+
+export type WorkflowNode = z.infer<typeof workflowNodeSchema>;
+
+export const workflowNodesSchema = z
+  .array(workflowNodeSchema)
+  .min(1)
+  .max(50)
+  .superRefine((nodes, ctx) => {
+    const seen = new Set<string>();
+    for (const node of nodes) {
+      if (seen.has(node.key)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `节点 key 重复：${node.key}` });
+      }
+      seen.add(node.key);
+    }
+    if (!nodes.some((node) => node.type === 'APPROVAL')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: '流程至少需要一个审批节点' });
+    }
+  });
+
+export const workflowDefinitionCreateSchema = z.object({
+  definitionCode: z.string().trim().min(1).max(50),
+  definitionName: z.string().trim().min(1).max(200),
+  businessType: z.string().trim().min(1).max(50),
+  description: z.string().max(1000).optional(),
+  nodes: workflowNodesSchema,
+});
+
+export type WorkflowDefinitionCreateInput = z.infer<typeof workflowDefinitionCreateSchema>;
+
+export const workflowDefinitionUpdateSchema = z.object({
+  definitionName: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(1000).optional(),
+  nodes: workflowNodesSchema.optional(),
+});
+
+export type WorkflowDefinitionUpdateInput = z.infer<typeof workflowDefinitionUpdateSchema>;
+
+export const workflowInstanceSubmitSchema = z.object({
+  definitionId: z.string().uuid(),
+  title: z.string().trim().min(1).max(200),
+  businessId: z.string().max(100).optional(),
+  businessNo: z.string().max(100).optional(),
+  variables: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type WorkflowInstanceSubmitInput = z.infer<typeof workflowInstanceSubmitSchema>;
+
+export const workflowTaskActionSchema = z.object({
+  comment: z.string().max(1000).optional(),
+});
+
+export type WorkflowTaskActionInput = z.infer<typeof workflowTaskActionSchema>;
+
+export const workflowInstanceWithdrawSchema = z.object({
+  comment: z.string().max(1000).optional(),
+});
+
+export type WorkflowInstanceWithdrawInput = z.infer<typeof workflowInstanceWithdrawSchema>;
+
+export const workflowDelegationCreateSchema = z.object({
+  delegateId: z.string().uuid(),
+  startAt: z.string().datetime({ offset: true }),
+  endAt: z.string().datetime({ offset: true }),
+});
+
+export type WorkflowDelegationCreateInput = z.infer<typeof workflowDelegationCreateSchema>;
+
+export const workflowEscalationSchema = z.object({
+  timeoutHours: z.number().int().min(1).max(720).optional(),
+});
+export type WorkflowEscalationInput = z.infer<typeof workflowEscalationSchema>;
+
+const decimalString = z.string().regex(/^\d{1,14}(\.\d{1,6})?$/, '请输入最多 14 位整数和 6 位小数的非负数字');
+const rateString = z.string().regex(/^(0(\.\d{1,6})?|1(\.0{1,6})?)$/, '税率应为 0 到 1 之间的小数');
+
+export const customerCreateSchema = z.object({
+  customerCode: z.string().trim().min(1).max(50),
+  customerName: z.string().trim().min(1).max(200),
+  customerType: z.enum(['ENTERPRISE', 'INDIVIDUAL']).default('ENTERPRISE'),
+  contactName: z.string().max(100).optional().or(z.literal('')),
+  contactPhone: z.string().max(50).optional().or(z.literal('')),
+  email: z.string().email().optional().or(z.literal('')),
+  address: z.string().max(500).optional().or(z.literal('')),
+  taxNo: z.string().max(50).optional().or(z.literal('')),
+  creditLimit: decimalString.optional(),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+});
+
+export type CustomerCreateInput = z.infer<typeof customerCreateSchema>;
+
+export const customerUpdateSchema = customerCreateSchema.partial().extend({
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+});
+
+export type CustomerUpdateInput = z.infer<typeof customerUpdateSchema>;
+
+export const supplierCreateSchema = z.object({
+  supplierCode: z.string().trim().min(1).max(50),
+  supplierName: z.string().trim().min(1).max(200),
+  supplierType: z.enum(['ENTERPRISE', 'INDIVIDUAL']).default('ENTERPRISE'),
+  contactName: z.string().max(100).optional().or(z.literal('')),
+  contactPhone: z.string().max(50).optional().or(z.literal('')),
+  email: z.string().email().optional().or(z.literal('')),
+  address: z.string().max(500).optional().or(z.literal('')),
+  taxNo: z.string().max(50).optional().or(z.literal('')),
+  bankName: z.string().max(200).optional().or(z.literal('')),
+  bankAccount: z.string().max(100).optional().or(z.literal('')),
+  riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+});
+
+export type SupplierCreateInput = z.infer<typeof supplierCreateSchema>;
+
+export const supplierUpdateSchema = supplierCreateSchema.partial().extend({
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+});
+
+export type SupplierUpdateInput = z.infer<typeof supplierUpdateSchema>;
+
+export const materialCreateSchema = z.object({
+  materialCode: z.string().trim().min(1).max(50),
+  materialName: z.string().trim().min(1).max(200),
+  materialType: z.enum(['RAW', 'SEMI_FINISHED', 'FINISHED', 'SERVICE']).default('RAW'),
+  category: z.string().max(100).optional().or(z.literal('')),
+  spec: z.string().max(200).optional().or(z.literal('')),
+  uomCode: z.string().trim().min(1).max(20).optional(),
+  trackingType: z.enum(['NONE', 'BATCH', 'SERIAL']).optional(),
+  shelfLifeDays: z.number().int().min(0).max(36500).optional(),
+  standardPrice: decimalString.optional(),
+  taxRate: rateString.optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+
+export type MaterialCreateInput = z.infer<typeof materialCreateSchema>;
+
+export const materialUpdateSchema = materialCreateSchema.partial().extend({
+  shelfLifeDays: z.number().int().min(0).max(36500).nullable().optional(),
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+});
+
+export type MaterialUpdateInput = z.infer<typeof materialUpdateSchema>;
+
+const quantityInput = decimalString.refine((v) => /[1-9]/.test(v), '数量必须大于 0');
+
+export const salesOrderLineInputSchema = z.object({
+  materialId: z.string().uuid(),
+  quantity: quantityInput,
+  unitPrice: decimalString,
+  taxRate: rateString.optional(),
+  remark: z.string().max(200).optional().or(z.literal('')),
+});
+
+export const salesOrderCreateSchema = z.object({
+  customerId: z.string().uuid(),
+  businessDate: z.string().date('请输入有效业务日期'),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(salesOrderLineInputSchema).min(1).max(200),
+});
+
+export type SalesOrderCreateInput = z.infer<typeof salesOrderCreateSchema>;
+
+export const salesOrderUpdateSchema = salesOrderCreateSchema.extend({
+  version: z.number().int().min(1).max(2147483646),
+});
+export type SalesOrderUpdateInput = z.infer<typeof salesOrderUpdateSchema>;
+
+export const purchaseOrderCreateSchema = z.object({
+  supplierId: z.string().uuid(),
+  businessDate: z.string().date('请输入有效业务日期'),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(salesOrderLineInputSchema).min(1).max(200),
+});
+
+export type PurchaseOrderCreateInput = z.infer<typeof purchaseOrderCreateSchema>;
+
+export const purchaseOrderUpdateSchema = purchaseOrderCreateSchema.extend({
+  version: z.number().int().min(1).max(2147483646),
+});
+export type PurchaseOrderUpdateInput = z.infer<typeof purchaseOrderUpdateSchema>;
+
+export const orderBatchActionSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(50),
+  action: z.enum(['submit', 'cancel']),
+}).strict();
+export type OrderBatchActionInput = z.infer<typeof orderBatchActionSchema>;
+
+export const warehouseCreateSchema = z.object({
+  warehouseCode: z.string().trim().min(1).max(50),
+  warehouseName: z.string().trim().min(1).max(200),
+  address: z.string().max(500).optional().or(z.literal('')),
+  managerName: z.string().max(100).optional().or(z.literal('')),
+});
+
+export type WarehouseCreateInput = z.infer<typeof warehouseCreateSchema>;
+
+export const inventoryMovementSchema = z.object({
+  warehouseId: z.string().uuid(),
+  materialId: z.string().uuid(),
+  direction: z.enum(['IN', 'OUT']),
+  quantity: quantityInput,
+  unitCost: decimalString.optional(),
+  businessType: z.enum(['PURCHASE_IN', 'SALES_OUT', 'SALES_RETURN', 'PURCHASE_RETURN', 'ADJUSTMENT', 'OPENING', 'OTHER']).optional(),
+  businessDate: z.string().date().optional(),
+  batchNo: z.string().trim().max(100).optional().or(z.literal('')),
+  expiryDate: z.string().date().optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+
+export type InventoryMovementInput = z.infer<typeof inventoryMovementSchema>;
+
+export const openingStockCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  openingDate: z.string().date(),
+  lines: z.array(
+    z.object({
+      materialId: z.string().uuid(),
+      quantity: quantityInput,
+      unitCost: decimalString.optional().or(z.literal('')),
+      batchNo: z.string().trim().max(100).optional().or(z.literal('')),
+      expiryDate: z.string().date().optional().or(z.literal('')),
+    }),
+  ).min(1).max(200),
+});
+export type OpeningStockCreateInput = z.infer<typeof openingStockCreateSchema>;
+
+const financeAmountSchema = decimalString.refine((v) => /[1-9]/.test(v), '金额必须大于 0');
+
+export const financePaymentCreateSchema = z.object({
+  direction: z.enum(['RECEIPT', 'PAYMENT']),
+  sourceType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER']),
+  sourceId: z.string().uuid(),
+  amount: financeAmountSchema,
+  paymentDate: z.string().date(),
+  method: z.enum(['TRANSFER', 'CASH', 'CHECK', 'OTHER']).optional(),
+  accountId: z.string().uuid().optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+
+export type FinancePaymentCreateInput = z.infer<typeof financePaymentCreateSchema>;
+
+export const bankAccountCreateSchema = z.object({
+  accountCode: z.string().trim().min(1).max(50),
+  accountName: z.string().trim().min(1).max(100),
+  accountType: z.enum(['BANK', 'CASH']).default('BANK'),
+  bankName: z.string().max(200).optional().or(z.literal('')),
+  accountNo: z.string().max(100).optional().or(z.literal('')),
+  currency: z.string().trim().length(3).default('CNY'),
+  openingBalance: decimalString.default('0'),
+  status: z.enum(['ACTIVE', 'DISABLED']).default('ACTIVE'),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type BankAccountCreateInput = z.infer<typeof bankAccountCreateSchema>;
+
+export const bankAccountUpdateSchema = z.object({
+  accountName: z.string().trim().min(1).max(100).optional(),
+  accountType: z.enum(['BANK', 'CASH']).optional(),
+  bankName: z.string().max(200).optional().or(z.literal('')),
+  accountNo: z.string().max(100).optional().or(z.literal('')),
+  currency: z.string().trim().length(3).optional(),
+  openingBalance: decimalString.optional(),
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type BankAccountUpdateInput = z.infer<typeof bankAccountUpdateSchema>;
+
+export const fundTransferCreateSchema = z.object({
+  fromAccountId: z.string().uuid(),
+  toAccountId: z.string().uuid(),
+  amount: financeAmountSchema,
+  transferDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type FundTransferCreateInput = z.infer<typeof fundTransferCreateSchema>;
+
+const bankStatementLineSchema = z.object({
+  transactionDate: z.string().date(),
+  direction: z.enum(['IN', 'OUT']),
+  amount: financeAmountSchema,
+  counterpartyName: z.string().max(200).optional().or(z.literal('')),
+  summary: z.string().max(300).optional().or(z.literal('')),
+  bankRef: z.string().max(100).optional().or(z.literal('')),
+});
+
+export const bankStatementImportSchema = z.object({
+  accountId: z.string().uuid(),
+  lines: z.array(bankStatementLineSchema).min(1).max(500),
+});
+export type BankStatementImportInput = z.infer<typeof bankStatementImportSchema>;
+
+export const exchangeRateCreateSchema = z.object({
+  currency: z.string().trim().min(3).max(3),
+  rate: z.string().regex(/^\d{1,12}(\.\d{1,8})?$/, '汇率格式不正确'),
+  effectiveDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type ExchangeRateCreateInput = z.infer<typeof exchangeRateCreateSchema>;
+
+export const notificationChannelUpsertSchema = z.object({
+  channelType: z.enum(['WECOM', 'DINGTALK', 'GENERIC']),
+  webhookUrl: z.string().trim().url().max(500),
+  secret: z.string().max(200).optional(),
+  enabled: z.boolean().default(true),
+});
+export type NotificationChannelUpsertInput = z.infer<typeof notificationChannelUpsertSchema>;
+
+export const portalTokenCreateSchema = z.object({
+  partyType: z.enum(['SUPPLIER', 'CUSTOMER']),
+  partyId: z.string().uuid(),
+  expiresAt: z.string().datetime({ offset: true }).optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type PortalTokenCreateInput = z.infer<typeof portalTokenCreateSchema>;
+
+export const portalRemarkSchema = z.object({
+  remark: z.string().max(500).optional().or(z.literal('')),
+});
+
+export const portalFeedbackSchema = z.object({
+  orderNo: z.string().max(50).optional().or(z.literal('')),
+  content: z.string().trim().min(1).max(500),
+});
+export type PortalFeedbackInput = z.infer<typeof portalFeedbackSchema>;
+
+const dataSourceUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine((u) => /^https?:\/\//i.test(u), '仅支持 http/https 地址');
+const dataSourceAuthTypeSchema = z.enum(['NONE', 'API_KEY', 'BEARER']);
+const dataSourceTypeSchema = z.enum(['REST_JSON', 'CSV_URL']);
+const dataSourceTargetSchema = z.enum(['customers', 'suppliers', 'materials']);
+
+export const dataSourceCreateSchema = z.object({
+  code: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9_-]+$/, '编码仅支持字母、数字、下划线和连字符'),
+  name: z.string().trim().min(1).max(100),
+  sourceType: dataSourceTypeSchema,
+  url: dataSourceUrlSchema,
+  authType: dataSourceAuthTypeSchema.default('NONE'),
+  authToken: z.string().max(500).optional().or(z.literal('')),
+  targetKind: dataSourceTargetSchema,
+  enabled: z.boolean().default(true),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type DataSourceCreateInput = z.infer<typeof dataSourceCreateSchema>;
+
+export const dataSourceUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  sourceType: dataSourceTypeSchema.optional(),
+  url: dataSourceUrlSchema.optional(),
+  authType: dataSourceAuthTypeSchema.optional(),
+  authToken: z.string().max(500).optional().or(z.literal('')),
+  targetKind: dataSourceTargetSchema.optional(),
+  enabled: z.boolean().optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type DataSourceUpdateInput = z.infer<typeof dataSourceUpdateSchema>;
+
+const fulfillmentLineSchema = z.object({
+  lineId: z.string().uuid(),
+  quantity: quantityInput,
+  batchNo: z.string().trim().max(100).optional().or(z.literal('')),
+  expiryDate: z.string().date().optional().or(z.literal('')),
+});
+
+export const goodsReceiptCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  receiptDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(fulfillmentLineSchema).min(1).max(200),
+});
+export type GoodsReceiptCreateInput = z.infer<typeof goodsReceiptCreateSchema>;
+
+export const deliveryCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  deliveryDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(fulfillmentLineSchema).min(1).max(200),
+});
+export type DeliveryCreateInput = z.infer<typeof deliveryCreateSchema>;
+
+export const salesReturnCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  returnDate: z.string().date(),
+  reason: z.string().max(300).optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(fulfillmentLineSchema).min(1).max(200),
+});
+export type SalesReturnCreateInput = z.infer<typeof salesReturnCreateSchema>;
+
+export const purchaseReturnCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  returnDate: z.string().date(),
+  reason: z.string().max(300).optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(fulfillmentLineSchema).min(1).max(200),
+});
+export type PurchaseReturnCreateInput = z.infer<typeof purchaseReturnCreateSchema>;
+
+export const expenseClaimLineInputSchema = z.object({
+  expenseType: z.enum(['TRAVEL', 'MEAL', 'OFFICE', 'OTHER']).default('OTHER'),
+  description: z.string().trim().min(1).max(300),
+  amount: decimalString.refine((v) => /[1-9]/.test(v), '金额必须大于 0'),
+  occurredDate: z.string().date(),
+  remark: z.string().max(200).optional().or(z.literal('')),
+});
+
+export const expenseClaimCreateSchema = z.object({
+  businessDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(expenseClaimLineInputSchema).min(1).max(100),
+});
+export type ExpenseClaimCreateInput = z.infer<typeof expenseClaimCreateSchema>;
+
+const roleScopeTypeSchema = z.enum(['ALL', 'DEPT_AND_SUB', 'DEPT', 'SELF']);
+
+export const roleCreateSchema = z.object({
+  roleCode: z.string().trim().min(1).max(50).regex(/^[A-Za-z0-9_-]+$/, '角色编码仅支持字母、数字、下划线和连字符'),
+  roleName: z.string().trim().min(1).max(100),
+  scopeType: roleScopeTypeSchema.optional(),
+});
+export type RoleCreateInput = z.infer<typeof roleCreateSchema>;
+
+export const roleUpdateSchema = z.object({
+  roleName: z.string().trim().min(1).max(100).optional(),
+  scopeType: roleScopeTypeSchema.optional(),
+}).refine((v) => v.roleName !== undefined || v.scopeType !== undefined, { message: '至少修改一个字段' });
+export type RoleUpdateInput = z.infer<typeof roleUpdateSchema>;
+
+export const rolePermissionsUpdateSchema = z.object({
+  permissionIds: z.array(z.string().uuid()).max(500),
+});
+export type RolePermissionsUpdateInput = z.infer<typeof rolePermissionsUpdateSchema>;
+
+
+const journalLineInputSchema = z.object({
+  accountId: z.string().uuid(),
+  summary: z.string().max(200).optional().or(z.literal('')),
+  debit: decimalString.optional(),
+  credit: decimalString.optional(),
+});
+
+export const journalEntryCreateSchema = z.object({
+  voucherDate: z.string().date(),
+  description: z.string().trim().min(1).max(300),
+  lines: z.array(journalLineInputSchema).min(2).max(200),
+});
+export type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
+
+export const accountingPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/, '期间格式为 YYYY-MM');
+export const accountingPeriodQuerySchema = z.object({
+  year: z.coerce.number().int().min(1000).max(9999),
+});
+export const accountingPeriodActionSchema = z.object({ reason: z.string().trim().min(1, '请填写原因').max(500) }).strict();
+export const journalReverseSchema = z.object({
+  voucherDate: z.string().date(),
+  reason: z.string().trim().min(1, '请填写冲销原因').max(500),
+}).strict();
+export type JournalReverseInput = z.infer<typeof journalReverseSchema>;
+
+export const ledgerAccountCreateSchema = z.object({
+  accountCode: z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9.-]+$/, '科目编码格式不正确'),
+  accountName: z.string().trim().min(1).max(100),
+  accountType: z.enum(['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE']),
+});
+export type LedgerAccountCreateInput = z.infer<typeof ledgerAccountCreateSchema>;
+
+export const invoiceCreateSchema = z.object({
+  invoiceType: z.enum(['SALES', 'PURCHASE']),
+  sourceOrderId: z.string().uuid(),
+  invoiceDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+export type InvoiceCreateInput = z.infer<typeof invoiceCreateSchema>;
+
+const stockOpLineSchema = z.object({ materialId: z.string().uuid(), quantity: quantityInput });
+
+export const stockTransferCreateSchema = z.object({
+  fromWarehouseId: z.string().uuid(),
+  toWarehouseId: z.string().uuid(),
+  transferDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(stockOpLineSchema).min(1).max(200),
+});
+export type StockTransferCreateInput = z.infer<typeof stockTransferCreateSchema>;
+
+export const stockCountCreateSchema = z.object({
+  warehouseId: z.string().uuid(),
+  countDate: z.string().date(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(z.object({ materialId: z.string().uuid(), countedQty: decimalString })).min(1).max(500),
+});
+export type StockCountCreateInput = z.infer<typeof stockCountCreateSchema>;
+
+/** 支持打印与附件的单据实体类型。 */
+export const DOCUMENT_ENTITY_TYPES = ['sales-order', 'purchase-order', 'expense-claim', 'journal-entry'] as const;
+export type DocumentEntityType = (typeof DOCUMENT_ENTITY_TYPES)[number];
+
+export const DOCUMENT_ENTITY_LABEL: Record<DocumentEntityType, string> = {
+  'sales-order': '销售订单',
+  'purchase-order': '采购订单',
+  'expense-claim': '费用报销单',
+  'journal-entry': '记账凭证',
+};
+
+/** 支持附件上传的实体类型（单据 / 主数据 / 扩展业务 / CRM）。 */
+export const ATTACHMENT_ENTITY_TYPES = [
+  'sales-order', 'purchase-order', 'expense-claim', 'journal-entry',
+  'customer', 'supplier', 'material',
+  'contract', 'project', 'budget', 'inspection', 'asset', 'employee', 'bom', 'production-order', 'store', 'ecommerce-order',
+  'crm-lead', 'crm-opportunity', 'crm-activity',
+] as const;
+export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
+
+export const ATTACHMENT_ENTITY_LABEL: Record<AttachmentEntityType, string> = {
+  'sales-order': '销售订单',
+  'purchase-order': '采购订单',
+  'expense-claim': '费用报销单',
+  'journal-entry': '记账凭证',
+  customer: '客户',
+  supplier: '供应商',
+  material: '物料',
+  contract: '合同',
+  project: '项目',
+  budget: '预算',
+  inspection: '质量检验',
+  asset: '固定资产',
+  employee: '员工',
+  bom: 'BOM 物料清单',
+  'production-order': '生产工单',
+  store: '零售门店',
+  'ecommerce-order': '电商订单',
+  'crm-lead': 'CRM 线索',
+  'crm-opportunity': 'CRM 商机',
+  'crm-activity': 'CRM 客户活动',
+};
+
+export const mfaCodeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, '验证码应为 6 位数字'),
+});
+export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
+
+export const printFieldSchema = z.object({
+  label: z.string().trim().min(1).max(50),
+  field: z.string().trim().min(1).max(60),
+});
+
+export const printTemplateConfigSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  companyName: z.string().trim().max(200).optional().or(z.literal('')),
+  headerFields: z.array(printFieldSchema).max(30),
+  lineColumns: z.array(printFieldSchema.extend({ align: z.enum(['left', 'right', 'center']).optional() })).max(30),
+  footerFields: z.array(printFieldSchema).max(30).optional(),
+  note: z.string().max(1000).optional().or(z.literal('')),
+});
+export type PrintTemplateConfig = z.infer<typeof printTemplateConfigSchema>;
+
+export const printTemplateCreateSchema = z.object({
+  entityType: z.enum(DOCUMENT_ENTITY_TYPES),
+  name: z.string().trim().min(1).max(100),
+  config: printTemplateConfigSchema,
+});
+export type PrintTemplateCreateInput = z.infer<typeof printTemplateCreateSchema>;
+
+export const printTemplateUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  config: printTemplateConfigSchema.optional(),
+});
+export type PrintTemplateUpdateInput = z.infer<typeof printTemplateUpdateSchema>;
+
+export const printRecordCreateSchema = z.object({
+  entityType: z.enum(DOCUMENT_ENTITY_TYPES),
+  entityId: z.string().uuid(),
+  templateId: z.string().uuid().nullable().optional(),
+  templateName: z.string().max(100).optional().or(z.literal('')),
+});
+export type PrintRecordCreateInput = z.infer<typeof printRecordCreateSchema>;
+
+export const attachmentCreateSchema = z.object({
+  entityType: z.enum(ATTACHMENT_ENTITY_TYPES),
+  entityId: z.string().uuid(),
+  fileName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().max(100).optional().or(z.literal('')),
+  contentBase64: z.string().min(1),
+});
+export type AttachmentCreateInput = z.infer<typeof attachmentCreateSchema>;
+
+export const scheduledJobUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  intervalSeconds: z.number().int().min(5).max(2592000).optional(),
+});
+export type ScheduledJobUpdateInput = z.infer<typeof scheduledJobUpdateSchema>;
+
+// ------------------------------------------------------------------ 自定义字段
+
+export const CUSTOM_FIELD_OBJECT_TYPES = [
+  'customer', 'supplier', 'material',
+  'contract', 'project', 'budget', 'inspection', 'asset', 'employee', 'bom', 'production-order', 'store', 'ecommerce-order',
+  'crm-lead', 'crm-opportunity', 'crm-activity',
+] as const;
+export type CustomFieldObjectType = (typeof CUSTOM_FIELD_OBJECT_TYPES)[number];
+
+export const CUSTOM_FIELD_OBJECT_LABEL: Record<CustomFieldObjectType, string> = {
+  customer: '客户',
+  supplier: '供应商',
+  material: '物料',
+  contract: '合同',
+  project: '项目',
+  budget: '预算',
+  inspection: '质量检验',
+  asset: '固定资产',
+  employee: '员工',
+  bom: 'BOM 物料清单',
+  'production-order': '生产工单',
+  store: '零售门店',
+  'ecommerce-order': '电商订单',
+  'crm-lead': 'CRM 线索',
+  'crm-opportunity': 'CRM 商机',
+  'crm-activity': 'CRM 客户活动',
+};
+
+export const CUSTOM_FIELD_TYPE_LABEL = {
+  TEXT: '文本',
+  NUMBER: '数字',
+  DATE: '日期',
+  BOOLEAN: '是/否',
+  SELECT: '下拉选项',
+} as const;
+
+export const customFieldTypeSchema = z.enum(['TEXT', 'NUMBER', 'DATE', 'BOOLEAN', 'SELECT']);
+
+const customFieldBase = {
+  fieldName: z.string().trim().min(1).max(50),
+  fieldType: customFieldTypeSchema,
+  required: z.boolean().optional(),
+  options: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+  enabled: z.boolean().optional(),
+};
+
+export const customFieldCreateSchema = z.object({
+  objectType: z.enum(CUSTOM_FIELD_OBJECT_TYPES),
+  fieldCode: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z][A-Za-z0-9_]{0,29}$/, '字段编码需以字母开头，可含字母、数字、下划线，最长 30'),
+  ...customFieldBase,
+}).superRefine((value, ctx) => {
+  if (value.fieldType === 'SELECT' && (!value.options || value.options.length < 2)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['options'], message: '下拉选项至少需要 2 项' });
+  }
+});
+export type CustomFieldCreateInput = z.infer<typeof customFieldCreateSchema>;
+
+export const customFieldUpdateSchema = z
+  .object({
+    fieldName: customFieldBase.fieldName.optional(),
+    fieldType: customFieldTypeSchema.optional(),
+    required: z.boolean().optional(),
+    options: customFieldBase.options,
+    sortOrder: customFieldBase.sortOrder,
+    enabled: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.fieldType === 'SELECT' && value.options !== undefined && value.options.length < 2) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['options'], message: '下拉选项至少需要 2 项' });
+    }
+  });
+export type CustomFieldUpdateInput = z.infer<typeof customFieldUpdateSchema>;
+
+export const customFieldValuesSetSchema = z.object({
+  objectType: z.enum(CUSTOM_FIELD_OBJECT_TYPES),
+  objectId: z.string().uuid(),
+  values: z.record(z.unknown()),
+});
+export type CustomFieldValuesSetInput = z.infer<typeof customFieldValuesSetSchema>;
+
+// ------------------------------------------------------------------ 报表订阅
+
+export const REPORT_SUBSCRIPTION_TYPES = ['SALES_SUMMARY', 'PURCHASE_SUMMARY', 'INVENTORY_SUMMARY', 'TAX_SUMMARY'] as const;
+export type ReportSubscriptionType = (typeof REPORT_SUBSCRIPTION_TYPES)[number];
+
+export const REPORT_SUBSCRIPTION_TYPE_LABEL: Record<ReportSubscriptionType, string> = {
+  SALES_SUMMARY: '销售概览',
+  PURCHASE_SUMMARY: '采购概览',
+  INVENTORY_SUMMARY: '库存概览',
+  TAX_SUMMARY: '税务概览',
+};
+
+export const reportSubscriptionCreateSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  reportType: z.enum(REPORT_SUBSCRIPTION_TYPES),
+  intervalMinutes: z.number().int().min(5).max(10080).default(1440),
+  enabled: z.boolean().default(true),
+});
+export type ReportSubscriptionCreateInput = z.infer<typeof reportSubscriptionCreateSchema>;
+
+export const reportSubscriptionUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  intervalMinutes: z.number().int().min(5).max(10080).optional(),
+  enabled: z.boolean().optional(),
+});
+export type ReportSubscriptionUpdateInput = z.infer<typeof reportSubscriptionUpdateSchema>;
+
+// ------------------------------------------------------------------ 数据备份 / 第三方集成
+
+export const backupCreateSchema = z.object({
+  note: z.string().trim().max(300).optional().or(z.literal('')),
+});
+export type BackupCreateInput = z.infer<typeof backupCreateSchema>;
+
+export const INTEGRATION_PROVIDERS = ['BANK_API', 'E_SIGN', 'INVOICE_OCR', 'WECOM_APP'] as const;
+export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
+
+export interface IntegrationFieldDef {
+  key: string;
+  label: string;
+  secret?: boolean;
+  placeholder?: string;
+}
+
+export const INTEGRATION_PROVIDER_META: Record<
+  IntegrationProvider,
+  { name: string; description: string; fields: IntegrationFieldDef[] }
+> = {
+  BANK_API: {
+    name: '银行 API 直连',
+    description: '银企直连适配层：账户余额与流水查询（按银行规范补充具体接口路径与签名）。',
+    fields: [
+      { key: 'baseUrl', label: '接口根地址', placeholder: 'https://bank.example.com/api' },
+      { key: 'appId', label: '应用 / 商户 ID' },
+      { key: 'secretKey', label: '应用密钥', secret: true },
+      { key: 'accountNo', label: '默认账号（可选）' },
+    ],
+  },
+  E_SIGN: {
+    name: '电子签章',
+    description: '合同与单据电子签章适配层。',
+    fields: [
+      { key: 'baseUrl', label: '接口根地址', placeholder: 'https://esign.example.com/api' },
+      { key: 'appId', label: '应用 ID' },
+      { key: 'appSecret', label: '应用密钥', secret: true },
+    ],
+  },
+  INVOICE_OCR: {
+    name: '发票 OCR 识别',
+    description: '发票票面识别与查验适配层。',
+    fields: [
+      { key: 'baseUrl', label: '接口根地址', placeholder: 'https://ocr.example.com/v1' },
+      { key: 'apiKey', label: 'API Key', secret: true },
+    ],
+  },
+  WECOM_APP: {
+    name: '企业微信正式应用',
+    description: '企业微信自建应用消息推送（群机器人 Webhook 之外的正式通道）。',
+    fields: [
+      { key: 'corpId', label: '企业 CorpID' },
+      { key: 'agentId', label: '应用 AgentID' },
+      { key: 'corpSecret', label: '应用 Secret', secret: true },
+    ],
+  },
+};
+
+export const integrationUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  config: z.record(z.unknown()).optional(),
+  secrets: z.record(z.string().max(2000)).optional(),
+});
+export type IntegrationUpdateInput = z.infer<typeof integrationUpdateSchema>;
+
+// ------------------------------------------------------------------ 业务自动化
+
+export const AUTOMATION_TRIGGERS = [
+  'SALES_ORDER_APPROVED',
+  'PURCHASE_ORDER_APPROVED',
+  'SALES_ORDER_COMPLETED',
+  'PURCHASE_ORDER_COMPLETED',
+  'INVOICE_ISSUED',
+  'PAYMENT_REGISTERED',
+] as const;
+export type AutomationTriggerType = (typeof AUTOMATION_TRIGGERS)[number];
+
+export const AUTOMATION_TRIGGER_LABEL: Record<AutomationTriggerType, string> = {
+  SALES_ORDER_APPROVED: '销售订单批准',
+  PURCHASE_ORDER_APPROVED: '采购订单批准',
+  SALES_ORDER_COMPLETED: '销售订单完成',
+  PURCHASE_ORDER_COMPLETED: '采购订单完成',
+  INVOICE_ISSUED: '发票开具',
+  PAYMENT_REGISTERED: '收付款登记',
+};
+
+export const AUTOMATION_ACTIONS = ['NOTIFY', 'AUTO_INVOICE'] as const;
+export type AutomationActionType = (typeof AUTOMATION_ACTIONS)[number];
+
+export const AUTOMATION_ACTION_LABEL: Record<AutomationActionType, string> = {
+  NOTIFY: '发送站内通知',
+  AUTO_INVOICE: '自动开具发票',
+};
+
+// NUMERIC(20,6) 的相邻数值可能映射为同一个 JS Number，按定长十进制串比较。
+function decimalKey(value: string) {
+  const [whole, fraction = ''] = value.split('.');
+  return whole.padStart(14, '0') + fraction.padEnd(6, '0');
+}
+
+export const automationConditionsSchema = z.object({
+  minAmount: decimalString.optional().or(z.literal('')),
+  maxAmount: decimalString.optional().or(z.literal('')),
+}).refine(({ minAmount, maxAmount }) => !minAmount || !maxAmount || decimalKey(minAmount) <= decimalKey(maxAmount), {
+  path: ['maxAmount'], message: '金额下限不能大于上限',
+});
+export type AutomationConditions = z.infer<typeof automationConditionsSchema>;
+
+export const automationRuleCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    triggerType: z.enum(AUTOMATION_TRIGGERS),
+    actionType: z.enum(AUTOMATION_ACTIONS),
+    conditions: automationConditionsSchema.optional(),
+    enabled: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    const orderTrigger = value.triggerType.startsWith('SALES_ORDER') || value.triggerType.startsWith('PURCHASE_ORDER');
+    if (value.actionType === 'AUTO_INVOICE' && !orderTrigger) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actionType'], message: '自动开票仅支持订单类触发（销售/采购订单批准或完成）' });
+    }
+  });
+export type AutomationRuleCreateInput = z.infer<typeof automationRuleCreateSchema>;
+
+export const automationRuleUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  conditions: automationConditionsSchema.optional(),
+  actionType: z.enum(AUTOMATION_ACTIONS).optional(),
+  enabled: z.boolean().optional(),
+});
+export type AutomationRuleUpdateInput = z.infer<typeof automationRuleUpdateSchema>;
+
+export const reorderPolicyCreateSchema = z
+  .object({
+    warehouseId: z.string().uuid(),
+    materialId: z.string().uuid(),
+    supplierId: z.string().uuid(),
+    minQty: decimalString,
+    maxQty: quantityInput,
+    enabled: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (decimalKey(value.maxQty) <= decimalKey(value.minQty)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['maxQty'], message: '补货目标数量必须大于再订货点' });
+    }
+  });
+export type ReorderPolicyCreateInput = z.infer<typeof reorderPolicyCreateSchema>;
+
+export const reorderPolicyUpdateSchema = z.object({
+  supplierId: z.string().uuid().optional(),
+  minQty: decimalString.optional(),
+  maxQty: quantityInput.optional(),
+  enabled: z.boolean().optional(),
+});
+export type ReorderPolicyUpdateInput = z.infer<typeof reorderPolicyUpdateSchema>;

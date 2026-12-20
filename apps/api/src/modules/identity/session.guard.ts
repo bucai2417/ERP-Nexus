@@ -1,0 +1,58 @@
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { Database } from '../../db/client';
+import { withTenant } from '../../db/tenant-tx';
+import { DATABASE } from '../platform/database.token';
+import { resolvePermissions } from './access';
+import { Reflector } from '@nestjs/core';
+import { ERROR_CODES, SESSION_COOKIE } from '@nexus/shared';
+import type { FastifyRequest } from 'fastify';
+import { IS_PUBLIC } from '../../common/public.decorator';
+import { sessionStore, type SessionData } from '../../common/session-store';
+
+export interface AuthenticatedRequest extends FastifyRequest {
+  session?: SessionData;
+}
+
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, @Inject(DATABASE) private readonly database: Database) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const sid = req.cookies?.[SESSION_COOKIE];
+    if (!sid) {
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '未登录或会话已过期' });
+    }
+    const session = await sessionStore.get(sid);
+    if (!session) {
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '未登录或会话已过期' });
+    }
+    const access = await withTenant(this.database, session.tenantId, tx => resolvePermissions(tx, session.tenantId, session.userId));
+    if (!access || access.legalEntityId !== session.legalEntityId) {
+      await sessionStore.del(sid);
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '成员状态已更改，请重新登录' });
+    }
+    const { credentialVersion, ...publicAccess } = access;
+    if (session.credentialVersion !== credentialVersion) {
+      await sessionStore.del(sid);
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '密码已修改，请重新登录' });
+    }
+    req.session = { ...session, ...publicAccess };
+    delete req.session.credentialVersion;
+    // 初始/默认密码未修改前，只允许查看会话、退出与修改密码本身
+    if (access.mustChangePassword) {
+      const urlPath = (req.url ?? '').split('?')[0];
+      const allowed = ['/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/change-password'];
+      if (!allowed.includes(urlPath)) {
+        throw new ForbiddenException({ code: ERROR_CODES.AUTH_PASSWORD_CHANGE_REQUIRED, message: '请先修改初始密码后再继续操作' });
+      }
+    }
+    return true;
+  }
+}

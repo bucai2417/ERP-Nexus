@@ -1,0 +1,19 @@
+{
+  "name": "nexus-erp",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --filter @nexus/shared build && pnpm --filter @nexus/api build && pnpm --filter @nexus/web build",
+    "start": "pnpm build && pnpm --filter @nexus/api start",
+    "dev:api": "pnpm --filter @nexus/api dev",
+    "dev:web": "pnpm --filter @nexus/web dev",
+    "db:generate": "pnpm --filter @nexus/api db:generate",
+    "db:migrate": "pnpm --filter @nexus/api db:migrate",
+    "db:seed": "pnpm --filter @nexus/api db:seed",
+    "openapi:generate": "pnpm --filter @nexus/api openapi:generate",
+    "openapi:sync": "node scripts/sync-openapi.mjs",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}

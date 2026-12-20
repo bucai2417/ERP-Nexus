@@ -1,0 +1,14 @@
+{
+  "name": "NEXUS ERP 智能经营管理平台",
+  "short_name": "Nexus ERP",
+  "description": "主数据、订单、库存、财务、资金、审批与 AI 助手一体化企业经营管理平台",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F6FA",
+  "theme_color": "#4F5BE8",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

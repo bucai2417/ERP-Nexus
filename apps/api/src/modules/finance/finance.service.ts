@@ -1,0 +1,477 @@
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { Decimal } from 'decimal.js';
+import type { FinancePaymentCreateInput, InvoiceCreateInput } from '@nexus/shared';
+import { ERROR_CODES } from '@nexus/shared';
+import { nextDocumentNo } from '../../common/document-number';
+import { emitAutomationEvent } from '../../common/automation-bus';
+import type { PageQuery } from '../../common/pagination';
+import type { Database } from '../../db/client';
+import { bankAccount, customer, financePayment, invoice, purchaseOrder, salesOrder, supplier } from '../../db/schema';
+import { withTenant } from '../../db/tenant-tx';
+import { AuditService } from '../platform/audit.service';
+import { DATABASE } from '../platform/database.token';
+import { postAutoJournal } from './ledger-posting';
+import { assertOpenPeriod } from './accounting-period.service';
+
+export interface FinanceRequestMeta {
+  requestId?: string | null;
+  clientIp?: string | null;
+}
+
+export type FinanceLedgerQuery = PageQuery & { keyword?: string };
+export type FinancePaymentQuery = PageQuery & { direction?: string };
+
+const Dec = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
+const ZERO = new Dec(0);
+
+function mixedCurrency(rows: { currency: string }[]): boolean {
+  return new Set(rows.map((r) => r.currency)).size > 1;
+}
+
+@Injectable()
+export class FinanceService {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
+
+  async listInvoices(tenantId: string, legalEntityId: string | null, query: PageQuery & { invoiceType?: string }) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conditions = [this.legalScope(invoice, tenantId, legalEntityId)!];
+      if (query.invoiceType && query.invoiceType !== 'ALL') conditions.push(eq(invoice.invoiceType, query.invoiceType));
+      if (query.keyword) {
+        conditions.push(
+          or(
+            ilike(invoice.invoiceNo, `%${query.keyword}%`),
+            ilike(invoice.sourceOrderNo, `%${query.keyword}%`),
+            ilike(invoice.partyName, `%${query.keyword}%`),
+          )!,
+        );
+      }
+      const where = and(...conditions);
+      const [countRow] = await tx.select({ count: sql<number>`count(*)::int` }).from(invoice).where(where);
+      const items = await tx
+        .select()
+        .from(invoice)
+        .where(where)
+        .orderBy(desc(invoice.invoiceDate), desc(invoice.createdAt))
+        .limit(query.size)
+        .offset((query.page - 1) * query.size);
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+    });
+  }
+
+  async createInvoice(tenantId: string, actorId: string, legalEntityId: string | null, input: InvoiceCreateInput, meta: FinanceRequestMeta) {
+    const row = await withTenant(this.database, tenantId, (tx) =>
+      this.createInvoiceInTx(tx, tenantId, actorId, legalEntityId, input, meta),
+    );
+    void emitAutomationEvent({
+      tenantId,
+      triggerType: 'INVOICE_ISSUED',
+      entityType: 'invoice',
+      entityId: row.id,
+      entityNo: row.invoiceNo,
+      amount: row.totalAmount,
+      ownerId: row.createdBy,
+      link: '/finance',
+      detail: `来源订单 ${row.sourceOrderNo}`,
+    });
+    return row;
+  }
+
+  /** 供自动化「自动开票」动作在既有事务内复用（不重复触发 INVOICE_ISSUED 事件）。 */
+  async createInvoiceInTx(
+    tx: Database,
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    input: InvoiceCreateInput,
+    meta: FinanceRequestMeta,
+  ) {
+      const isSales = input.invoiceType === 'SALES';
+      const orderTable = isSales ? salesOrder : purchaseOrder;
+      const [order] = await tx
+        .select()
+        .from(orderTable)
+        .where(
+          and(
+            eq(orderTable.tenantId, tenantId),
+            eq(orderTable.id, input.sourceOrderId),
+            legalEntityId ? eq(orderTable.legalEntityId, legalEntityId) : isNull(orderTable.legalEntityId),
+          ),
+        )
+        .for('update');
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源订单不存在' });
+      if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的订单可以开具发票' });
+      }
+      const [existing] = await tx
+        .select({ id: invoice.id })
+        .from(invoice)
+        .where(
+          and(
+            eq(invoice.tenantId, tenantId),
+            eq(invoice.invoiceType, input.invoiceType),
+            eq(invoice.sourceOrderId, input.sourceOrderId),
+            eq(invoice.status, 'ISSUED'),
+          ),
+        )
+        .limit(1);
+      if (existing) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该订单已开具未作废的发票' });
+
+      let partyName: string | null = null;
+      if (isSales) {
+        const [c] = await tx
+          .select({ name: customer.customerName })
+          .from(customer)
+          .where(and(eq(customer.tenantId, tenantId), eq(customer.id, (order as typeof salesOrder.$inferSelect).customerId)));
+        partyName = c?.name ?? null;
+      } else {
+        const [s2] = await tx
+          .select({ name: supplier.supplierName })
+          .from(supplier)
+          .where(and(eq(supplier.tenantId, tenantId), eq(supplier.id, (order as typeof purchaseOrder.$inferSelect).supplierId)));
+        partyName = s2?.name ?? null;
+      }
+      const amount = new Dec(order.totalAmount);
+      const taxAmount = new Dec(order.taxAmount);
+      const totalAmount = amount.plus(taxAmount);
+      const invoiceNo = await nextDocumentNo(tx, tenantId, 'INVOICE', 'INV');
+      const [row] = await tx
+        .insert(invoice)
+        .values({
+          tenantId,
+          legalEntityId,
+          invoiceNo,
+          invoiceType: input.invoiceType,
+          sourceOrderId: input.sourceOrderId,
+          sourceOrderNo: order.documentNo,
+          partyName,
+          amount: amount.toFixed(6),
+          taxAmount: taxAmount.toFixed(6),
+          totalAmount: totalAmount.toFixed(6),
+          invoiceDate: input.invoiceDate,
+          status: 'ISSUED',
+          remark: input.remark || null,
+          createdBy: actorId,
+        })
+        .returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.invoice.create',
+        resourceType: 'invoice',
+        resourceId: row.id,
+        payload: { invoiceNo, invoiceType: input.invoiceType, sourceOrderNo: order.documentNo, totalAmount: totalAmount.toFixed(6) },
+        ...meta,
+      });
+      return row;
+  }
+
+  async voidInvoice(tenantId: string, actorId: string, legalEntityId: string | null, id: string, meta: FinanceRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(invoice)
+        .where(and(eq(invoice.tenantId, tenantId), eq(invoice.id, id), this.legalScope(invoice, tenantId, legalEntityId)!))
+        .for('update');
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '发票不存在' });
+      if (row.status !== 'ISSUED') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已开具的发票可以作废' });
+      }
+      const [updated] = await tx
+        .update(invoice)
+        .set({ status: 'VOID', updatedAt: new Date() })
+        .where(eq(invoice.id, id))
+        .returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.invoice.void',
+        resourceType: 'invoice',
+        resourceId: id,
+        payload: { invoiceNo: row.invoiceNo },
+        ...meta,
+      });
+      return updated;
+    });
+  }
+
+  private legalScope<T extends { tenantId: any; legalEntityId: any }>(table: T, tenantId: string, legalEntityId: string | null) {
+    return legalEntityId
+      ? and(eq(table.tenantId, tenantId), eq(table.legalEntityId, legalEntityId))
+      : and(eq(table.tenantId, tenantId), isNull(table.legalEntityId));
+  }
+
+  async getSummary(tenantId: string, legalEntityId: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const sales = await tx
+        .select({ totalAmount: salesOrder.totalAmount, currency: salesOrder.currency })
+        .from(salesOrder)
+        .where(
+          and(
+            this.legalScope(salesOrder, tenantId, legalEntityId)!,
+            inArray(salesOrder.status, ['APPROVED', 'COMPLETED']),
+          ),
+        );
+      const purchases = await tx
+        .select({ totalAmount: purchaseOrder.totalAmount, currency: purchaseOrder.currency })
+        .from(purchaseOrder)
+        .where(
+          and(
+            this.legalScope(purchaseOrder, tenantId, legalEntityId)!,
+            inArray(purchaseOrder.status, ['APPROVED', 'COMPLETED']),
+          ),
+        );
+      const payments = await tx
+        .select({ direction: financePayment.direction, amount: financePayment.amount })
+        .from(financePayment)
+        .where(this.legalScope(financePayment, tenantId, legalEntityId)!);
+
+      const sum = (rows: { amount: string }[]) => rows.reduce((acc, r) => acc.plus(r.amount), ZERO);
+      const receivableTotal = sum(sales.map((s) => ({ amount: s.totalAmount })));
+      const payableTotal = sum(purchases.map((p) => ({ amount: p.totalAmount })));
+      const receivedTotal = sum(payments.filter((p) => p.direction === 'RECEIPT'));
+      const paidTotal = sum(payments.filter((p) => p.direction === 'PAYMENT'));
+      const collectionRate = receivableTotal.gt(0)
+        ? receivedTotal.div(receivableTotal).mul(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toFixed(1)
+        : '0.0';
+
+      return {
+        receivableTotal: receivableTotal.toFixed(6),
+        receivedTotal: receivedTotal.toFixed(6),
+        receivableOutstanding: receivableTotal.minus(receivedTotal).toFixed(6),
+        payableTotal: payableTotal.toFixed(6),
+        paidTotal: paidTotal.toFixed(6),
+        payableOutstanding: payableTotal.minus(paidTotal).toFixed(6),
+        collectionRate,
+        mixedCurrency: mixedCurrency(sales) || mixedCurrency(purchases),
+      };
+    });
+  }
+
+  async listReceivables(tenantId: string, legalEntityId: string | null, query: FinanceLedgerQuery) {
+    return this.listLedger(tenantId, legalEntityId, query, 'sales');
+  }
+
+  async listPayables(tenantId: string, legalEntityId: string | null, query: FinanceLedgerQuery) {
+    return this.listLedger(tenantId, legalEntityId, query, 'purchase');
+  }
+
+  private async listLedger(tenantId: string, legalEntityId: string | null, query: FinanceLedgerQuery, kind: 'sales' | 'purchase') {
+    const table = kind === 'sales' ? salesOrder : purchaseOrder;
+    const party = kind === 'sales' ? customer : supplier;
+    const partyJoin = kind === 'sales'
+      ? and(eq(salesOrder.customerId, customer.id), eq(salesOrder.tenantId, customer.tenantId))
+      : and(eq(purchaseOrder.supplierId, supplier.id), eq(purchaseOrder.tenantId, supplier.tenantId));
+    const partyName = kind === 'sales' ? customer.customerName : supplier.supplierName;
+    const paymentType = kind === 'sales' ? 'SALES_ORDER' : 'PURCHASE_ORDER';
+    const paidSubquery = sql<string>`coalesce((select sum(p.amount) from finance_payment p
+      where p.tenant_id = ${table.tenantId} and p.source_type = ${paymentType} and p.source_id = ${table.id}), 0)::text`;
+
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conditions = [
+        this.legalScope(table, tenantId, legalEntityId)!,
+        inArray(table.status, ['APPROVED', 'COMPLETED']),
+      ];
+      if (query.keyword) {
+        conditions.push(or(ilike(table.documentNo, `%${query.keyword}%`), ilike(partyName, `%${query.keyword}%`))!);
+      }
+      const where = and(...conditions);
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(table)
+        .leftJoin(party, partyJoin)
+        .where(where);
+      const rows = await tx
+        .select({
+          id: table.id,
+          documentNo: table.documentNo,
+          partyName,
+          businessDate: table.businessDate,
+          currency: table.currency,
+          status: table.status,
+          totalAmount: table.totalAmount,
+          paidAmount: paidSubquery,
+        })
+        .from(table)
+        .leftJoin(party, partyJoin)
+        .where(where)
+        .orderBy(desc(table.businessDate), desc(table.createdAt))
+        .limit(query.size)
+        .offset((query.page - 1) * query.size);
+
+      const items = rows.map((r) => {
+        const total = new Dec(r.totalAmount);
+        const paid = new Dec(r.paidAmount);
+        const outstanding = total.minus(paid);
+        return {
+          ...r,
+          outstandingAmount: outstanding.toFixed(6),
+          paymentStatus: outstanding.lte(0) ? 'PAID' : paid.gt(0) ? 'PARTIAL' : 'UNPAID',
+        };
+      });
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+    });
+  }
+
+  async listPayments(tenantId: string, legalEntityId: string | null, query: FinancePaymentQuery) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conditions = [this.legalScope(financePayment, tenantId, legalEntityId)!];
+      if (query.direction && query.direction !== 'ALL') conditions.push(eq(financePayment.direction, query.direction));
+      const where = and(...conditions);
+      const [countRow] = await tx.select({ count: sql<number>`count(*)::int` }).from(financePayment).where(where);
+      const items = await tx
+        .select()
+        .from(financePayment)
+        .where(where)
+        .orderBy(desc(financePayment.paymentDate), desc(financePayment.createdAt))
+        .limit(query.size)
+        .offset((query.page - 1) * query.size);
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+    });
+  }
+
+  async createPayment(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    input: FinancePaymentCreateInput,
+    meta: FinanceRequestMeta,
+  ) {
+    const matches = (input.direction === 'RECEIPT' && input.sourceType === 'SALES_ORDER') ||
+      (input.direction === 'PAYMENT' && input.sourceType === 'PURCHASE_ORDER');
+    if (!matches) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '收付款方向与来源单据类型不一致' });
+    }
+    const amount = new Dec(input.amount);
+    if (amount.lte(0) || amount.decimalPlaces() > 6) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额必须大于 0 且最多 6 位小数' });
+    }
+    const result = await withTenant(this.database, tenantId, async (tx) => {
+      await assertOpenPeriod(tx, tenantId, input.paymentDate);
+      const isSales = input.sourceType === 'SALES_ORDER';
+      const orderTable = isSales ? salesOrder : purchaseOrder;
+      const [order] = await tx
+        .select()
+        .from(orderTable)
+        .where(
+          and(
+            eq(orderTable.tenantId, tenantId),
+            eq(orderTable.id, input.sourceId),
+            legalEntityId ? eq(orderTable.legalEntityId, legalEntityId) : isNull(orderTable.legalEntityId),
+          ),
+        )
+        .for('update');
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源单据不存在' });
+      if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的单据可以登记收付款' });
+      }
+
+      const [paidRow] = await tx
+        .select({ total: sql<string>`coalesce(sum(${financePayment.amount}), 0)::text` })
+        .from(financePayment)
+        .where(
+          and(
+            eq(financePayment.tenantId, tenantId),
+            eq(financePayment.sourceType, input.sourceType),
+            eq(financePayment.sourceId, input.sourceId),
+          ),
+        );
+      const paid = new Dec(paidRow?.total ?? '0');
+      const outstanding = new Dec(order.totalAmount).minus(paid);
+      if (amount.gt(outstanding)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额超过未结余额' });
+      }
+
+      let counterpartyName: string | null = null;
+      if (isSales) {
+        const [c] = await tx.select({ name: customer.customerName }).from(customer)
+          .where(and(eq(customer.tenantId, tenantId), eq(customer.id, (order as typeof salesOrder.$inferSelect).customerId)));
+        counterpartyName = c?.name ?? null;
+      } else {
+        const [s] = await tx.select({ name: supplier.supplierName }).from(supplier)
+          .where(and(eq(supplier.tenantId, tenantId), eq(supplier.id, (order as typeof purchaseOrder.$inferSelect).supplierId)));
+        counterpartyName = s?.name ?? null;
+      }
+
+      const scope = input.direction === 'RECEIPT' ? 'FINANCE_RECEIPT' : 'FINANCE_PAYMENT';
+      let accountId: string | null = null;
+      if (input.accountId) {
+        const [account] = await tx
+          .select({ id: bankAccount.id, status: bankAccount.status })
+          .from(bankAccount)
+          .where(and(eq(bankAccount.tenantId, tenantId), eq(bankAccount.id, input.accountId)))
+          .limit(1);
+        if (!account || account.status !== 'ACTIVE') {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '资金账户不存在或已停用' });
+        }
+        accountId = account.id;
+      }
+      const paymentNo = await nextDocumentNo(tx, tenantId, scope, input.direction === 'RECEIPT' ? 'RC' : 'PM');
+      const [row] = await tx
+        .insert(financePayment)
+        .values({
+          tenantId,
+          legalEntityId,
+          paymentNo,
+          direction: input.direction,
+          sourceType: input.sourceType,
+          sourceId: input.sourceId,
+          sourceNo: order.documentNo,
+          counterpartyName,
+          amount: amount.toFixed(6),
+          paymentDate: input.paymentDate,
+          method: input.method ?? 'TRANSFER',
+          accountId,
+          remark: input.remark || null,
+          createdBy: actorId,
+        })
+        .returning();
+
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.payment.create',
+        resourceType: 'finance_payment',
+        resourceId: row.id,
+        payload: { paymentNo, direction: input.direction, sourceNo: order.documentNo, amount: amount.toFixed(6), ...(accountId ? { accountId } : {}) },
+        ...meta,
+      });
+
+      await postAutoJournal(tx, tenantId, legalEntityId, {
+        voucherDate: input.paymentDate,
+        description: `${input.direction === 'RECEIPT' ? '收款' : '付款'} ${paymentNo}（${order.documentNo}）`,
+        sourceType: 'FINANCE_PAYMENT',
+        sourceId: row.id,
+        sourceNo: paymentNo,
+        createdBy: actorId,
+        lines:
+          input.direction === 'RECEIPT'
+            ? [
+                { accountCode: '1002', summary: '收到货款', debit: amount.toFixed(6) },
+                { accountCode: '1122', summary: '冲减应收账款', credit: amount.toFixed(6) },
+              ]
+            : [
+                { accountCode: '2202', summary: '支付货款', debit: amount.toFixed(6) },
+                { accountCode: '1002', summary: '银行付款', credit: amount.toFixed(6) },
+              ],
+      });
+
+      return { ...row, outstandingAfter: outstanding.minus(amount).toFixed(6) };
+    });
+    void emitAutomationEvent({
+      tenantId,
+      triggerType: 'PAYMENT_REGISTERED',
+      entityType: 'finance_payment',
+      entityId: result.id,
+      entityNo: result.paymentNo,
+      amount: result.amount,
+      ownerId: result.createdBy,
+      link: '/finance',
+      detail: `${input.direction === 'RECEIPT' ? '收款' : '付款'}（来源 ${result.sourceNo}）`,
+    });
+    return result;
+  }
+}
