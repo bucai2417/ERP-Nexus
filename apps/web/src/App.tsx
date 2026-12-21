@@ -20,6 +20,7 @@ import { PortalPublicPage } from './pages/portal/PortalPublicPage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { MasterDataPage } from './pages/masterdata/MasterDataPage';
 import { PurchaseOrdersPage } from './pages/purchase/PurchaseOrdersPage';
+import { QuotationsPage } from './pages/orders/QuotationsPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { SalesOrdersPage } from './pages/sales/SalesOrdersPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
@@ -65,6 +66,7 @@ export function App() {
         <Route path="masterdata" element={<MasterDataPage />} />
         <Route path="portal" element={<PortalPage />} />
         <Route path="sales/orders" element={<SalesOrdersPage />} />
+        <Route path="sales/quotations" element={<QuotationsPage />} />
         <Route path="purchase/orders" element={<PurchaseOrdersPage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="expense" element={<ExpensePage />} />

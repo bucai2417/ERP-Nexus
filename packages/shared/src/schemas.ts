@@ -271,6 +271,21 @@ export const orderBatchActionSchema = z.object({
 }).strict();
 export type OrderBatchActionInput = z.infer<typeof orderBatchActionSchema>;
 
+export const quotationCreateSchema = z.object({
+  customerId: z.string().uuid(),
+  businessDate: z.string().date('请输入有效报价日期'),
+  validUntil: z.string().date('请输入有效有效期').optional().or(z.literal('')),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(salesOrderLineInputSchema).min(1).max(200),
+});
+export type QuotationCreateInput = z.infer<typeof quotationCreateSchema>;
+
+export const quotationUpdateSchema = quotationCreateSchema.extend({
+  version: z.number().int().min(1).max(2147483646),
+});
+export type QuotationUpdateInput = z.infer<typeof quotationUpdateSchema>;
+
 export const warehouseCreateSchema = z.object({
   warehouseCode: z.string().trim().min(1).max(50),
   warehouseName: z.string().trim().min(1).max(200),

@@ -225,6 +225,13 @@
       "when": 1797763581620,
       "tag": "0031_portal_tenant_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797790652496,
+      "tag": "0032_sales_quotations",
+      "breakpoints": true
     }
   ]
 }

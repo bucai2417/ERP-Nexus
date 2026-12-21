@@ -514,6 +514,46 @@ export interface SalesOrderDetail extends SalesOrderListItem {
   lines: SalesOrderLineItem[];
 }
 
+export interface QuotationListItem {
+  id: string;
+  quotationNo: string;
+  customerId: string;
+  customerName: string | null;
+  businessDate: string;
+  validUntil: string | null;
+  currency: string;
+  status: string;
+  totalAmount: string;
+  taxAmount: string;
+  convertedOrderId: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuotationLineItem {
+  id: string;
+  lineNo: number;
+  materialId: string;
+  materialCode: string | null;
+  materialName: string | null;
+  uomCode: string | null;
+  quantity: string;
+  unitPrice: string;
+  taxRate: string;
+  amount: string;
+  taxAmount: string;
+  remark: string | null;
+}
+
+export interface QuotationDetail extends QuotationListItem {
+  legalEntityId: string | null;
+  remark: string | null;
+  createdBy: string | null;
+  convertedOrderNo: string | null;
+  lines: QuotationLineItem[];
+}
+
 export interface OrderBatchResult {
   total: number;
   succeeded: number;
@@ -526,6 +566,19 @@ export type OrderBatchAction = 'submit' | 'cancel';
 export const salesApi = {
   orders: (params: { page?: number; size?: number; keyword?: string; status?: string; sort?: string; order?: 'asc' | 'desc' }) =>
     apiFetch<PagedResult<SalesOrderListItem>>(`/sales/orders${qs(params)}`),
+  quotations: (params: { page?: number; size?: number; keyword?: string; status?: string }) =>
+    apiFetch<PagedResult<QuotationListItem>>(`/sales/quotations${qs(params)}`),
+  quotation: (id: string) => apiFetch<QuotationDetail>(`/sales/quotations/${id}`),
+  createQuotation: (body: Record<string, unknown>) =>
+    apiFetch<QuotationDetail>('/sales/quotations', { method: 'POST', body: JSON.stringify(body) }),
+  updateQuotation: (id: string, body: Record<string, unknown>) =>
+    apiFetch<QuotationDetail>(`/sales/quotations/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  sendQuotation: (id: string) =>
+    apiFetch<QuotationDetail>(`/sales/quotations/${id}/send`, { method: 'POST', body: '{}' }),
+  acceptQuotation: (id: string) =>
+    apiFetch<QuotationDetail>(`/sales/quotations/${id}/accept`, { method: 'POST', body: '{}' }),
+  cancelQuotation: (id: string) =>
+    apiFetch<QuotationDetail>(`/sales/quotations/${id}/cancel`, { method: 'POST', body: '{}' }),
   order: (id: string) => apiFetch<SalesOrderDetail>(`/sales/orders/${id}`),
   createOrder: (body: Record<string, unknown>) =>
     apiFetch<SalesOrderDetail>('/sales/orders', { method: 'POST', body: JSON.stringify(body) }),

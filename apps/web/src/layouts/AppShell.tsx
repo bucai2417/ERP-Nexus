@@ -46,6 +46,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/masterdata': 'nav.masterdata',
   '/portal': 'nav.portal',
   '/sales/orders': 'nav.salesOrders',
+  '/sales/quotations': 'nav.salesQuotations',
   '/purchase/orders': 'nav.purchaseOrders',
   '/inventory': 'nav.inventory',
   '/expense': 'nav.expense',
@@ -84,7 +85,7 @@ function leaf(key: string, labelKey: string, icon: React.ReactNode, permissions:
 
 /** 每个子菜单包含的路由，用于按当前路径自动展开。 */
 const SUBMENU_PATHS: Record<string, string[]> = {
-  'sales-root': ['/sales/orders', '/crm/leads', '/crm/opportunities', '/crm/activities'],
+  'sales-root': ['/sales/orders', '/sales/quotations', '/crm/leads', '/crm/opportunities', '/crm/activities'],
   'supply-root': ['/purchase/orders', '/inventory'],
   'ext-biz': ['/contracts', '/projects', '/budgets'],
   'ext-mfg': ['/manufacturing/boms', '/manufacturing/orders', '/quality'],
@@ -149,6 +150,7 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
         ]),
         ...submenu('sales-root', <ShoppingCartOutlined />, 'nav.salesRoot', [
           plain('/sales/orders', 'nav.salesOrders', PERMISSIONS.SALES_ORDER_VIEW),
+          plain('/sales/quotations', 'nav.salesQuotations', PERMISSIONS.SALES_ORDER_VIEW),
           plain('/crm/leads', 'nav.crmLeads', 'crm:view'),
           plain('/crm/opportunities', 'nav.crmOpportunities', 'crm:view'),
           plain('/crm/activities', 'nav.crmActivities', 'crm:view'),

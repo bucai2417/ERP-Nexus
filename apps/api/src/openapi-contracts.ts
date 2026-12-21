@@ -62,6 +62,24 @@ for (const kind of ['sales', 'purchase']) {
   register(`post ${kind}/orders/batch-action`, orderBatchResult, shared.orderBatchActionSchema);
   for (const action of ['submit','cancel', ...(sales ? ['complete'] : [])]) register(`post ${kind}/orders/{id}/${action}`, detail);
 }
+const quotationHeader = z.object({
+  id, quotationNo: str, customerId: id, customerName: nullable, businessDate: str, validUntil: nullable,
+  currency: str, status: str, totalAmount: str, taxAmount: str, convertedOrderId: nullable, version: num,
+  createdAt: stamp, updatedAt: stamp,
+});
+const quotationLineOut = z.object({
+  id, lineNo: num, materialId: id, materialCode: nullable, materialName: nullable, uomCode: nullable,
+  quantity: str, unitPrice: str, taxRate: str, amount: str, taxAmount: str, remark: nullable,
+});
+const quotationDetail = quotationHeader.extend({
+  tenantId: id, legalEntityId: nullable, remark: nullable, createdBy: nullable,
+  convertedOrderNo: nullable, lines: z.array(quotationLineOut),
+});
+register('get sales/quotations', page(quotationHeader), undefined, [...list, 'status']);
+register('post sales/quotations', quotationDetail, shared.quotationCreateSchema);
+register('get sales/quotations/{id}', quotationDetail);
+register('patch sales/quotations/{id}', quotationDetail, shared.quotationUpdateSchema);
+for (const action of ['send', 'accept', 'cancel']) register(`post sales/quotations/{id}/${action}`, quotationDetail);
 const warehouse = z.object({ ...common, tenantId: id, warehouseCode: str, warehouseName: str, address: nullable, managerName: nullable });
 const stock = { id, warehouseId: id, materialId: id };
 const names = { warehouseName: nullable, materialCode: nullable, materialName: nullable };
