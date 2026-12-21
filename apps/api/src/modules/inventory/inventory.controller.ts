@@ -1,12 +1,12 @@
-import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { PERMISSIONS, inventoryMovementSchema, openingStockCreateSchema, stockCountCreateSchema, stockTransferCreateSchema, warehouseCreateSchema } from '@nexus/shared';
+import { PERMISSIONS, inventoryMovementSchema, openingStockCreateSchema, stockCountCreateSchema, stockCountReviewSchema, stockTransferCreateSchema, warehouseCreateSchema } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
-import { InventoryService, type InventoryQuery } from './inventory.service';
+import { InventoryService, type InventoryQuery, type StockCountQuery } from './inventory.service';
 
 @ApiTags('inventory')
 @Controller('inventory')
@@ -102,6 +102,18 @@ export class InventoryController {
     );
   }
 
+  @Get('counts')
+  @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_VIEW)
+  listStockCounts(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
+    return this.inventoryService.listStockCounts(req.session!.tenantId, this.stockCountQuery(query));
+  }
+
+  @Get('counts/:id')
+  @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_VIEW)
+  getStockCount(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.inventoryService.getStockCount(req.session!.tenantId, id);
+  }
+
   @Post('counts')
   @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_MANAGE)
   createStockCount(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
@@ -112,6 +124,38 @@ export class InventoryController {
       parseOrThrow(stockCountCreateSchema, body),
       { requestId: req.id, clientIp: req.ip },
     );
+  }
+
+  @Post('counts/:id/approve')
+  @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_MANAGE)
+  approveStockCount(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.inventoryService.approveStockCount(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(stockCountReviewSchema, body ?? {}),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('counts/:id/reject')
+  @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_MANAGE)
+  rejectStockCount(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.inventoryService.rejectStockCount(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(stockCountReviewSchema, body ?? {}),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  private stockCountQuery(query: Record<string, unknown>): StockCountQuery {
+    return {
+      ...parsePageQuery(query),
+      status: typeof query.status === 'string' ? query.status : undefined,
+      warehouseId: parseOrThrow(z.string().uuid().optional(), query.warehouseId),
+    };
   }
 
   private inventoryQuery(query: Record<string, unknown>): InventoryQuery {

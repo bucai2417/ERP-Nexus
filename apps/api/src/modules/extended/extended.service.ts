@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { BomLinesReplaceInput, ProductionOrderCompleteInput, ProductionOrderIssueInput } from '@nexus/shared';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { PageQuery } from '../../common/pagination';
@@ -6,6 +7,7 @@ import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
 import {
   bom,
+  bomLine,
   budget,
   contract,
   crmActivity,
@@ -15,12 +17,16 @@ import {
   ecOrder,
   employee,
   fixedAsset,
+  inventoryBatch,
+  material,
   productionOrder,
   project,
   qualityInspection,
   retailStore,
+  warehouse,
 } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
+import { InventoryService } from '../inventory/inventory.service';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 
@@ -29,7 +35,7 @@ export interface ExtendedRequestMeta {
   clientIp?: string | null;
 }
 
-type FieldType = 'string' | 'decimal' | 'int' | 'date' | 'enum';
+type FieldType = 'string' | 'decimal' | 'int' | 'date' | 'enum' | 'uuid';
 interface FieldDef {
   name: string;
   type: FieldType;
@@ -52,6 +58,7 @@ export interface EntityDef {
 const DECIMAL_RE = /^\d{1,14}(\.\d{1,6})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const INT_RE = /^-?\d+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const e = (name: string, enumValues: string[], defaultValue?: string): FieldDef => ({
   name, type: 'enum', enumValues, ...(defaultValue ? { default: defaultValue } : {}),
@@ -60,6 +67,7 @@ const s = (name: string, required = false, max = 200): FieldDef => ({ name, type
 const dec = (name: string, defaultValue = '0'): FieldDef => ({ name, type: 'decimal', default: defaultValue });
 const dt = (name: string): FieldDef => ({ name, type: 'date' });
 const int = (name: string, defaultValue = 0): FieldDef => ({ name, type: 'int', default: defaultValue });
+const uid = (name: string): FieldDef => ({ name, type: 'uuid' });
 
 export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
   contracts: {
@@ -129,7 +137,8 @@ export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
     key: 'production-orders', permission: 'manufacturing', table: productionOrder, codeField: 'productionNo',
     keywordFields: ['productionNo', 'productName', 'bomCode'],
     fields: [
-      s('productionNo', true, 50), s('productName', true, 200), s('bomCode', false, 50), dec('quantity'),
+      s('productionNo', true, 50), s('productName', true, 200), s('bomCode', false, 50),
+      uid('materialId'), uid('warehouseId'), dec('quantity'),
       e('status', ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'], 'PLANNED'),
       dt('plannedStartDate'), dt('plannedEndDate'), s('remark', false, 1000),
     ],
@@ -215,6 +224,7 @@ export class ExtendedService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly audit: AuditService,
+    private readonly inventory: InventoryService,
   ) {}
 
   async assetDepreciation(tenantId: string, asOf?: string) {
@@ -283,6 +293,12 @@ export class ExtendedService {
           throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 长度超出限制` });
         }
         out[f.name] = text;
+      } else if (f.type === 'uuid') {
+        const text = String(raw).trim();
+        if (!UUID_RE.test(text)) {
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 应为有效 ID` });
+        }
+        out[f.name] = text;
       } else if (f.type === 'decimal') {
         const text = typeof raw === 'number' ? String(raw) : String(raw).trim();
         if (!DECIMAL_RE.test(text)) {
@@ -346,6 +362,43 @@ export class ExtendedService {
         const map = new Map(valueRows.map((v) => [v.objectId, v.values ?? {}]));
         for (const item of items) item.customValues = map.get(String(item.id)) ?? {};
       }
+      if (def.key === 'production-orders' && items.length) {
+        const materialIds = [...new Set(items.map((r) => (r.materialId ? String(r.materialId) : '')).filter(Boolean))];
+        const warehouseIds = [...new Set(items.map((r) => (r.warehouseId ? String(r.warehouseId) : '')).filter(Boolean))];
+        const mats = materialIds.length
+          ? await tx
+              .select({ id: material.id, materialCode: material.materialCode, materialName: material.materialName, trackingType: material.trackingType })
+              .from(material)
+              .where(and(eq(material.tenantId, tenantId), inArray(material.id, materialIds)))
+          : [];
+        const whs = warehouseIds.length
+          ? await tx
+              .select({ id: warehouse.id, warehouseCode: warehouse.warehouseCode, warehouseName: warehouse.warehouseName })
+              .from(warehouse)
+              .where(and(eq(warehouse.tenantId, tenantId), inArray(warehouse.id, warehouseIds)))
+          : [];
+        const matMap = new Map(mats.map((m) => [m.id, m]));
+        const whMap = new Map(whs.map((w) => [w.id, w]));
+        for (const item of items) {
+          const m = item.materialId ? matMap.get(String(item.materialId)) : undefined;
+          const w = item.warehouseId ? whMap.get(String(item.warehouseId)) : undefined;
+          item.materialCode = m?.materialCode ?? null;
+          item.materialName = m?.materialName ?? null;
+          item.materialTrackingType = m?.trackingType ?? null;
+          item.warehouseCode = w?.warehouseCode ?? null;
+          item.warehouseName = w?.warehouseName ?? null;
+        }
+      }
+      if (def.key === 'boms' && items.length) {
+        const ids = items.map((r) => String(r.id));
+        const counts = await tx
+          .select({ bomId: bomLine.bomId, count: sql<number>`count(*)::int` })
+          .from(bomLine)
+          .where(and(eq(bomLine.tenantId, tenantId), inArray(bomLine.bomId, ids)))
+          .groupBy(bomLine.bomId);
+        const map = new Map(counts.map((c) => [c.bomId, c.count]));
+        for (const item of items) item.lineCount = map.get(String(item.id)) ?? 0;
+      }
       return { items, total: countRows[0]?.count ?? 0, page: query.page, size: query.size };
     });
   }
@@ -356,8 +409,12 @@ export class ExtendedService {
     for (const f of def.fields) {
       if (values[f.name] === undefined && f.default !== undefined) values[f.name] = f.default;
     }
+    if (def.key === 'production-orders' && values.status !== 'PLANNED') {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '新建生产工单状态只能为已计划' });
+    }
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
+        if (def.key === 'production-orders') await this.validateProductionOrderRefs(tx, tenantId, values);
         const inserted = (await tx.insert(def.table).values({ ...values, tenantId }).returning()) as Record<string, any>[];
         const row = inserted[0];
         await this.audit.record(tx, {
@@ -383,6 +440,35 @@ export class ExtendedService {
     const def = this.def(entity);
     const values = this.normalize(def, input, true);
     return withTenant(this.database, tenantId, async (tx) => {
+      if (def.key === 'production-orders') {
+        const [current] = await tx
+          .select()
+          .from(productionOrder)
+          .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+          .for('update');
+        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '记录不存在' });
+        if (values.status !== undefined && values.status !== current.status) {
+          const allowedCancel = current.status === 'PLANNED' && values.status === 'CANCELLED';
+          if (!allowedCancel) {
+            throw new BadRequestException({
+              code: 'VALIDATION_FAILED',
+              message: '生产工单状态由领料与完工入库动作驱动，不能手工修改',
+            });
+          }
+        }
+        if (current.status !== 'PLANNED') {
+          for (const key of ['bomCode', 'materialId', 'warehouseId', 'quantity']) {
+            const next = values[key];
+            if (next !== undefined && String(next) !== String((current as Record<string, unknown>)[key] ?? '')) {
+              throw new BadRequestException({
+                code: 'VALIDATION_FAILED',
+                message: '工单已领料或已完工，不能修改产品、BOM、仓库或计划数量',
+              });
+            }
+          }
+        }
+        await this.validateProductionOrderRefs(tx, tenantId, values);
+      }
       const updated = (await tx
         .update(def.table)
         .set({ ...values, updatedAt: new Date() })
@@ -400,6 +486,357 @@ export class ExtendedService {
         ...meta,
       });
       return row;
+    });
+  }
+
+  private async validateProductionOrderRefs(tx: Database, tenantId: string, values: Record<string, unknown>) {
+    if (values.materialId !== undefined) {
+      const [mat] = await tx
+        .select()
+        .from(material)
+        .where(and(eq(material.tenantId, tenantId), eq(material.id, String(values.materialId))));
+      if (!mat || mat.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '产成品物料不存在或已停用' });
+      }
+      if (mat.materialType === 'SERVICE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '服务类物料不能作为产成品' });
+      }
+    }
+    if (values.warehouseId !== undefined) {
+      const [wh] = await tx
+        .select()
+        .from(warehouse)
+        .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, String(values.warehouseId))));
+      if (!wh || wh.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '生产仓库不存在或已停用' });
+      }
+    }
+  }
+
+  private async loadBomLines(tx: Database, tenantId: string, bomId: string) {
+    return tx
+      .select({
+        id: bomLine.id,
+        bomId: bomLine.bomId,
+        lineNo: bomLine.lineNo,
+        materialId: bomLine.materialId,
+        quantity: bomLine.quantity,
+        remark: bomLine.remark,
+        materialCode: material.materialCode,
+        materialName: material.materialName,
+        spec: material.spec,
+        uomCode: material.uomCode,
+        trackingType: material.trackingType,
+      })
+      .from(bomLine)
+      .innerJoin(material, and(eq(bomLine.materialId, material.id), eq(material.tenantId, tenantId)))
+      .where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomId)))
+      .orderBy(bomLine.lineNo);
+  }
+
+  async listBomLines(tenantId: string, bomId: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.id, bomId)));
+      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: 'BOM 不存在' });
+      const items = await this.loadBomLines(tx, tenantId, bomId);
+      return {
+        bom: { id: bomRow.id, bomCode: bomRow.bomCode, productName: bomRow.productName, version: bomRow.version, status: bomRow.status },
+        items,
+      };
+    });
+  }
+
+  async replaceBomLines(tenantId: string, actorId: string, bomId: string, input: BomLinesReplaceInput, meta: ExtendedRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [bomRow] = await tx
+        .select()
+        .from(bom)
+        .where(and(eq(bom.tenantId, tenantId), eq(bom.id, bomId)))
+        .for('update');
+      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: 'BOM 不存在' });
+      const seen = new Set<string>();
+      for (const line of input.lines) {
+        if (seen.has(line.materialId)) {
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '同一物料不能重复出现在 BOM 明细中' });
+        }
+        seen.add(line.materialId);
+      }
+      if (input.lines.length > 0) {
+        const mats = await tx
+          .select()
+          .from(material)
+          .where(and(eq(material.tenantId, tenantId), inArray(material.id, [...seen])));
+        const matMap = new Map(mats.map((m) => [m.id, m]));
+        for (const line of input.lines) {
+          const mat = matMap.get(line.materialId);
+          if (!mat) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 明细物料不存在' });
+          if (mat.status !== 'ACTIVE') {
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `物料 ${mat.materialCode} 已停用` });
+          }
+          if (mat.materialType === 'SERVICE') {
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `服务类物料 ${mat.materialCode} 不能作为 BOM 组成物料` });
+          }
+        }
+      }
+      await tx.delete(bomLine).where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomId)));
+      if (input.lines.length > 0) {
+        await tx.insert(bomLine).values(
+          input.lines.map((line, index) => ({
+            tenantId,
+            bomId,
+            lineNo: index + 1,
+            materialId: line.materialId,
+            quantity: new Decimal(line.quantity).toFixed(6),
+            remark: line.remark?.trim() || null,
+          })),
+        );
+      }
+      const items = await this.loadBomLines(tx, tenantId, bomId);
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.boms.lines.update',
+        resourceType: 'boms',
+        resourceId: bomId,
+        payload: { bomCode: bomRow.bomCode, lineCount: input.lines.length },
+        ...meta,
+      });
+      return {
+        bom: { id: bomRow.id, bomCode: bomRow.bomCode, productName: bomRow.productName, version: bomRow.version, status: bomRow.status },
+        items,
+      };
+    });
+  }
+
+  async productionOrderIssuePreview(tenantId: string, id: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)));
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (!order.bomCode) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未关联 BOM，无法生成领料清单' });
+      }
+      const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.bomCode, order.bomCode)));
+      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `BOM ${order.bomCode} 不存在` });
+      const lines = await tx
+        .select({
+          lineId: bomLine.id,
+          lineNo: bomLine.lineNo,
+          materialId: bomLine.materialId,
+          unitQuantity: bomLine.quantity,
+          remark: bomLine.remark,
+          materialCode: material.materialCode,
+          materialName: material.materialName,
+          uomCode: material.uomCode,
+          trackingType: material.trackingType,
+          materialStatus: material.status,
+        })
+        .from(bomLine)
+        .leftJoin(material, and(eq(bomLine.materialId, material.id), eq(material.tenantId, tenantId)))
+        .where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomRow.id)))
+        .orderBy(bomLine.lineNo);
+      const orderQty = new Decimal(order.quantity);
+      const result = [];
+      for (const line of lines) {
+        const required = new Decimal(line.unitQuantity).mul(orderQty).toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
+        let batches: { batchNo: string; quantity: string; expiryDate: string | null }[] = [];
+        if (line.trackingType && line.trackingType !== 'NONE' && order.warehouseId) {
+          batches = await tx
+            .select({ batchNo: inventoryBatch.batchNo, quantity: inventoryBatch.quantity, expiryDate: inventoryBatch.expiryDate })
+            .from(inventoryBatch)
+            .where(
+              and(
+                eq(inventoryBatch.tenantId, tenantId),
+                eq(inventoryBatch.warehouseId, order.warehouseId),
+                eq(inventoryBatch.materialId, line.materialId),
+                sql`${inventoryBatch.quantity} > 0`,
+              ),
+            )
+            .orderBy(sql`${inventoryBatch.expiryDate} asc nulls last`, inventoryBatch.batchNo);
+        }
+        result.push({ ...line, requiredQty: required.toFixed(6), batches });
+      }
+      let warehouseName: string | null = null;
+      if (order.warehouseId) {
+        const [wh] = await tx
+          .select({ warehouseName: warehouse.warehouseName })
+          .from(warehouse)
+          .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, order.warehouseId)));
+        warehouseName = wh?.warehouseName ?? null;
+      }
+      return {
+        order: {
+          id: order.id,
+          productionNo: order.productionNo,
+          productName: order.productName,
+          bomCode: order.bomCode,
+          quantity: order.quantity,
+          status: order.status,
+        },
+        bom: { id: bomRow.id, bomCode: bomRow.bomCode, productName: bomRow.productName, status: bomRow.status },
+        warehouseId: order.warehouseId,
+        warehouseName,
+        lines: result,
+      };
+    });
+  }
+
+  async issueProductionOrder(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ProductionOrderIssueInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+        .for('update');
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (order.status !== 'PLANNED') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '只有已计划的生产工单可以领料' });
+      }
+      if (!order.bomCode) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未关联 BOM，无法领料' });
+      if (!order.warehouseId) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定生产仓库，无法领料' });
+      }
+      const orderQty = new Decimal(order.quantity);
+      if (orderQty.lte(0)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单计划数量必须大于 0' });
+      }
+      const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.bomCode, order.bomCode)));
+      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `BOM ${order.bomCode} 不存在` });
+      if (bomRow.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 未生效或已停用，无法领料' });
+      }
+      const lines = await tx
+        .select()
+        .from(bomLine)
+        .where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomRow.id)))
+        .orderBy(bomLine.lineNo);
+      if (lines.length === 0) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 未配置物料明细，请先维护 BOM 物料清单' });
+      }
+      const batchByMaterial = new Map<string, string>();
+      for (const batch of input.batches ?? []) {
+        const no = (batch.batchNo ?? '').trim();
+        if (no) batchByMaterial.set(batch.materialId, no);
+      }
+      const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);
+      for (const line of lines) {
+        const requiredQty = new Decimal(line.quantity).mul(orderQty).toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
+        if (requiredQty.lte(0)) {
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 物料用量必须大于 0' });
+        }
+        await this.inventory.postMovementInTx(
+          tx,
+          tenantId,
+          actorId,
+          {
+            warehouseId: order.warehouseId,
+            materialId: line.materialId,
+            direction: 'OUT',
+            quantity: requiredQty.toFixed(6),
+            businessType: 'PRODUCTION_ISSUE',
+            businessDate,
+            batchNo: batchByMaterial.get(line.materialId),
+            sourceType: 'PRODUCTION_ISSUE',
+            sourceId: order.id,
+            remark: input.remark?.trim() || `生产领料 ${order.productionNo}`,
+          },
+          meta,
+        );
+      }
+      const [updated] = await tx
+        .update(productionOrder)
+        .set({ status: 'IN_PROGRESS', issuedAt: new Date(), issuedBy: actorId, updatedAt: new Date() })
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+        .returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.production-orders.issue',
+        resourceType: 'production-orders',
+        resourceId: id,
+        payload: { productionNo: order.productionNo, lineCount: lines.length, businessDate },
+        ...meta,
+      });
+      return { order: updated, issuedLineCount: lines.length };
+    });
+  }
+
+  async completeProductionOrder(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ProductionOrderCompleteInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+        .for('update');
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (order.status === 'COMPLETED') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '生产工单已完工入库，不能重复入库' });
+      }
+      if (order.status !== 'IN_PROGRESS') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '只有已领料（生产中）的生产工单可以完工入库' });
+      }
+      if (!order.materialId) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定产成品物料，无法完工入库' });
+      }
+      if (!order.warehouseId) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定生产仓库，无法完工入库' });
+      }
+      const qty = new Decimal(input.quantity).toFixed(6);
+      const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);
+      await this.inventory.postMovementInTx(
+        tx,
+        tenantId,
+        actorId,
+        {
+          warehouseId: order.warehouseId,
+          materialId: order.materialId,
+          direction: 'IN',
+          quantity: qty,
+          businessType: 'PRODUCTION_IN',
+          businessDate,
+          batchNo: input.batchNo?.trim() || undefined,
+          expiryDate: input.expiryDate || undefined,
+          sourceType: 'PRODUCTION_COMPLETE',
+          sourceId: order.id,
+          remark: input.remark?.trim() || `生产完工入库 ${order.productionNo}`,
+        },
+        meta,
+      );
+      const [updated] = await tx
+        .update(productionOrder)
+        .set({
+          status: 'COMPLETED',
+          completedQty: qty,
+          completedAt: new Date(),
+          completedBy: actorId,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+        .returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.production-orders.complete',
+        resourceType: 'production-orders',
+        resourceId: id,
+        payload: { productionNo: order.productionNo, quantity: qty, businessDate },
+        ...meta,
+      });
+      return { order: updated };
     });
   }
 }

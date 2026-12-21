@@ -56,7 +56,7 @@ export class FundsService {
         payments: sql<string>`coalesce(sum(case when ${financePayment.direction} = 'PAYMENT' then ${financePayment.amount} else 0 end), 0)::text`,
       })
       .from(financePayment)
-      .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.accountId, account.id)));
+      .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.accountId, account.id), eq(financePayment.status, 'APPROVED')));
     const [out] = await tx
       .select({ total: sql<string>`coalesce(sum(${fundTransfer.amount}), 0)::text` })
       .from(fundTransfer)
@@ -260,6 +260,7 @@ export class FundsService {
       .where(
         and(
           eq(financePayment.tenantId, tenantId),
+          eq(financePayment.status, 'APPROVED'),
           eq(financePayment.direction, direction),
           eq(financePayment.amount, new Decimal(line.amount).toFixed(6)),
           gte(financePayment.paymentDate, from),
@@ -359,6 +360,9 @@ export class FundsService {
         .from(financePayment)
         .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, paymentId)));
       if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (payment.status !== 'APPROVED') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有审批通过的收付款可以匹配银行流水' });
+      }
       const expectedDirection = line.direction === 'IN' ? 'RECEIPT' : 'PAYMENT';
       if (payment.direction !== expectedDirection || !new Decimal(payment.amount).eq(line.amount)) {
         throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '收付款与流水方向或金额不一致' });
@@ -397,7 +401,7 @@ export class FundsService {
       const payments = await tx
         .select({ direction: financePayment.direction, amount: financePayment.amount, paymentDate: financePayment.paymentDate })
         .from(financePayment)
-        .where(eq(financePayment.tenantId, tenantId));
+        .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.status, 'APPROVED')));
       let received = ZERO;
       let paid = ZERO;
       const months = new Map<string, { inflow: Decimal; outflow: Decimal }>();

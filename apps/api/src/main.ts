@@ -9,6 +9,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { config } from './config';
 import { registerHttpSecurity } from './common/http-security';
+import { registerRequestMetrics } from './common/observability';
 import { assertProductionSettings } from './common/security-config';
 import { createOpenApiDocument } from './openapi-document';
 import { AuthService } from './modules/identity/auth.service';
@@ -32,6 +33,7 @@ async function bootstrap(): Promise<void> {
   );
   await app.register(fastifyCookie as never);
   registerHttpSecurity(app.getHttpAdapter().getInstance(), config.security);
+  registerRequestMetrics(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('api/v1');
 
   const openApiDocument = createOpenApiDocument(app);

@@ -14,6 +14,7 @@ const memory = drizzle(new PGlite(), { schema });
 const db = memory as unknown as Database;
 const service = new FinanceService(db, new AuditService(db));
 const actorId = randomUUID();
+const approverId = randomUUID();
 
 let tenantAId = '';
 let tenantBId = '';
@@ -84,16 +85,34 @@ describe('财务：应收应付与收付款', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it('付清后 PAID；应付付款登记正常', async () => {
+  it('付清后 PAID；付款待审批、驳回释放、自审拦截，审批通过后才计入已付', async () => {
     await service.createPayment(tenantAId, actorId, null, { direction: 'RECEIPT', sourceType: 'SALES_ORDER', sourceId: salesId, amount: '70.000000', paymentDate: '2026-12-18' }, {});
     const recv = await service.listReceivables(tenantAId, null, { page: 1, size: 20 });
     expect(recv.items[0].paymentStatus).toBe('PAID');
     expect(recv.items[0].outstandingAmount).toBe('0.000000');
-    const paid = await service.createPayment(tenantAId, actorId, null, { direction: 'PAYMENT', sourceType: 'PURCHASE_ORDER', sourceId: purchaseId, amount: '80.000000', paymentDate: '2026-12-18' }, {});
-    expect(paid.paymentNo).toMatch(/^PM-\d{6}-\d{4}$/);
-    const s = await service.getSummary(tenantAId, null);
+
+    const pending = await service.createPayment(tenantAId, actorId, null, { direction: 'PAYMENT', sourceType: 'PURCHASE_ORDER', sourceId: purchaseId, amount: '80.000000', paymentDate: '2026-12-18' }, {});
+    expect(pending.paymentNo).toMatch(/^PM-\d{6}-\d{4}$/);
+    expect(pending.status).toBe('PENDING_APPROVAL');
+    let s = await service.getSummary(tenantAId, null);
+    expect(s.payableOutstanding).toBe('80.000000');
+    expect(s.paidTotal).toBe('0.000000');
+    await expect(service.approvePayment(tenantAId, actorId, pending.id, {}, {})).rejects.toMatchObject({ status: 400 });
+    await expect(service.rejectPayment(tenantAId, approverId, pending.id, { reason: '' }, {})).rejects.toMatchObject({ status: 400 });
+    const rejected = await service.rejectPayment(tenantAId, approverId, pending.id, { reason: '收款账户有误' }, {});
+    expect(rejected).toMatchObject({ status: 'REJECTED', reviewedBy: approverId, reviewNote: '收款账户有误' });
+    s = await service.getSummary(tenantAId, null);
+    expect(s.payableOutstanding).toBe('80.000000');
+    expect(s.paidTotal).toBe('0.000000');
+
+    const resubmitted = await service.createPayment(tenantAId, actorId, null, { direction: 'PAYMENT', sourceType: 'PURCHASE_ORDER', sourceId: purchaseId, amount: '80.000000', paymentDate: '2026-12-18' }, {});
+    await expect(service.approvePayment(tenantAId, actorId, resubmitted.id, {}, {})).rejects.toMatchObject({ status: 400 });
+    const approved = await service.approvePayment(tenantAId, approverId, resubmitted.id, { reason: '同意付款' }, {});
+    expect(approved).toMatchObject({ status: 'APPROVED', reviewedBy: approverId, reviewNote: '同意付款', outstandingAfter: '0.000000' });
+    s = await service.getSummary(tenantAId, null);
     expect(s.payableOutstanding).toBe('0.000000');
     expect(s.paidTotal).toBe('80.000000');
+    await expect(service.approvePayment(tenantAId, approverId, resubmitted.id, {}, {})).rejects.toMatchObject({ status: 400 });
   });
 
   it('租户隔离：B 看不到 A 的台账与汇总，也不能给 A 的订单登记', async () => {

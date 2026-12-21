@@ -338,12 +338,17 @@ describe('业务自动化：规则引擎与再订货点补货', () => {
     const payment = await finance.createPayment(tenantAId, initiator, null, {
       direction: 'PAYMENT', sourceType: 'PURCHASE_ORDER', sourceId: po.id, amount: '30', paymentDate: businessDate,
     }, {});
+    expect(payment.status).toBe('PENDING_APPROVAL');
+    await finance.approvePayment(tenantAId, approver, payment.id, {}, {});
     await finance.voidInvoice(tenantAId, initiator, null, autoInvoice.id, {});
     const manual = await finance.createInvoice(tenantAId, initiator, null, {
       invoiceType: 'PURCHASE', sourceOrderId: po.id, invoiceDate: businessDate,
     }, {});
     const runs = async () => (await automation.listRuns(tenantAId, { page: 1, size: 50, kind: 'RULE' })).items;
-    await waitFor(async () => (await runs()).some((r) => r.entityId === manual.id));
+    await waitFor(async () => {
+      const list = await runs();
+      return list.some((r) => r.entityId === manual.id) && list.some((r) => r.entityId === payment.id);
+    });
     const items = await runs();
     expect(items.find((r) => r.entityId === payment.id)).toMatchObject({ status: 'SUCCESS', triggerType: 'PAYMENT_REGISTERED' });
     expect(items.find((r) => r.entityId === manual.id)).toMatchObject({ status: 'SUCCESS', triggerType: 'INVOICE_ISSUED' });

@@ -286,6 +286,25 @@ export const quotationUpdateSchema = quotationCreateSchema.extend({
 });
 export type QuotationUpdateInput = z.infer<typeof quotationUpdateSchema>;
 
+export const purchaseRequisitionCreateSchema = z.object({
+  supplierId: z.string().uuid(),
+  businessDate: z.string().date('请输入有效申请日期'),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+  lines: z.array(salesOrderLineInputSchema).min(1).max(200),
+});
+export type PurchaseRequisitionCreateInput = z.infer<typeof purchaseRequisitionCreateSchema>;
+
+export const purchaseRequisitionUpdateSchema = purchaseRequisitionCreateSchema.extend({
+  version: z.number().int().min(1).max(2147483646),
+});
+export type PurchaseRequisitionUpdateInput = z.infer<typeof purchaseRequisitionUpdateSchema>;
+
+export const purchaseRequisitionReviewSchema = z.object({
+  reason: z.string().trim().max(500).optional().or(z.literal('')),
+}).strict();
+export type PurchaseRequisitionReviewInput = z.infer<typeof purchaseRequisitionReviewSchema>;
+
 export const warehouseCreateSchema = z.object({
   warehouseCode: z.string().trim().min(1).max(50),
   warehouseName: z.string().trim().min(1).max(200),
@@ -301,7 +320,7 @@ export const inventoryMovementSchema = z.object({
   direction: z.enum(['IN', 'OUT']),
   quantity: quantityInput,
   unitCost: decimalString.optional(),
-  businessType: z.enum(['PURCHASE_IN', 'SALES_OUT', 'SALES_RETURN', 'PURCHASE_RETURN', 'ADJUSTMENT', 'OPENING', 'OTHER']).optional(),
+  businessType: z.enum(['PURCHASE_IN', 'SALES_OUT', 'SALES_RETURN', 'PURCHASE_RETURN', 'ADJUSTMENT', 'OPENING', 'OTHER', 'PRODUCTION_ISSUE', 'PRODUCTION_IN']).optional(),
   businessDate: z.string().date().optional(),
   batchNo: z.string().trim().max(100).optional().or(z.literal('')),
   expiryDate: z.string().date().optional().or(z.literal('')),
@@ -325,6 +344,36 @@ export const openingStockCreateSchema = z.object({
 });
 export type OpeningStockCreateInput = z.infer<typeof openingStockCreateSchema>;
 
+export const bomLineInputSchema = z.object({
+  materialId: z.string().uuid(),
+  quantity: quantityInput,
+  remark: z.string().max(1000).optional().or(z.literal('')),
+});
+
+export const bomLinesReplaceSchema = z.object({
+  lines: z.array(bomLineInputSchema).max(200),
+}).strict();
+export type BomLinesReplaceInput = z.infer<typeof bomLinesReplaceSchema>;
+
+export const productionOrderIssueSchema = z.object({
+  businessDate: z.string().date().optional().or(z.literal('')),
+  batches: z.array(z.object({
+    materialId: z.string().uuid(),
+    batchNo: z.string().trim().max(100).optional().or(z.literal('')),
+  })).max(200).optional(),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+}).strict();
+export type ProductionOrderIssueInput = z.infer<typeof productionOrderIssueSchema>;
+
+export const productionOrderCompleteSchema = z.object({
+  quantity: quantityInput,
+  businessDate: z.string().date().optional().or(z.literal('')),
+  batchNo: z.string().trim().max(100).optional().or(z.literal('')),
+  expiryDate: z.string().date().optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+}).strict();
+export type ProductionOrderCompleteInput = z.infer<typeof productionOrderCompleteSchema>;
+
 const financeAmountSchema = decimalString.refine((v) => /[1-9]/.test(v), '金额必须大于 0');
 
 export const financePaymentCreateSchema = z.object({
@@ -339,6 +388,11 @@ export const financePaymentCreateSchema = z.object({
 });
 
 export type FinancePaymentCreateInput = z.infer<typeof financePaymentCreateSchema>;
+
+export const financePaymentReviewSchema = z.object({
+  reason: z.string().trim().max(500).optional().or(z.literal('')),
+}).strict();
+export type FinancePaymentReviewInput = z.infer<typeof financePaymentReviewSchema>;
 
 export const bankAccountCreateSchema = z.object({
   accountCode: z.string().trim().min(1).max(50),
@@ -593,6 +647,11 @@ export const stockCountCreateSchema = z.object({
   lines: z.array(z.object({ materialId: z.string().uuid(), countedQty: decimalString })).min(1).max(500),
 });
 export type StockCountCreateInput = z.infer<typeof stockCountCreateSchema>;
+
+export const stockCountReviewSchema = z.object({
+  reason: z.string().trim().max(500).optional().or(z.literal('')),
+}).strict();
+export type StockCountReviewInput = z.infer<typeof stockCountReviewSchema>;
 
 /** 支持打印与附件的单据实体类型。 */
 export const DOCUMENT_ENTITY_TYPES = ['sales-order', 'purchase-order', 'expense-claim', 'journal-entry'] as const;

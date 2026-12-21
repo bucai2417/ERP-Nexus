@@ -15,12 +15,15 @@ import { ExpensePage } from './pages/expense/ExpensePage';
 import { FinancePage } from './pages/finance/FinancePage';
 import { FundsPage } from './pages/funds/FundsPage';
 import { Login } from './pages/Login';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { PortalPage } from './pages/portal/PortalPage';
 import { PortalPublicPage } from './pages/portal/PortalPublicPage';
 import { InventoryPage } from './pages/inventory/InventoryPage';
 import { MasterDataPage } from './pages/masterdata/MasterDataPage';
 import { PurchaseOrdersPage } from './pages/purchase/PurchaseOrdersPage';
+import { RequisitionsPage } from './pages/purchase/RequisitionsPage';
 import { QuotationsPage } from './pages/orders/QuotationsPage';
+import { BiPage } from './pages/reports/BiPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { SalesOrdersPage } from './pages/sales/SalesOrdersPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
@@ -59,6 +62,7 @@ export function App() {
         }
       >
         <Route index element={<Dashboard />} />
+        <Route path="onboarding" element={<OnboardingPage />} />
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="automation" element={<AutomationPage />} />
         <Route path="workflow" element={<WorkflowCenter />} />
@@ -68,11 +72,13 @@ export function App() {
         <Route path="sales/orders" element={<SalesOrdersPage />} />
         <Route path="sales/quotations" element={<QuotationsPage />} />
         <Route path="purchase/orders" element={<PurchaseOrdersPage />} />
+        <Route path="purchase/requisitions" element={<RequisitionsPage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="expense" element={<ExpensePage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="funds" element={<FundsPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="bi" element={<BiPage />} />
         <Route path="contracts" element={<ExtendedPage entity="contracts" />} />
         <Route path="projects" element={<ExtendedPage entity="projects" />} />
         <Route path="budgets" element={<ExtendedPage entity="budgets" />} />

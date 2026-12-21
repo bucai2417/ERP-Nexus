@@ -10,10 +10,12 @@ import {
   DollarOutlined,
   DownOutlined,
   InboxOutlined,
+  LineChartOutlined,
   LogoutOutlined,
   PaperClipOutlined,
   ProfileOutlined,
   RobotOutlined,
+  RocketOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -39,6 +41,7 @@ const { Sider, Header, Content } = Layout;
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'nav.dashboard',
+  '/onboarding': 'nav.onboarding',
   '/alerts': 'nav.alerts',
   '/automation': 'nav.automation',
   '/workflow': 'nav.workflow',
@@ -48,11 +51,13 @@ const PAGE_TITLES: Record<string, string> = {
   '/sales/orders': 'nav.salesOrders',
   '/sales/quotations': 'nav.salesQuotations',
   '/purchase/orders': 'nav.purchaseOrders',
+  '/purchase/requisitions': 'nav.purchaseRequisitions',
   '/inventory': 'nav.inventory',
   '/expense': 'nav.expense',
   '/finance': 'nav.finance',
   '/funds': 'nav.funds',
   '/reports': 'nav.reports',
+  '/bi': 'nav.bi',
   '/contracts': 'nav.contracts',
   '/projects': 'nav.projects',
   '/budgets': 'nav.budgets',
@@ -86,7 +91,7 @@ function leaf(key: string, labelKey: string, icon: React.ReactNode, permissions:
 /** 每个子菜单包含的路由，用于按当前路径自动展开。 */
 const SUBMENU_PATHS: Record<string, string[]> = {
   'sales-root': ['/sales/orders', '/sales/quotations', '/crm/leads', '/crm/opportunities', '/crm/activities'],
-  'supply-root': ['/purchase/orders', '/inventory'],
+  'supply-root': ['/purchase/orders', '/purchase/requisitions', '/inventory'],
   'ext-biz': ['/contracts', '/projects', '/budgets'],
   'ext-mfg': ['/manufacturing/boms', '/manufacturing/orders', '/quality'],
   'ext-hr': ['/hr', '/assets'],
@@ -130,6 +135,8 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
       label: 'nav.group.workbench',
       children: leafItems([
         leaf('/', 'nav.dashboard', <AppstoreOutlined />, permissions),
+        leaf('/onboarding', 'nav.onboarding', <RocketOutlined />, permissions),
+        leaf('/bi', 'nav.bi', <LineChartOutlined />, permissions, PERMISSIONS.REPORT_DASHBOARD_VIEW),
         leaf('/alerts', 'nav.alerts', <AlertOutlined />, permissions, PERMISSIONS.ALERT_VIEW),
         leaf('/automation', 'nav.automation', <ThunderboltOutlined />, permissions, PERMISSIONS.AUTOMATION_VIEW),
         leaf('/workflow', 'nav.workflow', <AuditOutlined />, permissions),
@@ -157,6 +164,7 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
         ]),
         ...submenu('supply-root', <InboxOutlined />, 'nav.supplyRoot', [
           plain('/purchase/orders', 'nav.purchaseOrders', PERMISSIONS.PURCHASE_ORDER_VIEW),
+          plain('/purchase/requisitions', 'nav.purchaseRequisitions', PERMISSIONS.PURCHASE_ORDER_VIEW),
           plain('/inventory', 'nav.inventory', PERMISSIONS.INVENTORY_STOCK_VIEW),
         ]),
       ],

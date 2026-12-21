@@ -328,6 +328,7 @@ export class SalesOrderService {
         .where(and(
           eq(financePayment.tenantId, tenantId),
           eq(financePayment.sourceType, 'SALES_ORDER'),
+          eq(financePayment.status, 'APPROVED'),
           inArray(financePayment.sourceId, rows.map((row) => row.id)),
         ));
       used = used.minus(new Decimal(paid?.total ?? '0'));

@@ -1,4 +1,4 @@
-import { pgTable, index, uniqueIndex, varchar, uuid, timestamp, numeric, date, text } from 'drizzle-orm/pg-core';
+import { pgTable, index, uniqueIndex, varchar, uuid, timestamp, numeric, date, text, integer } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
 
@@ -19,6 +19,11 @@ export const financePayment = pgTable(
     method: varchar('method', { length: 30 }).notNull().default('TRANSFER'),
     accountId: uuid('account_id'),
     remark: text('remark'),
+    status: varchar('status', { length: 30 }).notNull().default('APPROVED'),
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewNote: varchar('review_note', { length: 500 }),
+    version: integer('version').notNull().default(1),
     createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

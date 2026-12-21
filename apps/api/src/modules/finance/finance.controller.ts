@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { PERMISSIONS, financePaymentCreateSchema, invoiceCreateSchema } from '@nexus/shared';
+import { PERMISSIONS, financePaymentCreateSchema, financePaymentReviewSchema, invoiceCreateSchema } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
@@ -80,6 +80,30 @@ export class FinanceController {
       req.session!.userId,
       req.session!.legalEntityId,
       parseOrThrow(financePaymentCreateSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('payments/:id/approve')
+  @RequirePermissions(PERMISSIONS.FINANCE_PAYMENT_MANAGE)
+  approvePayment(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.financeService.approvePayment(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(financePaymentReviewSchema, body ?? {}),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('payments/:id/reject')
+  @RequirePermissions(PERMISSIONS.FINANCE_PAYMENT_MANAGE)
+  rejectPayment(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.financeService.rejectPayment(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(financePaymentReviewSchema, body ?? {}),
       { requestId: req.id, clientIp: req.ip },
     );
   }

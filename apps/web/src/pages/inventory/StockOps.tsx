@@ -116,7 +116,7 @@ export function StockCountModal({ onClose }: { onClose: () => void }) {
       return inventoryApi.createStockCount({ warehouseId, countDate, remark, lines });
     },
     onSuccess: async (res) => {
-      message.success(`盘点单 ${res.documentNo} 已过账，差异已自动调整`);
+      message.success(`盘点单 ${res.documentNo} 已提交，等待审批`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['inventory'] }),
         qc.invalidateQueries({ queryKey: ['overview'] }),
@@ -127,7 +127,7 @@ export function StockCountModal({ onClose }: { onClose: () => void }) {
   });
 
   return (
-    <Modal open title="库存盘点" width={760} okText="确认盘点调整" confirmLoading={submit.isPending} onOk={() => submit.mutate()} onCancel={onClose} destroyOnHidden>
+    <Modal open title="库存盘点" width={760} okText="提交盘点单" confirmLoading={submit.isPending} onOk={() => submit.mutate()} onCancel={onClose} destroyOnHidden>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ fontSize: 13, marginBottom: 4 }}>盘点仓库</div>
@@ -149,7 +149,7 @@ export function StockCountModal({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-        填写实际盘点数量（留空视为与账面一致）；提交后按差异自动生成盘盈/盘亏调整流水。
+        填写实际盘点数量（留空视为与账面一致）；提交后生成待审批盘点单，审批通过后才按差异生成盘盈/盘亏调整流水。
       </Text>
       <Table<InventoryBalanceItem>
         size="small"

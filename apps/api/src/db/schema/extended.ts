@@ -1,6 +1,8 @@
 import { pgTable, uniqueIndex, varchar, uuid, timestamp, numeric, integer, date, text } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
+import { material } from './masterdata';
+import { warehouse } from './inventory';
 
 function baseCols() {
   return {
@@ -134,13 +136,39 @@ export const productionOrder = pgTable(
     productionNo: varchar('production_no', { length: 50 }).notNull(),
     productName: varchar('product_name', { length: 200 }).notNull(),
     bomCode: varchar('bom_code', { length: 50 }),
+    materialId: uuid('material_id').references(() => material.id),
+    warehouseId: uuid('warehouse_id').references(() => warehouse.id),
     quantity: numeric('quantity', { precision: 20, scale: 6 }).notNull().default('0'),
+    completedQty: numeric('completed_qty', { precision: 20, scale: 6 }),
     status: varchar('status', { length: 20 }).notNull().default('PLANNED'),
     plannedStartDate: date('planned_start_date'),
     plannedEndDate: date('planned_end_date'),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    issuedBy: uuid('issued_by'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    completedBy: uuid('completed_by'),
     remark: text('remark'),
   },
   (t) => [uniqueIndex('uk_production_order_no').on(t.tenantId, t.productionNo)],
+);
+
+export const bomLine = pgTable(
+  'bom_line',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    bomId: uuid('bom_id').notNull().references(() => bom.id),
+    lineNo: integer('line_no').notNull(),
+    materialId: uuid('material_id').notNull().references(() => material.id),
+    quantity: numeric('quantity', { precision: 20, scale: 6 }).notNull().default('0'),
+    remark: text('remark'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uk_bom_line_no').on(t.tenantId, t.bomId, t.lineNo),
+    uniqueIndex('uk_bom_line_material').on(t.tenantId, t.bomId, t.materialId),
+  ],
 );
 
 export const retailStore = pgTable(

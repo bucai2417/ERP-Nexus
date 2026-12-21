@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
-import type { FinancePaymentCreateInput, InvoiceCreateInput } from '@nexus/shared';
+import type { FinancePaymentCreateInput, FinancePaymentReviewInput, InvoiceCreateInput } from '@nexus/shared';
 import { ERROR_CODES } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
 import { emitAutomationEvent } from '../../common/automation-bus';
@@ -227,7 +227,7 @@ export class FinanceService {
       const payments = await tx
         .select({ direction: financePayment.direction, amount: financePayment.amount })
         .from(financePayment)
-        .where(this.legalScope(financePayment, tenantId, legalEntityId)!);
+        .where(and(this.legalScope(financePayment, tenantId, legalEntityId)!, eq(financePayment.status, 'APPROVED')));
 
       const sum = (rows: { amount: string }[]) => rows.reduce((acc, r) => acc.plus(r.amount), ZERO);
       const receivableTotal = sum(sales.map((s) => ({ amount: s.totalAmount })));
@@ -268,7 +268,7 @@ export class FinanceService {
     const partyName = kind === 'sales' ? customer.customerName : supplier.supplierName;
     const paymentType = kind === 'sales' ? 'SALES_ORDER' : 'PURCHASE_ORDER';
     const paidSubquery = sql<string>`coalesce((select sum(p.amount) from finance_payment p
-      where p.tenant_id = ${table.tenantId} and p.source_type = ${paymentType} and p.source_id = ${table.id}), 0)::text`;
+      where p.tenant_id = ${table.tenantId} and p.source_type = ${paymentType} and p.source_id = ${table.id} and p.status = 'APPROVED'), 0)::text`;
 
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [
@@ -349,6 +349,7 @@ export class FinanceService {
     if (amount.lte(0) || amount.decimalPlaces() > 6) {
       throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额必须大于 0 且最多 6 位小数' });
     }
+    const requiresApproval = input.direction === 'PAYMENT';
     const result = await withTenant(this.database, tenantId, async (tx) => {
       await assertOpenPeriod(tx, tenantId, input.paymentDate);
       const isSales = input.sourceType === 'SALES_ORDER';
@@ -377,12 +378,29 @@ export class FinanceService {
             eq(financePayment.tenantId, tenantId),
             eq(financePayment.sourceType, input.sourceType),
             eq(financePayment.sourceId, input.sourceId),
+            eq(financePayment.status, 'APPROVED'),
           ),
         );
       const paid = new Dec(paidRow?.total ?? '0');
       const outstanding = new Dec(order.totalAmount).minus(paid);
-      if (amount.gt(outstanding)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额超过未结余额' });
+      let pending = new Dec(0);
+      if (requiresApproval) {
+        const [pendingRow] = await tx
+          .select({ total: sql<string>`coalesce(sum(${financePayment.amount}), 0)::text` })
+          .from(financePayment)
+          .where(and(
+            eq(financePayment.tenantId, tenantId),
+            eq(financePayment.sourceType, input.sourceType),
+            eq(financePayment.sourceId, input.sourceId),
+            eq(financePayment.status, 'PENDING_APPROVAL'),
+          ));
+        pending = new Dec(pendingRow?.total ?? '0');
+      }
+      if (outstanding.minus(pending).lt(amount)) {
+        throw new BadRequestException({
+          code: ERROR_CODES.VALIDATION_FAILED,
+          message: pending.gt(0) ? '金额超过未结余额（含待审批付款）' : '金额超过未结余额',
+        });
       }
 
       let counterpartyName: string | null = null;
@@ -426,6 +444,7 @@ export class FinanceService {
           method: input.method ?? 'TRANSFER',
           accountId,
           remark: input.remark || null,
+          status: requiresApproval ? 'PENDING_APPROVAL' : 'APPROVED',
           createdBy: actorId,
         })
         .returning();
@@ -436,30 +455,93 @@ export class FinanceService {
         action: 'finance.payment.create',
         resourceType: 'finance_payment',
         resourceId: row.id,
-        payload: { paymentNo, direction: input.direction, sourceNo: order.documentNo, amount: amount.toFixed(6), ...(accountId ? { accountId } : {}) },
+        payload: { paymentNo, direction: input.direction, sourceNo: order.documentNo, amount: amount.toFixed(6), status: row.status, ...(accountId ? { accountId } : {}) },
         ...meta,
       });
 
-      await postAutoJournal(tx, tenantId, legalEntityId, {
-        voucherDate: input.paymentDate,
-        description: `${input.direction === 'RECEIPT' ? '收款' : '付款'} ${paymentNo}（${order.documentNo}）`,
-        sourceType: 'FINANCE_PAYMENT',
-        sourceId: row.id,
-        sourceNo: paymentNo,
-        createdBy: actorId,
-        lines:
-          input.direction === 'RECEIPT'
-            ? [
-                { accountCode: '1002', summary: '收到货款', debit: amount.toFixed(6) },
-                { accountCode: '1122', summary: '冲减应收账款', credit: amount.toFixed(6) },
-              ]
-            : [
-                { accountCode: '2202', summary: '支付货款', debit: amount.toFixed(6) },
-                { accountCode: '1002', summary: '银行付款', credit: amount.toFixed(6) },
-              ],
-      });
+      if (!requiresApproval) {
+        await this.postPaymentJournal(tx, tenantId, legalEntityId, row, actorId);
+      }
 
-      return { ...row, outstandingAfter: outstanding.minus(amount).toFixed(6) };
+      return {
+        ...row,
+        outstandingAfter: requiresApproval
+          ? outstanding.minus(pending).minus(amount).toFixed(6)
+          : outstanding.minus(amount).toFixed(6),
+      };
+    });
+    if (result.status === 'APPROVED') {
+      void emitAutomationEvent({
+        tenantId,
+        triggerType: 'PAYMENT_REGISTERED',
+        entityType: 'finance_payment',
+        entityId: result.id,
+        entityNo: result.paymentNo,
+        amount: result.amount,
+        ownerId: result.createdBy,
+        link: '/finance',
+        detail: `${input.direction === 'RECEIPT' ? '收款' : '付款'}（来源 ${result.sourceNo}）`,
+      });
+    }
+    return result;
+  }
+
+  async approvePayment(tenantId: string, actorId: string, id: string, input: FinancePaymentReviewInput, meta: FinanceRequestMeta) {
+    const result = await withTenant(this.database, tenantId, async (tx) => {
+      const [payment] = await tx.select().from(financePayment)
+        .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).for('update');
+      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (payment.direction !== 'PAYMENT') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有付款登记需要审批' });
+      }
+      if (payment.status !== 'PENDING_APPROVAL') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的付款可以审批' });
+      }
+      if (payment.createdBy === actorId) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款申请人不能审批自己的付款' });
+      }
+      if (payment.sourceType !== 'PURCHASE_ORDER') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款来源单据类型无效' });
+      }
+      const [order] = await tx.select().from(purchaseOrder)
+        .where(and(eq(purchaseOrder.tenantId, tenantId), eq(purchaseOrder.id, payment.sourceId))).for('update');
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源单据不存在' });
+      if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '来源单据状态不允许付款' });
+      }
+      const [paidRow] = await tx
+        .select({ total: sql<string>`coalesce(sum(${financePayment.amount}), 0)::text` })
+        .from(financePayment)
+        .where(and(
+          eq(financePayment.tenantId, tenantId),
+          eq(financePayment.sourceType, payment.sourceType),
+          eq(financePayment.sourceId, payment.sourceId),
+          eq(financePayment.status, 'APPROVED'),
+        ));
+      const paid = new Dec(paidRow?.total ?? '0');
+      const amount = new Dec(payment.amount);
+      const outstanding = new Dec(order.totalAmount).minus(paid);
+      if (amount.gt(outstanding)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额超过未结余额' });
+      }
+      await this.postPaymentJournal(tx, tenantId, payment.legalEntityId, payment, actorId);
+      const [updated] = await tx.update(financePayment).set({
+        status: 'APPROVED',
+        reviewedBy: actorId,
+        reviewedAt: new Date(),
+        reviewNote: input.reason || null,
+        version: sql`${financePayment.version} + 1`,
+      }).where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.payment.approve',
+        resourceType: 'finance_payment',
+        resourceId: id,
+        payload: { paymentNo: payment.paymentNo, sourceNo: payment.sourceNo, amount: payment.amount, reason: input.reason || null },
+        ...meta,
+      });
+      return { ...updated, outstandingAfter: outstanding.minus(amount).toFixed(6) };
     });
     void emitAutomationEvent({
       tenantId,
@@ -470,8 +552,72 @@ export class FinanceService {
       amount: result.amount,
       ownerId: result.createdBy,
       link: '/finance',
-      detail: `${input.direction === 'RECEIPT' ? '收款' : '付款'}（来源 ${result.sourceNo}）`,
+      detail: `付款（来源 ${result.sourceNo}）`,
     });
     return result;
+  }
+
+  async rejectPayment(tenantId: string, actorId: string, id: string, input: FinancePaymentReviewInput, meta: FinanceRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [payment] = await tx.select().from(financePayment)
+        .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).for('update');
+      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (payment.direction !== 'PAYMENT') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有付款登记需要审批' });
+      }
+      if (payment.status !== 'PENDING_APPROVAL') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的付款可以驳回' });
+      }
+      if (payment.createdBy === actorId) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款申请人不能审批自己的付款' });
+      }
+      const reason = input.reason?.trim();
+      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请填写驳回原因' });
+      const [updated] = await tx.update(financePayment).set({
+        status: 'REJECTED',
+        reviewedBy: actorId,
+        reviewedAt: new Date(),
+        reviewNote: reason,
+        version: sql`${financePayment.version} + 1`,
+      }).where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.payment.reject',
+        resourceType: 'finance_payment',
+        resourceId: id,
+        payload: { paymentNo: payment.paymentNo, reason },
+        ...meta,
+      });
+      return updated;
+    });
+  }
+
+  private async postPaymentJournal(
+    tx: Database,
+    tenantId: string,
+    legalEntityId: string | null,
+    payment: { id: string; direction: string; amount: string; paymentNo: string; paymentDate: string; sourceNo: string },
+    actorId: string,
+  ) {
+    const amount = new Dec(payment.amount);
+    await postAutoJournal(tx, tenantId, legalEntityId, {
+      voucherDate: payment.paymentDate,
+      description: `${payment.direction === 'RECEIPT' ? '收款' : '付款'} ${payment.paymentNo}（${payment.sourceNo}）`,
+      sourceType: 'FINANCE_PAYMENT',
+      sourceId: payment.id,
+      sourceNo: payment.paymentNo,
+      createdBy: actorId,
+      lines:
+        payment.direction === 'RECEIPT'
+          ? [
+              { accountCode: '1002', summary: '收到货款', debit: amount.toFixed(6) },
+              { accountCode: '1122', summary: '冲减应收账款', credit: amount.toFixed(6) },
+            ]
+          : [
+              { accountCode: '2202', summary: '支付货款', debit: amount.toFixed(6) },
+              { accountCode: '1002', summary: '银行付款', credit: amount.toFixed(6) },
+            ],
+    });
   }
 }

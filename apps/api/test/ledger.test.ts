@@ -155,6 +155,11 @@ describe('总账、发票与库存调拨/盘点', () => {
       lines: [{ materialId, countedQty: '4' }],
     }, {});
     expect(count.documentNo).toMatch(/^SC-\d{6}-\d{4}$/);
+    expect(count.status).toBe('PENDING_APPROVAL');
+    balances = await inventory.listBalances(tenantAId, { page: 1, size: 20 });
+    expect(byWh(warehouseId)).toBe('5.000000');
+    const approved = await inventory.approveStockCount(tenantAId, randomUUID(), count.id, {}, {});
+    expect(approved.status).toBe('APPROVED');
     balances = await inventory.listBalances(tenantAId, { page: 1, size: 20 });
     expect(byWh(warehouseId)).toBe('4.000000');
     const trial = await ledger.trialBalance(tenantAId);

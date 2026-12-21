@@ -96,7 +96,7 @@ export class BriefingService {
         const run = async (month: string) => {
           const [row] = await tx.select({ total: sql<string>`coalesce(sum(${financePayment.amount}), 0)::text` })
             .from(financePayment)
-            .where(and(eq(financePayment.tenantId, actor.tenantId), legal, sql`to_char(${financePayment.paymentDate}, 'YYYY-MM') = ${month}`));
+            .where(and(eq(financePayment.tenantId, actor.tenantId), legal, eq(financePayment.status, 'APPROVED'), sql`to_char(${financePayment.paymentDate}, 'YYYY-MM') = ${month}`));
           return new Money(row?.total ?? '0');
         };
         const [current, previous] = await Promise.all([run(period), run(previousPeriod)]);

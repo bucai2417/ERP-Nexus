@@ -19,6 +19,17 @@ const register = (route: string, output: z.ZodTypeAny, input?: z.ZodTypeAny, que
   api[route] = { input, output, query };
 };
 register('get health', z.object({ status: str, driver: str, time: stamp }));
+register('get system/metrics', z.object({
+  uptimeSeconds: num, startedAt: stamp, node: str,
+  memory: z.object({ rss: num, heapUsed: num, heapTotal: num, external: num }),
+  requests: z.object({
+    total: num, errors: num,
+    byRoute: z.array(z.object({
+      method: str, route: str, statusClass: str, count: num, errorCount: num,
+      totalDurationMs: z.number(), maxDurationMs: z.number(),
+    })),
+  }),
+}));
 register('post auth/login', ok, shared.loginSchema);
 register('post auth/change-password', ok, shared.changePasswordSchema);
 register('post auth/logout', ok);
@@ -80,6 +91,21 @@ register('post sales/quotations', quotationDetail, shared.quotationCreateSchema)
 register('get sales/quotations/{id}', quotationDetail);
 register('patch sales/quotations/{id}', quotationDetail, shared.quotationUpdateSchema);
 for (const action of ['send', 'accept', 'cancel']) register(`post sales/quotations/{id}/${action}`, quotationDetail);
+const requisitionHeader = z.object({
+  id, requisitionNo: str, supplierId: id, supplierName: nullable, businessDate: str, currency: str, status: str,
+  totalAmount: str, taxAmount: str, reviewedBy: nullable, reviewedAt: nullable, reviewNote: nullable,
+  convertedOrderId: nullable, version: num, createdAt: stamp, updatedAt: stamp,
+});
+const requisitionDetail = requisitionHeader.extend({
+  tenantId: id, legalEntityId: nullable, remark: nullable, createdBy: nullable,
+  convertedOrderNo: nullable, lines: z.array(quotationLineOut),
+});
+register('get purchase/requisitions', page(requisitionHeader), undefined, [...list, 'status']);
+register('post purchase/requisitions', requisitionDetail, shared.purchaseRequisitionCreateSchema);
+register('get purchase/requisitions/{id}', requisitionDetail);
+register('patch purchase/requisitions/{id}', requisitionDetail, shared.purchaseRequisitionUpdateSchema);
+for (const action of ['submit', 'cancel', 'convert']) register(`post purchase/requisitions/{id}/${action}`, requisitionDetail);
+for (const action of ['approve', 'reject']) register(`post purchase/requisitions/{id}/${action}`, requisitionDetail, shared.purchaseRequisitionReviewSchema);
 const warehouse = z.object({ ...common, tenantId: id, warehouseCode: str, warehouseName: str, address: nullable, managerName: nullable });
 const stock = { id, warehouseId: id, materialId: id };
 const names = { warehouseName: nullable, materialCode: nullable, materialName: nullable };
@@ -135,6 +161,35 @@ register('get briefing', z.object({
   metrics: z.array(z.object({ label: str, current: str, previous: nullable, changeRate: nullable, unit: str })),
   highlights: briefingPoint.array(), risks: briefingPoint.array(), todos: briefingPoint.array(), summary: str,
 }));
+const biTrend = z.array(z.object({ month: str, amount: str }));
+const biStatus = z.array(z.object({ status: str, count: num }));
+const biRank = z.array(z.object({ name: str, amount: str, orders: num }));
+const biFinance = z.object({
+  receivableTotal: str, receivedTotal: str, receivableOutstanding: str,
+  payableTotal: str, paidTotal: str, payableOutstanding: str, collectionRate: str, mixedCurrency: z.boolean(),
+  receivablesAging: z.array(z.object({ bucket: str, amount: str })),
+  payablesAging: z.array(z.object({ bucket: str, amount: str })),
+});
+const biInventory = z.object({
+  totalValue: str,
+  warehouseValues: z.array(z.object({ warehouseName: str, value: str, qty: str })),
+  lowStock: z.array(z.object({
+    warehouseName: nullable, materialCode: nullable, materialName: nullable,
+    qty: str, reservedQty: str, available: str,
+  })),
+  summary: z.object({
+    warehouseCount: num, balanceCount: num, transactionCount: num, lowStockCount: num,
+    quantityByUnit: z.array(z.object({ unit: str, quantity: str })),
+  }),
+});
+register('get bi/overview', z.object({
+  generatedAt: stamp,
+  period: z.object({ from: str, to: str, months: z.array(str) }),
+  sales: z.object({ trend: biTrend, statusCounts: biStatus, topCustomers: biRank }).nullable(),
+  purchase: z.object({ trend: biTrend, statusCounts: biStatus, topSuppliers: biRank }).nullable(),
+  finance: biFinance.nullable(),
+  inventory: biInventory.nullable(),
+}));
 const tools = z.enum(shared.agentTools);
 const metric = z.object({ tool: tools, label: str, source: str, href: str, note: str, rows: z.array(z.object({ label: str, value: str })) });
 const draft = z.object({ type: z.enum(['sales','purchase']), partyId: id, partyCode: str, partyName: str, materialId: id, materialName: str, materialCode: str, unit: str, quantity: str, unitPrice: str, priceSource: z.enum(['manual','standard']), taxRate: str, amount: str, tax: str, currency: str, businessDate: str, legalEntityId: nullable });
@@ -151,6 +206,14 @@ register('get reports/orders', z.object({ sales: orderMetric.nullable(), purchas
 register('get reports/tax', z.object({
   outputVat: str, inputVat: str, payable: str, credit: str,
   monthly: z.array(z.object({ month: str, outputVat: str, inputVat: str, payable: str })),
+}));
+register('get reports/three-way-match', z.object({
+  generatedAt: stamp, total: num, matched: num, exceptionCount: num, tolerance: str,
+  items: z.array(z.object({
+    id, documentNo: str, supplierName: nullable, businessDate: str, currency: str, orderStatus: str,
+    orderAmount: str, receivedAmount: str, invoicedAmount: str, invoiceCount: num,
+    receiptVariance: str, invoiceVariance: str, status: str,
+  })),
 }));
 register('get manufacturing/mrp', z.object({
   items: z.array(z.object({
@@ -172,13 +235,16 @@ const financePaymentRow = z.object({
   id, tenantId: id, legalEntityId: nullable, paymentNo: str,
   direction: z.enum(['RECEIPT', 'PAYMENT']), sourceType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER']),
   sourceId: id, sourceNo: str, counterpartyName: nullable, amount: str, paymentDate: str,
-  method: str, remark: nullable, createdBy: nullable, createdAt: stamp,
+  method: str, remark: nullable, status: str, reviewedBy: nullable, reviewedAt: nullable, reviewNote: nullable,
+  version: num, createdBy: nullable, createdAt: stamp,
 });
 register('get finance/summary', financeSummary);
 register('get finance/receivables', page(financeLedger), undefined, [...list]);
 register('get finance/payables', page(financeLedger), undefined, [...list]);
 register('get finance/payments', page(financePaymentRow), undefined, ['page', 'size', 'direction']);
 register('post finance/payments', financePaymentRow.extend({ outstandingAfter: str }), shared.financePaymentCreateSchema);
+register('post finance/payments/{id}/approve', financePaymentRow.extend({ outstandingAfter: str }), shared.financePaymentReviewSchema);
+register('post finance/payments/{id}/reject', financePaymentRow, shared.financePaymentReviewSchema);
 
 const fulfillmentRecord = z.object({
   id, documentNo: str, warehouseId: id, remark: nullable, createdAt: stamp,
@@ -259,7 +325,20 @@ register('get finance/invoices', page(invoiceOut), undefined, [...list, 'invoice
 register('post finance/invoices', invoiceOut, shared.invoiceCreateSchema);
 register('post finance/invoices/{id}/void', invoiceOut);
 register('post inventory/transfers', z.object({ id, documentNo: str }), shared.stockTransferCreateSchema);
-register('post inventory/counts', z.object({ id, documentNo: str }), shared.stockCountCreateSchema);
+const stockCountLineOut = z.object({
+  id, lineNo: num, materialId: id, materialCode: nullable, materialName: nullable, uomCode: nullable,
+  systemQty: str, countedQty: str, diffQty: str,
+});
+const stockCountOut = z.object({
+  id, documentNo: str, warehouseId: id, warehouseName: nullable, countDate: str, remark: nullable, status: str,
+  createdBy: nullable, reviewedBy: nullable, reviewedAt: nullable, reviewNote: nullable, version: num,
+  createdAt: stamp, lineCount: num, lines: z.array(stockCountLineOut).optional(),
+});
+register('get inventory/counts', page(stockCountOut), undefined, [...list, 'status', 'warehouseId']);
+register('get inventory/counts/{id}', stockCountOut);
+register('post inventory/counts', stockCountOut, shared.stockCountCreateSchema);
+register('post inventory/counts/{id}/approve', stockCountOut, shared.stockCountReviewSchema);
+register('post inventory/counts/{id}/reject', stockCountOut, shared.stockCountReviewSchema);
 const notificationOut = z.object({ id, tenantId: id, userId: id, type: str, title: str, content: nullable, link: nullable, readAt: nullable, createdAt: stamp });
 register('get notifications', page(notificationOut), undefined, ['page', 'size']);
 register('get notifications/unread-count', z.object({ count: num }));
@@ -280,6 +359,32 @@ register('get extended/assets/depreciation', z.object({
   asOf: str, items: z.array(depreciationItem),
   totalOriginalValue: str, totalAccumulatedDepreciation: str, totalNetValue: str,
 }), undefined, ['asOf']);
+const bomLineOut = z.object({
+  id, bomId: id, lineNo: num, materialId: id, quantity: str, remark: nullable,
+  materialCode: str, materialName: str, spec: nullable, uomCode: str, trackingType: str,
+});
+const bomLinesOut = z.object({
+  bom: z.object({ id, bomCode: str, productName: str, version: str, status: str }),
+  items: z.array(bomLineOut),
+});
+register('get extended/boms/{id}/lines', bomLinesOut);
+register('put extended/boms/{id}/lines', bomLinesOut, shared.bomLinesReplaceSchema);
+register('get extended/production-orders/{id}/issue-preview', z.object({
+  order: z.object({ id, productionNo: str, productName: str, bomCode: nullable, quantity: str, status: str }),
+  bom: z.object({ id, bomCode: str, productName: str, status: str }),
+  warehouseId: nullable, warehouseName: nullable,
+  lines: z.array(z.object({
+    lineId: id, lineNo: num, materialId: id, unitQuantity: str, requiredQty: str, remark: nullable,
+    materialCode: nullable, materialName: nullable, uomCode: nullable, trackingType: nullable, materialStatus: nullable,
+    batches: z.array(z.object({ batchNo: str, quantity: str, expiryDate: nullable })),
+  })),
+}));
+register('post extended/production-orders/{id}/issue', z.object({
+  order: z.record(z.string(), z.unknown()), issuedLineCount: num,
+}), shared.productionOrderIssueSchema);
+register('post extended/production-orders/{id}/complete', z.object({
+  order: z.record(z.string(), z.unknown()),
+}), shared.productionOrderCompleteSchema);
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
 register('patch extended/{entity}/{id}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));

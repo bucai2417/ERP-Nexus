@@ -344,6 +344,60 @@ docker compose -f docker-compose.production.yml logs bootstrap api backup
 - 前端新增 `/sales/quotations` 页面与侧边菜单「销售报价单」：复用订单录入弹窗（金额预览）、详情抽屉、列表筛选、编辑、发送、转销售订单（可跳订单详情）与取消。
 - 验证：quotation 测试 4 项；API 45 文件 212 项（`--maxWorkers=1`）、shared 3 项通过；web/API 类型检查通过；浏览器用路由拦截验证列表/详情/新建弹窗（3001 旧 dist 无新接口与 0032 迁移，真实接口未在运行服务验证）。
 
+### 库存盘点差异审批（已完成）
+
+- 迁移 `0033_stock_count_approval`：`stock_count` 增加 `status`（既有记录默认 APPROVED）、`reviewed_by / reviewed_at / review_note`、`version`。
+- 创建盘点单改为 `PENDING_APPROVAL`，不再立即调整库存；新增 `GET /inventory/counts`、`GET /inventory/counts/:id`、`POST /inventory/counts/:id/approve|reject`。审批人不得与申请人相同；审批通过时按当前结存重算差异、更新盘点行并生成 ADJUSTMENT 流水；驳回需填写原因且不动库存。
+- 库存页新增「盘点单」页签（状态筛选、详情抽屉、审批通过/驳回、自审禁用）；盘点创建弹窗提示改为提交后等待审批。
+- 验证：inventory 7 项、ledger 5 项；API 45 文件 213 项（`--maxWorkers=1`）通过；web/API 类型检查通过；浏览器用路由拦截验证盘点单列表/详情/审批按钮与成功回调（3001 旧 dist 无新接口与 0033 迁移，真实接口由测试覆盖）。
+
+### 采购申请单（已完成）
+
+- 迁移 `0034_purchase_requisitions`：新增 `purchase_requisition` / `purchase_requisition_line`（含租户 RLS）；记录申请日期、建议供应商、状态、服务端重算金额、审批信息、转采购订单关联与乐观版本。
+- 新增 `/purchase/requisitions` 接口：沿用采购订单查看/创建/审批权限；支持草稿、编辑（`version` 冲突 409）、提交审批、审批通过/驳回（申请人不得审批自己的申请，驳回需原因）、取消；审批通过后可在同一事务内转 `PO-` 采购订单草稿。
+- 前端新增 `/purchase/requisitions` 页面与菜单「采购申请单」：复用订单录入弹窗、详情抽屉、状态筛选、提交/审批/驳回/取消/转采购订单（可跳采购订单详情）。
+- 验证：purchase-requisition 测试 4 项；API 46 文件 217 项（`--maxWorkers=1`）、shared 3 项通过；web/API 类型检查通过；浏览器用路由拦截验证列表/详情/审批与驳回弹窗（3001 旧 dist 无新接口与 0034 迁移，真实接口由测试覆盖）。
+
+### BI 数据可视化分析中心（已完成）
+
+- 新增 `GET /bi/overview`（`report:dashboard:view`，内部按 `sales:order:view` / `purchase:order:view` / `finance:payment:view` / `inventory:stock:view` 裁剪）：返回近 12 个月销售/采购趋势、订单状态分布、Top 客户/供应商、应收应付摘要与账龄、库存移动加权估值按仓库分布、库存概览（仓库数/流水数/单位结存）及低库存明细；按租户/法人隔离。
+- 新增 `GET /reports/three-way-match`（`report:dashboard:view` + `purchase:order:view`）：按已批准/完成采购订单对比订单金额、收货金额与已开票金额，容差 0.01，返回已匹配/未收齐/超收/未开票/发票差异状态。
+- 前端 `/bi` 页面改为 6 个标签页：经营总览、销售分析、采购分析（含三单匹配表）、库存分析、财务分析（账龄、增值税月度测算、利润与资产负债快报）、运营与风险（审批汇总与预警明细）；深色渐变头部 + 自动洞察、KPI 卡、可悬停 SVG 面积折线、环形状态图、横向排行、低库存表；纯 SVG/CSS 实现，不引入第三方图表依赖。
+- 验证：bi 测试 2 项、three-way-match 测试 2 项；API 48 文件 221 项（`--maxWorkers=1`）通过；web/API 类型检查通过；已重新构建并重启本地 3001，浏览器使用真实接口验证 6 个标签页、财务账龄/报表快报与采购三单匹配表。
+
+### 收付款付款审批（已完成）
+
+- 迁移 `0035_payment_approval`：`finance_payment` 增加 `status`（既有记录默认 APPROVED）、`reviewed_by / reviewed_at / review_note`、`version`。
+- 付款登记（`direction=PAYMENT`）改为 `PENDING_APPROVAL`，不生成凭证、不计入已付与资金余额，并在登记时预留未结余额；收款仍即时通过并生成凭证。新增 `POST /finance/payments/:id/approve|reject`（`finance:payment:manage`）：申请人不得审批自己的付款，驳回需填写原因；审批通过时重新校验来源采购订单与未结余额，生成记账凭证并触发 `PAYMENT_REGISTERED` 自动化事件。
+- 所有收付款汇总、应收应付台账、资金账户余额、银行流水匹配、客户信用占用、BI 账龄/简报/预警均只统计 APPROVED 收付款。
+- 前端财务页「收付款记录」显示审批状态，待审批付款提供通过/驳回操作（自审禁用）；付款弹窗提示需他人审批。
+- 验证：finance 5 项、funds 5 项、ledger 5 项、sales-order 12 项、automation 9 项通过；API 48 文件 221 项（`--maxWorkers=1`）、shared 3 项通过；web/API 类型检查通过；已构建并重启本地 3001、执行迁移 0035，浏览器确认收付款记录状态列加载真实数据。
+
+### 结构化日志与请求指标（已完成）
+
+- 新增 `common/observability.ts`：Fastify `onRequest/onResponse/onError` 钩子输出 JSON 结构化请求日志（含 requestId、路由模板、状态码、耗时、登录后的 userId/tenantId），错误单独输出错误日志；不记录查询串，避免泄露敏感参数。
+- 新增 `GET /system/metrics`（`system:audit:view`）：返回进程 uptime、Node 版本、内存快照及按「方法 + 路由模板 + 状态类」聚合的请求数/5xx 错误数/总耗时/最大耗时（路由指标上限 200，防止无界增长）。
+- 验证：observability 测试 1 项；API 49 文件 222 项（`--maxWorkers=1`）通过；已重新构建并重启 3001，`GET /system/metrics` 返回 200，服务输出可见 JSON 请求日志。
+
+### 新租户初始化向导（已完成）
+
+- 新增前端 `/onboarding` 页面（工作台菜单「初始化向导」）：按 7 个步骤汇总企业设置（法人主体/组织单元）、主数据（客户/供应商/物料）、仓库与库存余额、会计科目与总账凭证、已发布审批流程（销售订单/采购订单/费用报销）、成员与角色（至少 2 个账号）、首笔销售/采购订单；显示整体进度条、完成度圆环、下一步建议与各模块快捷入口，支持「刷新进度」。
+- 仅复用现有查询接口并按当前用户权限决定查询与步骤显隐，无权限的模块不发起请求、不计入进度；不新增后端接口或数据库迁移。
+- 验证：web 类型检查通过；浏览器以 admin 登录验证 `/onboarding` 加载真实租户数据（7/7 步、16/16 项完成）、刷新进度无控制台错误；非管理员账号的权限裁剪未单独建号做浏览器验证（未验证）。
+
+### 生产工单领料与完工入库（已完成）
+
+- 迁移 `0036_manufacturing_execution`：新增 `bom_line`（启用 RLS，唯一 `(tenant, bom, line_no)` 与 `(tenant, bom, material)`）；`production_order` 增加产成品物料、生产仓库、完工数量、领料/完工时间与操作人。
+- 新增 `GET/PUT /extended/boms/:id/lines`：BOM 物料明细查询与整单替换（校验物料存在、启用、非服务类、同 BOM 物料不重复）；BOM 列表返回物料行数。
+- 新增 `GET /extended/production-orders/:id/issue-preview`、`POST /extended/production-orders/:id/issue`、`POST /extended/production-orders/:id/complete`（领料/完工同时要求 `manufacturing:manage` 与 `inventory:stock:manage`）：
+  - 新建生产工单强制为已计划并校验产成品物料与仓库；已领料/已完工工单不可修改产品、BOM、仓库、计划数量；状态仅由动作驱动，已计划工单可取消。
+  - 领料按「BOM 单位用量 × 计划数量」逐行生成 `PRODUCTION_ISSUE` 出库流水，批次/序列号物料须选择批次；任一行库存不足或缺批次时整单事务回滚，不产生部分流水。
+  - 完工入库仅允许生产中工单，按实收数量生成 `PRODUCTION_IN` 入库流水，批次型产成品须填写批次并生成批次库存；重复完工被拒。
+  - 操作使用工单行锁 `FOR UPDATE` 与同事务审计，防止并发重复领料/完工。
+- 前端扩展业务：BOM 页支持「物料明细」编辑（有管理权限）或只读查看；生产工单页支持物料/仓库/BOM 下拉（选择 BOM 或物料自动带出产品名称）、领料弹窗（预览 BOM 用量与可用批次）、完工入库弹窗与取消已计划工单；库存流水与批次追溯补充「生产领料 / 生产入库」标签，手工出入库下拉不提供生产类型。
+- 本轮未做：生产领料/完工不生成总账凭证（沿用现有库存调整/调拨不自动记账口径），不含工单成本核算、分次领料/部分完工与联产品。
+- 验证：新增 manufacturing 测试 7 项；API 50 文件 229 项（`--maxWorkers=1`）通过；shared/API/web 构建与类型检查通过；本地验收库迁移 0036、重启 3001 并重新生成同步 OpenAPI（188 路径）；浏览器完成 BOM 明细→生产工单→领料（扣减原料库存）→完工入库（增加产成品库存）闭环并确认流水类型标签。
+
 ### 数据库与多人部署建议
 
 - 本地 PGlite 是开发/测试回退：可以通过单个 API 为多用户提供服务，但数据库单连接、资源与进程耦合，不应作为大数据或多实例生产方案。

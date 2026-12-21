@@ -1,8 +1,8 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { idempotent } from '../../common/idempotency';
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
-import type { InventoryMovementInput, OpeningStockCreateInput, StockCountCreateInput, StockTransferCreateInput, WarehouseCreateInput } from '@nexus/shared';
+import type { InventoryMovementInput, OpeningStockCreateInput, StockCountCreateInput, StockCountReviewInput, StockTransferCreateInput, WarehouseCreateInput } from '@nexus/shared';
 import { ERROR_CODES } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
 import type { PageQuery } from '../../common/pagination';
@@ -19,9 +19,27 @@ export interface InventoryRequestMeta {
 }
 
 export type InventoryQuery = PageQuery & { warehouseId?: string; materialId?: string };
+export type StockCountQuery = PageQuery & { status?: string; warehouseId?: string };
 
 /** 过账入参：在外部表单字段之上允许携带来源单据（用于批次追溯链路）。 */
 export type MovementInput = InventoryMovementInput & { sourceType?: string | null; sourceId?: string | null };
+
+const stockCountHeaderFields = {
+  id: stockCount.id,
+  documentNo: stockCount.documentNo,
+  warehouseId: stockCount.warehouseId,
+  warehouseName: warehouse.warehouseName,
+  countDate: stockCount.countDate,
+  remark: stockCount.remark,
+  status: stockCount.status,
+  createdBy: stockCount.createdBy,
+  reviewedBy: stockCount.reviewedBy,
+  reviewedAt: stockCount.reviewedAt,
+  reviewNote: stockCount.reviewNote,
+  version: stockCount.version,
+  createdAt: stockCount.createdAt,
+  lineCount: sql<number>`(select count(*)::int from stock_count_line l where l.tenant_id = ${stockCount.tenantId} and l.count_id = ${stockCount.id})`,
+};
 
 @Injectable()
 export class InventoryService {
@@ -421,7 +439,9 @@ export class InventoryService {
     if ((input.businessType === 'SALES_OUT' && input.direction !== 'OUT') ||
         (input.businessType === 'PURCHASE_IN' && input.direction !== 'IN') ||
         (input.businessType === 'SALES_RETURN' && input.direction !== 'IN') ||
-        (input.businessType === 'PURCHASE_RETURN' && input.direction !== 'OUT')) {
+        (input.businessType === 'PURCHASE_RETURN' && input.direction !== 'OUT') ||
+        (input.businessType === 'PRODUCTION_ISSUE' && input.direction !== 'OUT') ||
+        (input.businessType === 'PRODUCTION_IN' && input.direction !== 'IN')) {
       throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '库存方向与业务类型不一致' });
     }
       const [wh] = await tx
@@ -650,42 +670,27 @@ export class InventoryService {
           warehouseId: input.warehouseId,
           countDate: input.countDate,
           remark: input.remark || null,
+          status: 'PENDING_APPROVAL',
           createdBy: actorId,
         })
         .returning();
-      const inserted: (typeof stockCountLine.$inferSelect)[] = [];
       let seq = 0;
+      let diffLineCount = 0;
       for (const line of input.lines) {
         seq += 1;
         const counted = new Decimal(line.countedQty);
         const system = sysMap.get(line.materialId) ?? new Decimal(0);
         const diff = counted.minus(system);
-        const [rl] = await tx
-          .insert(stockCountLine)
-          .values({
-            tenantId,
-            countId: count.id,
-            lineNo: seq,
-            materialId: line.materialId,
-            systemQty: system.toFixed(6),
-            countedQty: counted.toFixed(6),
-            diffQty: diff.toFixed(6),
-          })
-          .returning();
-        inserted.push(rl);
-        if (!diff.isZero()) {
-          await this.postMovementInTx(tx, tenantId, actorId, {
-            warehouseId: input.warehouseId,
-            materialId: line.materialId,
-            direction: diff.gt(0) ? 'IN' : 'OUT',
-            quantity: diff.abs().toFixed(6),
-            businessType: 'ADJUSTMENT',
-            businessDate: input.countDate,
-            sourceType: 'STOCK_COUNT',
-            sourceId: count.id,
-            remark: `盘点调整 ${documentNo}`,
-          }, meta);
-        }
+        if (!diff.isZero()) diffLineCount += 1;
+        await tx.insert(stockCountLine).values({
+          tenantId,
+          countId: count.id,
+          lineNo: seq,
+          materialId: line.materialId,
+          systemQty: system.toFixed(6),
+          countedQty: counted.toFixed(6),
+          diffQty: diff.toFixed(6),
+        });
       }
       await this.audit.record(tx, {
         tenantId,
@@ -693,11 +698,167 @@ export class InventoryService {
         action: 'inventory.count.create',
         resourceType: 'stock_count',
         resourceId: count.id,
-        payload: { documentNo, warehouseId: input.warehouseId, lineCount: inserted.length },
+        payload: { documentNo, warehouseId: input.warehouseId, lineCount: input.lines.length, diffLineCount, status: 'PENDING_APPROVAL' },
         ...meta,
       });
-      return { ...count, lines: inserted };
+      return this.loadStockCountDetail(tx, tenantId, count.id);
     });
+  }
+
+  async listStockCounts(tenantId: string, query: StockCountQuery) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conditions = [eq(stockCount.tenantId, tenantId)];
+      if (query.status && query.status !== 'ALL') conditions.push(eq(stockCount.status, query.status));
+      if (query.warehouseId) conditions.push(eq(stockCount.warehouseId, query.warehouseId));
+      if (query.keyword) {
+        conditions.push(or(ilike(stockCount.documentNo, `%${query.keyword}%`), ilike(warehouse.warehouseName, `%${query.keyword}%`))!);
+      }
+      const where = and(...conditions);
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(stockCount)
+        .leftJoin(warehouse, and(eq(warehouse.id, stockCount.warehouseId), eq(warehouse.tenantId, tenantId)))
+        .where(where);
+      const items = await tx
+        .select(stockCountHeaderFields)
+        .from(stockCount)
+        .leftJoin(warehouse, and(eq(warehouse.id, stockCount.warehouseId), eq(warehouse.tenantId, tenantId)))
+        .where(where)
+        .orderBy(desc(stockCount.createdAt), desc(stockCount.id))
+        .limit(query.size)
+        .offset((query.page - 1) * query.size);
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+    });
+  }
+
+  async getStockCount(tenantId: string, id: string) {
+    return withTenant(this.database, tenantId, tx => this.loadStockCountDetail(tx, tenantId, id));
+  }
+
+  async approveStockCount(tenantId: string, actorId: string, id: string, input: StockCountReviewInput, meta: InventoryRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [count] = await tx.select().from(stockCount)
+        .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id))).for('update');
+      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+      if (count.status !== 'PENDING_APPROVAL') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的盘点单可以审批' });
+      }
+      if (count.createdBy === actorId) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点申请人不能审批自己的盘点单' });
+      }
+      const lines = await tx.select().from(stockCountLine)
+        .where(and(eq(stockCountLine.tenantId, tenantId), eq(stockCountLine.countId, id)))
+        .orderBy(stockCountLine.lineNo);
+      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点单明细为空，无法审批' });
+      let diffLineCount = 0;
+      for (const line of lines) {
+        const [balance] = await tx
+          .select({ qty: inventoryBalance.qty })
+          .from(inventoryBalance)
+          .where(and(
+            eq(inventoryBalance.tenantId, tenantId),
+            eq(inventoryBalance.warehouseId, count.warehouseId),
+            eq(inventoryBalance.materialId, line.materialId),
+          ))
+          .for('update');
+        const system = new Decimal(balance?.qty ?? '0');
+        const counted = new Decimal(line.countedQty);
+        const diff = counted.minus(system);
+        await tx.update(stockCountLine)
+          .set({ systemQty: system.toFixed(6), diffQty: diff.toFixed(6) })
+          .where(and(eq(stockCountLine.tenantId, tenantId), eq(stockCountLine.id, line.id)));
+        if (!diff.isZero()) {
+          diffLineCount += 1;
+          await this.postMovementInTx(tx, tenantId, actorId, {
+            warehouseId: count.warehouseId,
+            materialId: line.materialId,
+            direction: diff.gt(0) ? 'IN' : 'OUT',
+            quantity: diff.abs().toFixed(6),
+            businessType: 'ADJUSTMENT',
+            businessDate: count.countDate,
+            sourceType: 'STOCK_COUNT',
+            sourceId: count.id,
+            remark: `盘点调整 ${count.documentNo}`,
+          }, meta);
+        }
+      }
+      await tx.update(stockCount).set({
+        status: 'APPROVED',
+        reviewedBy: actorId,
+        reviewedAt: new Date(),
+        reviewNote: input.reason || null,
+        version: sql`${stockCount.version} + 1`,
+      }).where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'inventory.count.approve',
+        resourceType: 'stock_count',
+        resourceId: id,
+        payload: { documentNo: count.documentNo, lineCount: lines.length, diffLineCount, reason: input.reason || null },
+        ...meta,
+      });
+      return this.loadStockCountDetail(tx, tenantId, id);
+    });
+  }
+
+  async rejectStockCount(tenantId: string, actorId: string, id: string, input: StockCountReviewInput, meta: InventoryRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [count] = await tx.select().from(stockCount)
+        .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id))).for('update');
+      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+      if (count.status !== 'PENDING_APPROVAL') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的盘点单可以驳回' });
+      }
+      if (count.createdBy === actorId) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点申请人不能审批自己的盘点单' });
+      }
+      const reason = input.reason?.trim();
+      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请填写驳回原因' });
+      await tx.update(stockCount).set({
+        status: 'REJECTED',
+        reviewedBy: actorId,
+        reviewedAt: new Date(),
+        reviewNote: reason,
+        version: sql`${stockCount.version} + 1`,
+      }).where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'inventory.count.reject',
+        resourceType: 'stock_count',
+        resourceId: id,
+        payload: { documentNo: count.documentNo, reason },
+        ...meta,
+      });
+      return this.loadStockCountDetail(tx, tenantId, id);
+    });
+  }
+
+  private async loadStockCountDetail(tx: Database, tenantId: string, id: string) {
+    const [header] = await tx
+      .select(stockCountHeaderFields)
+      .from(stockCount)
+      .leftJoin(warehouse, and(eq(warehouse.id, stockCount.warehouseId), eq(warehouse.tenantId, tenantId)))
+      .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id)));
+    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+    const lines = await tx
+      .select({
+        id: stockCountLine.id,
+        lineNo: stockCountLine.lineNo,
+        materialId: stockCountLine.materialId,
+        materialCode: material.materialCode,
+        materialName: material.materialName,
+        uomCode: material.uomCode,
+        systemQty: stockCountLine.systemQty,
+        countedQty: stockCountLine.countedQty,
+        diffQty: stockCountLine.diffQty,
+      })
+      .from(stockCountLine)
+      .leftJoin(material, and(eq(material.id, stockCountLine.materialId), eq(material.tenantId, tenantId)))
+      .where(and(eq(stockCountLine.tenantId, tenantId), eq(stockCountLine.countId, id)))
+      .orderBy(stockCountLine.lineNo);
+    return { ...header, lines };
   }
 
   /** 期初建账：仅当仓库+物料没有任何库存流水时允许录入，避免重复建账覆盖。 */

@@ -554,6 +554,48 @@ export interface QuotationDetail extends QuotationListItem {
   lines: QuotationLineItem[];
 }
 
+export interface PurchaseRequisitionListItem {
+  id: string;
+  requisitionNo: string;
+  supplierId: string;
+  supplierName: string | null;
+  businessDate: string;
+  currency: string;
+  status: string;
+  totalAmount: string;
+  taxAmount: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  convertedOrderId: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PurchaseRequisitionLineItem {
+  id: string;
+  lineNo: number;
+  materialId: string;
+  materialCode: string | null;
+  materialName: string | null;
+  uomCode: string | null;
+  quantity: string;
+  unitPrice: string;
+  taxRate: string;
+  amount: string;
+  taxAmount: string;
+  remark: string | null;
+}
+
+export interface PurchaseRequisitionDetail extends PurchaseRequisitionListItem {
+  legalEntityId: string | null;
+  remark: string | null;
+  createdBy: string | null;
+  convertedOrderNo: string | null;
+  lines: PurchaseRequisitionLineItem[];
+}
+
 export interface OrderBatchResult {
   total: number;
   succeeded: number;
@@ -672,6 +714,23 @@ export const purchaseApi = {
   cancelOrder: (id: string) => apiFetch<PurchaseOrderDetail>(`/purchase/orders/${id}/cancel`, { method: 'POST', body: '{}' }),
   batchAction: (body: { ids: string[]; action: OrderBatchAction }) =>
     apiFetch<OrderBatchResult>('/purchase/orders/batch-action', { method: 'POST', body: JSON.stringify(body) }),
+  requisitions: (params: { page?: number; size?: number; keyword?: string; status?: string }) =>
+    apiFetch<PagedResult<PurchaseRequisitionListItem>>(`/purchase/requisitions${qs(params)}`),
+  requisition: (id: string) => apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}`),
+  createRequisition: (body: Record<string, unknown>) =>
+    apiFetch<PurchaseRequisitionDetail>('/purchase/requisitions', { method: 'POST', body: JSON.stringify(body) }),
+  updateRequisition: (id: string, body: Record<string, unknown>) =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  submitRequisition: (id: string) =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}/submit`, { method: 'POST', body: '{}' }),
+  approveRequisition: (id: string, reason = '') =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}/approve`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  rejectRequisition: (id: string, reason: string) =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  cancelRequisition: (id: string) =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}/cancel`, { method: 'POST', body: '{}' }),
+  convertRequisition: (id: string) =>
+    apiFetch<PurchaseRequisitionDetail>(`/purchase/requisitions/${id}/convert`, { method: 'POST', body: '{}' }),
   receipts: (id: string) => apiFetch<FulfillmentRecord[]>(`/purchase/orders/${id}/receipts`),
   receive: (id: string, body: Record<string, unknown>) =>
     apiFetch<{ receipt: FulfillmentRecord; orderStatus: string }>(`/purchase/orders/${id}/receipts`, {
@@ -730,6 +789,39 @@ export interface InventorySummary {
   quantityByUnit: { unit: string; quantity: string }[];
 }
 
+export interface StockCountListItem {
+  id: string;
+  documentNo: string;
+  warehouseId: string;
+  warehouseName: string | null;
+  countDate: string;
+  remark: string | null;
+  status: string;
+  createdBy: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  version: number;
+  createdAt: string;
+  lineCount: number;
+}
+
+export interface StockCountLineItem {
+  id: string;
+  lineNo: number;
+  materialId: string;
+  materialCode: string | null;
+  materialName: string | null;
+  uomCode: string | null;
+  systemQty: string;
+  countedQty: string;
+  diffQty: string;
+}
+
+export interface StockCountDetail extends StockCountListItem {
+  lines: StockCountLineItem[];
+}
+
 export const inventoryApi = {
   summary: () => apiFetch<InventorySummary>('/inventory/summary'),
   warehouses: (params: { page?: number; size?: number; keyword?: string }) =>
@@ -748,8 +840,15 @@ export const inventoryApi = {
     }),
   createTransfer: (body: Record<string, unknown>) =>
     apiFetch<{ id: string; documentNo: string }>('/inventory/transfers', { method: 'POST', body: JSON.stringify(body) }),
+  stockCounts: (params: { page?: number; size?: number; keyword?: string; status?: string; warehouseId?: string }) =>
+    apiFetch<PagedResult<StockCountListItem>>(`/inventory/counts${qs(params)}`),
+  stockCount: (id: string) => apiFetch<StockCountDetail>(`/inventory/counts/${id}`),
   createStockCount: (body: Record<string, unknown>) =>
-    apiFetch<{ id: string; documentNo: string }>('/inventory/counts', { method: 'POST', body: JSON.stringify(body) }),
+    apiFetch<StockCountDetail>('/inventory/counts', { method: 'POST', body: JSON.stringify(body) }),
+  approveStockCount: (id: string, reason = '') =>
+    apiFetch<StockCountDetail>(`/inventory/counts/${id}/approve`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  rejectStockCount: (id: string, reason: string) =>
+    apiFetch<StockCountDetail>(`/inventory/counts/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   batches: (params: { page?: number; size?: number; keyword?: string; warehouseId?: string; materialId?: string }) =>
     apiFetch<PagedResult<InventoryBatchItem>>(`/inventory/batches${qs(params)}`),
   valuation: () => apiFetch<InventoryValuation>('/inventory/valuation'),
@@ -883,6 +982,86 @@ export const reportsApi = {
   orders: () =>
     apiFetch<{ sales: OrderMetricData | null; purchase: OrderMetricData | null }>('/reports/orders'),
   tax: () => apiFetch<TaxReport>('/reports/tax'),
+  threeWayMatch: () => apiFetch<ThreeWayMatchResult>('/reports/three-way-match'),
+};
+
+export interface ThreeWayMatchItem {
+  id: string;
+  documentNo: string;
+  supplierName: string | null;
+  businessDate: string;
+  currency: string;
+  orderStatus: string;
+  orderAmount: string;
+  receivedAmount: string;
+  invoicedAmount: string;
+  invoiceCount: number;
+  receiptVariance: string;
+  invoiceVariance: string;
+  status: 'MATCHED' | 'RECEIPT_PENDING' | 'RECEIPT_OVER' | 'INVOICE_PENDING' | 'INVOICE_VARIANCE';
+}
+
+export interface ThreeWayMatchResult {
+  generatedAt: string;
+  total: number;
+  matched: number;
+  exceptionCount: number;
+  tolerance: string;
+  items: ThreeWayMatchItem[];
+}
+
+export interface BiTrendPoint {
+  month: string;
+  amount: string;
+}
+
+export interface BiStatusCount {
+  status: string;
+  count: number;
+}
+
+export interface BiRankRow {
+  name: string;
+  amount: string;
+  orders: number;
+}
+
+export interface BiInventoryOverview {
+  totalValue: string;
+  warehouseValues: { warehouseName: string; value: string; qty: string }[];
+  lowStock: {
+    warehouseName: string | null;
+    materialCode: string | null;
+    materialName: string | null;
+    qty: string;
+    reservedQty: string;
+    available: string;
+  }[];
+  summary: {
+    warehouseCount: number;
+    balanceCount: number;
+    transactionCount: number;
+    lowStockCount: number;
+    quantityByUnit: { unit: string; quantity: string }[];
+  };
+}
+
+export interface BiFinanceOverview extends FinanceSummary {
+  receivablesAging: { bucket: string; amount: string }[];
+  payablesAging: { bucket: string; amount: string }[];
+}
+
+export interface BiOverview {
+  generatedAt: string;
+  period: { from: string; to: string; months: string[] };
+  sales: { trend: BiTrendPoint[]; statusCounts: BiStatusCount[]; topCustomers: BiRankRow[] } | null;
+  purchase: { trend: BiTrendPoint[]; statusCounts: BiStatusCount[]; topSuppliers: BiRankRow[] } | null;
+  finance: BiFinanceOverview | null;
+  inventory: BiInventoryOverview | null;
+}
+
+export const biApi = {
+  overview: () => apiFetch<BiOverview>('/bi/overview'),
 };
 
 export const planningApi = {
@@ -925,6 +1104,12 @@ export interface FinancePaymentItem {
   paymentDate: string;
   method: string;
   remark: string | null;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  version: number;
+  createdBy: string | null;
   createdAt: string;
 }
 
@@ -940,6 +1125,16 @@ export const financeApi = {
     apiFetch<FinancePaymentItem & { outstandingAfter: string }>('/finance/payments', {
       method: 'POST',
       body: JSON.stringify(body),
+    }),
+  approvePayment: (id: string, reason = '') =>
+    apiFetch<FinancePaymentItem & { outstandingAfter: string }>(`/finance/payments/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  rejectPayment: (id: string, reason: string) =>
+    apiFetch<FinancePaymentItem>(`/finance/payments/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
     }),
   accounts: () => apiFetch<LedgerAccountItem[]>('/finance/accounts'),
   createAccount: (body: Record<string, unknown>) =>
@@ -1218,6 +1413,54 @@ export interface AssetDepreciationResult {
   totalNetValue: string;
 }
 
+export interface BomLineItem {
+  id: string;
+  bomId: string;
+  lineNo: number;
+  materialId: string;
+  quantity: string;
+  remark: string | null;
+  materialCode: string;
+  materialName: string;
+  spec: string | null;
+  uomCode: string;
+  trackingType: string;
+}
+
+export interface BomLinesResult {
+  bom: { id: string; bomCode: string; productName: string; version: string; status: string };
+  items: BomLineItem[];
+}
+
+export interface BomLineInput {
+  materialId: string;
+  quantity: string;
+  remark?: string;
+}
+
+export interface ProductionIssuePreviewLine {
+  lineId: string;
+  lineNo: number;
+  materialId: string;
+  unitQuantity: string;
+  requiredQty: string;
+  remark: string | null;
+  materialCode: string | null;
+  materialName: string | null;
+  uomCode: string | null;
+  trackingType: string | null;
+  materialStatus: string | null;
+  batches: { batchNo: string; quantity: string; expiryDate: string | null }[];
+}
+
+export interface ProductionIssuePreview {
+  order: { id: string; productionNo: string; productName: string; bomCode: string | null; quantity: string; status: string };
+  bom: { id: string; bomCode: string; productName: string; status: string };
+  warehouseId: string | null;
+  warehouseName: string | null;
+  lines: ProductionIssuePreviewLine[];
+}
+
 export const extendedApi = {
   list: (entity: string, params: { page?: number; size?: number; keyword?: string; status?: string }) =>
     apiFetch<PagedResult<Record<string, unknown>>>(`/extended/${entity}${qs(params)}`),
@@ -1227,6 +1470,21 @@ export const extendedApi = {
     apiFetch<Record<string, unknown>>(`/extended/${entity}/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   assetDepreciation: (asOf?: string) =>
     apiFetch<AssetDepreciationResult>(`/extended/assets/depreciation${qs({ asOf })}`),
+  bomLines: (id: string) => apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`),
+  replaceBomLines: (id: string, lines: BomLineInput[]) =>
+    apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`, { method: 'PUT', body: JSON.stringify({ lines }) }),
+  productionIssuePreview: (id: string) =>
+    apiFetch<ProductionIssuePreview>(`/extended/production-orders/${id}/issue-preview`),
+  issueProductionOrder: (id: string, body: { businessDate?: string; batches?: { materialId: string; batchNo?: string }[]; remark?: string }) =>
+    apiFetch<{ order: Record<string, unknown>; issuedLineCount: number }>(`/extended/production-orders/${id}/issue`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  completeProductionOrder: (id: string, body: { quantity: string; businessDate?: string; batchNo?: string; expiryDate?: string; remark?: string }) =>
+    apiFetch<{ order: Record<string, unknown> }>(`/extended/production-orders/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };
 
 

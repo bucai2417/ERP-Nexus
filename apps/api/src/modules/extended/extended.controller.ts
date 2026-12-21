@@ -1,6 +1,12 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { accountingPeriodSchema } from '@nexus/shared';
+import {
+  PERMISSIONS,
+  accountingPeriodSchema,
+  bomLinesReplaceSchema,
+  productionOrderCompleteSchema,
+  productionOrderIssueSchema,
+} from '@nexus/shared';
 import { z } from 'zod';
 import { parsePageQuery } from '../../common/pagination';
 import { parseOrThrow } from '../../common/zod';
@@ -21,12 +27,67 @@ export class ExtendedController {
     }
   }
 
+  private assertPermissions(req: AuthenticatedRequest, perms: string[]) {
+    const granted = req.session!.permissions;
+    if (perms.some((perm) => !granted.includes(perm))) {
+      throw new ForbiddenException({ code: 'PERM_DENIED', message: '权限不足' });
+    }
+  }
+
   @Get('assets/depreciation')
   assetDepreciation(@Req() req: AuthenticatedRequest, @Query('asOf') asOf?: string) {
     this.check(req, 'assets', 'view');
     return this.extendedService.assetDepreciation(
       req.session!.tenantId,
       asOf ? parseOrThrow(accountingPeriodSchema, asOf) : undefined,
+    );
+  }
+
+  @Get('boms/:id/lines')
+  bomLines(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'boms', 'view');
+    return this.extendedService.listBomLines(req.session!.tenantId, id);
+  }
+
+  @Put('boms/:id/lines')
+  replaceBomLines(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.check(req, 'boms', 'manage');
+    return this.extendedService.replaceBomLines(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(bomLinesReplaceSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Get('production-orders/:id/issue-preview')
+  productionIssuePreview(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'production-orders', 'view');
+    return this.extendedService.productionOrderIssuePreview(req.session!.tenantId, id);
+  }
+
+  @Post('production-orders/:id/issue')
+  issueProductionOrder(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.INVENTORY_STOCK_MANAGE]);
+    return this.extendedService.issueProductionOrder(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(productionOrderIssueSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('production-orders/:id/complete')
+  completeProductionOrder(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.INVENTORY_STOCK_MANAGE]);
+    return this.extendedService.completeProductionOrder(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(productionOrderCompleteSchema, body),
+      { requestId: req.id, clientIp: req.ip },
     );
   }
 

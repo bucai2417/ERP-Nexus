@@ -12,6 +12,8 @@ const BUSINESS_LABEL: Record<string, string> = {
   ADJUSTMENT: '盘点调整',
   OPENING: '期初建账',
   OTHER: '其他',
+  PRODUCTION_ISSUE: '生产领料',
+  PRODUCTION_IN: '生产入库',
 };
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -22,6 +24,8 @@ const SOURCE_LABEL: Record<string, string> = {
   STOCK_TRANSFER: '调拨单',
   STOCK_COUNT: '盘点单',
   OPENING: '期初建账',
+  PRODUCTION_ISSUE: '生产工单领料',
+  PRODUCTION_COMPLETE: '生产工单完工',
 };
 
 const fmt = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');

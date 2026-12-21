@@ -273,7 +273,7 @@ export async function collectAlerts(tx: Database, tenantId: string) {
       }
 
       const paidSubquery = sql<string>`coalesce((select sum(p.amount) from finance_payment p
-        where p.tenant_id = ${salesOrder.tenantId} and p.source_type = 'SALES_ORDER' and p.source_id = ${salesOrder.id}), 0)::text`;
+        where p.tenant_id = ${salesOrder.tenantId} and p.source_type = 'SALES_ORDER' and p.source_id = ${salesOrder.id} and p.status = 'APPROVED'), 0)::text`;
       const receivableOrders = await tx
         .select({
           id: salesOrder.id,

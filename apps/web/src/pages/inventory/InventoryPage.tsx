@@ -5,9 +5,10 @@ import { Alert, App, Button, Card, Empty, Form, Input, InputNumber, Modal, Resul
 import { useState } from 'react';
 import { authApi, inventoryApi, masterdataApi, type InventoryBalanceItem, type InventoryBatchItem, type InventoryTransactionItem, type InventoryValuationItem, type WarehouseItem } from '../../services/api';
 import { BatchTracePanel } from './BatchTrace';
+import { StockCountsPanel } from './StockCountsPanel';
 import { StockCountModal, TransferModal } from './StockOps';
 
-const labels = { PURCHASE_IN: '采购入库', SALES_OUT: '销售出库', SALES_RETURN: '销售退货', PURCHASE_RETURN: '采购退货', ADJUSTMENT: '盘点调整', OPENING: '期初建账', OTHER: '其他' };
+const labels = { PURCHASE_IN: '采购入库', SALES_OUT: '销售出库', SALES_RETURN: '销售退货', PURCHASE_RETURN: '采购退货', ADJUSTMENT: '盘点调整', OPENING: '期初建账', OTHER: '其他', PRODUCTION_ISSUE: '生产领料', PRODUCTION_IN: '生产入库' };
 const fmt = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const time = (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false });
 const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
@@ -71,7 +72,7 @@ function MovementModal({ direction, close }: { direction: 'IN' | 'OUT'; close: (
           <InputNumber stringMode controls={false} style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item name="unitCost" label="单位成本"><InputNumber stringMode min="0" controls={false} style={{ width: '100%' }} /></Form.Item>
-        <Form.Item name="businessType" label="业务类型"><Select options={Object.entries(labels).filter(([code]) => code !== (incoming ? 'SALES_OUT' : 'PURCHASE_IN') && code !== 'SALES_RETURN' && code !== 'PURCHASE_RETURN').map(([value, text]) => ({ value, label: text }))} /></Form.Item>
+        <Form.Item name="businessType" label="业务类型"><Select options={Object.entries(labels).filter(([code]) => code !== (incoming ? 'SALES_OUT' : 'PURCHASE_IN') && code !== 'SALES_RETURN' && code !== 'PURCHASE_RETURN' && code !== 'PRODUCTION_ISSUE' && code !== 'PRODUCTION_IN').map(([value, text]) => ({ value, label: text }))} /></Form.Item>
         <Form.Item name="businessDate" label="业务日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="batchNo" label="批次号 / 序列号"><Input maxLength={100} placeholder="批次物料必填" /></Form.Item>
         {incoming && <Form.Item name="expiryDate" label="有效期（可选）"><Input type="date" /></Form.Item>}
@@ -123,7 +124,7 @@ function OpeningModal({ close }: { close: () => void }) {
   </Modal>;
 }
 
-type Tab = 'balances' | 'transactions' | 'warehouses' | 'batches' | 'valuation' | 'trace';
+type Tab = 'balances' | 'transactions' | 'warehouses' | 'batches' | 'valuation' | 'trace' | 'counts';
 export function InventoryPage() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
@@ -140,7 +141,7 @@ export function InventoryPage() {
   const warehouses = useQuery({ queryKey: ['inventory', 'warehouses', pageQuery], queryFn: () => inventoryApi.warehouses(pageQuery), enabled: view && tab === 'warehouses' });
   const batches = useQuery({ queryKey: ['inventory', 'batches', pageQuery], queryFn: () => inventoryApi.batches(pageQuery), enabled: view && tab === 'batches' });
   const valuation = useQuery({ queryKey: ['inventory', 'valuation'], queryFn: inventoryApi.valuation, enabled: view && tab === 'valuation' });
-  const current = tab === 'valuation' || tab === 'trace' ? null : { balances, transactions: tx, warehouses, batches }[tab];
+  const current = tab === 'valuation' || tab === 'trace' || tab === 'counts' ? null : { balances, transactions: tx, warehouses, batches }[tab];
   if (!view) return <Result status="403" title="没有库存查看权限" />;
   const data = summary.data;
   const common = {
@@ -170,9 +171,9 @@ export function InventoryPage() {
     </div>
     <Card size="small" className="nx-table">
       <Tabs activeKey={tab} onChange={v => { setTab(v as Tab); setPage(1); setKeyword(''); }} items={[
-        { key: 'balances', label: '库存余额' }, { key: 'transactions', label: '库存流水' }, { key: 'batches', label: '批次管理' }, { key: 'trace', label: '批次追溯' }, { key: 'valuation', label: '成本核算' }, { key: 'warehouses', label: '仓库' },
+        { key: 'balances', label: '库存余额' }, { key: 'transactions', label: '库存流水' }, { key: 'counts', label: '盘点单' }, { key: 'batches', label: '批次管理' }, { key: 'trace', label: '批次追溯' }, { key: 'valuation', label: '成本核算' }, { key: 'warehouses', label: '仓库' },
       ]} tabBarExtraContent={<Button icon={<ReloadOutlined />} type="text" aria-label="刷新库存" onClick={() => qc.invalidateQueries({queryKey: ['inventory']})} />} />
-      {tab !== 'transactions' && tab !== 'valuation' && tab !== 'trace' && <Input.Search key={tab} placeholder={`搜索${tab === 'balances' ? '物料' : tab === 'warehouses' ? '仓库' : '批次 / 物料'}编码 / 名称`} allowClear style={{ maxWidth: 300, marginBottom: 16 }} onSearch={v => { setPage(1); setKeyword(v.trim()); }} />}
+      {tab !== 'transactions' && tab !== 'valuation' && tab !== 'trace' && tab !== 'counts' && <Input.Search key={tab} placeholder={`搜索${tab === 'balances' ? '物料' : tab === 'warehouses' ? '仓库' : '批次 / 物料'}编码 / 名称`} allowClear style={{ maxWidth: 300, marginBottom: 16 }} onSearch={v => { setPage(1); setKeyword(v.trim()); }} />}
       {(current?.error || summary.error || valuation.error) && <Alert type="error" message={(current?.error || summary.error || valuation.error)?.message} />}
       {tab === 'balances' && <Table<InventoryBalanceItem> {...common} dataSource={balances.data?.items} columns={[
         { title: '仓库', dataIndex: 'warehouseName' }, { title: '物料编码', dataIndex: 'materialCode' }, { title: '物料名称', dataIndex: 'materialName' },
@@ -203,6 +204,7 @@ export function InventoryPage() {
           ]} />
       </>}
       {tab === 'trace' && <BatchTracePanel />}
+      {tab === 'counts' && <StockCountsPanel />}
       {tab === 'warehouses' && <Table<WarehouseItem> {...common} dataSource={warehouses.data?.items} columns={[
         { title: '仓库编码', dataIndex: 'warehouseCode' }, { title: '仓库名称', dataIndex: 'warehouseName' }, { title: '地址', dataIndex: 'address', render: v => v || '—' },
         { title: '负责人', dataIndex: 'managerName', render: v => v || '—' }, { title: '状态', dataIndex: 'status', render: v => <Tag color={v === 'ACTIVE' ? 'green' : 'default'} bordered={false}>{v === 'ACTIVE' ? '启用' : '停用'}</Tag> },

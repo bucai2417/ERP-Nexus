@@ -144,6 +144,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MetricsController_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -797,6 +813,22 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        patch: operations["SalesOrderController_updateOrder"];
+        trace?: never;
+    };
+    "/api/v1/sales/orders/batch-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SalesOrderController_batchAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -848,6 +880,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/quotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["QuotationController_listQuotations"];
+        put?: never;
+        post: operations["QuotationController_createQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/quotations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["QuotationController_getQuotation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["QuotationController_updateQuotation"];
+        trace?: never;
+    };
+    "/api/v1/sales/quotations/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuotationController_sendQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/quotations/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuotationController_acceptQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/quotations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["QuotationController_cancelQuotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/orders": {
         parameters: {
             query?: never;
@@ -874,6 +986,22 @@ export interface paths {
         get: operations["PurchaseOrderController_getOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseOrderController_updateOrder"];
+        trace?: never;
+    };
+    "/api/v1/purchase/orders/batch-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseOrderController_batchAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -906,6 +1034,118 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PurchaseOrderController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseRequisitionController_listRequisitions"];
+        put?: never;
+        post: operations["PurchaseRequisitionController_createRequisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchaseRequisitionController_getRequisition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseRequisitionController_updateRequisition"];
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseRequisitionController_submitRequisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseRequisitionController_approveRequisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseRequisitionController_rejectRequisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseRequisitionController_cancelRequisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/requisitions/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PurchaseRequisitionController_convertRequisition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1079,9 +1319,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["InventoryController_listStockCounts"];
         put?: never;
         post: operations["InventoryController_createStockCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/counts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InventoryController_approveStockCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/counts/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InventoryController_rejectStockCount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1192,6 +1480,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ReportsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/three-way-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_threeWayMatch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1312,6 +1616,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/payments/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FinanceController_approvePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/payments/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FinanceController_rejectPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/accounts": {
         parameters: {
             query?: never;
@@ -1384,6 +1720,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["LedgerController_trialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LedgerController_balanceSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/reports/income-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LedgerController_incomeStatement"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1530,6 +1898,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ExpenseController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/assets/depreciation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_assetDepreciation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/boms/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_bomLines"];
+        put: operations["ExtendedController_replaceBomLines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/issue-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_productionIssuePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_issueProductionOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_completeProductionOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2368,6 +2816,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bi/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BiController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-fields/definitions": {
         parameters: {
             query?: never;
@@ -2997,6 +3461,62 @@ export interface operations {
                         driver: string;
                         /** Format: date-time */
                         time: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    MetricsController_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        uptimeSeconds: number;
+                        /** Format: date-time */
+                        startedAt: string;
+                        node: string;
+                        memory: {
+                            rss: number;
+                            heapUsed: number;
+                            heapTotal: number;
+                            external: number;
+                        };
+                        requests: {
+                            total: number;
+                            errors: number;
+                            byRoute: {
+                                method: string;
+                                route: string;
+                                statusClass: string;
+                                count: number;
+                                errorCount: number;
+                                totalDurationMs: number;
+                                maxDurationMs: number;
+                            }[];
+                        };
                     };
                 };
             };
@@ -6370,6 +6890,8 @@ export interface operations {
                 size?: number;
                 keyword?: string;
                 status?: string;
+                sort?: string;
+                order?: string;
             };
             header?: never;
             path?: never;
@@ -6481,6 +7003,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -6554,6 +7077,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -6570,6 +7094,158 @@ export interface operations {
                             amount: string;
                             taxAmount: string;
                             remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    SalesOrderController_updateOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customerId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        status: string;
+                        documentNo: string;
+                        businessDate: string;
+                        currency: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        workflowInstanceId: string | null;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        version: number;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            spec: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    SalesOrderController_batchAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    action: "submit" | "cancel";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        succeeded: number;
+                        failed: number;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            ok: boolean;
+                            documentNo?: string;
+                            status?: string;
+                            message?: string;
                         }[];
                     };
                 };
@@ -6630,6 +7306,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -6706,6 +7383,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -6782,6 +7460,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -6816,6 +7495,571 @@ export interface operations {
             };
         };
     };
+    QuotationController_listQuotations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                keyword?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            quotationNo: string;
+                            /** Format: uuid */
+                            customerId: string;
+                            customerName: string | null;
+                            businessDate: string;
+                            validUntil: string | null;
+                            currency: string;
+                            status: string;
+                            totalAmount: string;
+                            taxAmount: string;
+                            convertedOrderId: string | null;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        page: number;
+                        size: number;
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_createQuotation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customerId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    validUntil?: (unknown | string) | "";
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_getQuotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_updateQuotation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customerId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    validUntil?: (unknown | string) | "";
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_sendQuotation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_acceptQuotation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    QuotationController_cancelQuotation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quotationNo: string;
+                        /** Format: uuid */
+                        customerId: string;
+                        customerName: string | null;
+                        businessDate: string;
+                        validUntil: string | null;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     PurchaseOrderController_listOrders: {
         parameters: {
             query?: {
@@ -6823,6 +8067,8 @@ export interface operations {
                 size?: number;
                 keyword?: string;
                 status?: string;
+                sort?: string;
+                order?: string;
             };
             header?: never;
             path?: never;
@@ -6934,6 +8180,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -7007,6 +8254,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -7023,6 +8271,158 @@ export interface operations {
                             amount: string;
                             taxAmount: string;
                             remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseOrderController_updateOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    supplierId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        status: string;
+                        documentNo: string;
+                        businessDate: string;
+                        currency: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        workflowInstanceId: string | null;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        version: number;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            spec: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseOrderController_batchAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    action: "submit" | "cancel";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        succeeded: number;
+                        failed: number;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            ok: boolean;
+                            documentNo?: string;
+                            status?: string;
+                            message?: string;
                         }[];
                     };
                 };
@@ -7083,6 +8483,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -7159,6 +8560,7 @@ export interface operations {
                         legalEntityId: string | null;
                         remark: string | null;
                         createdBy: string | null;
+                        version: number;
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -7168,6 +8570,755 @@ export interface operations {
                             materialCode: string | null;
                             materialName: string | null;
                             spec: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_listRequisitions: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                keyword?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            requisitionNo: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            supplierName: string | null;
+                            businessDate: string;
+                            currency: string;
+                            status: string;
+                            totalAmount: string;
+                            taxAmount: string;
+                            reviewedBy: string | null;
+                            reviewedAt: string | null;
+                            reviewNote: string | null;
+                            convertedOrderId: string | null;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        page: number;
+                        size: number;
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_createRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    supplierId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_getRequisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_updateRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    supplierId: string;
+                    /** Format: date */
+                    businessDate: string;
+                    currency?: string;
+                    remark?: (unknown | string) | "";
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        unitPrice: string;
+                        taxRate?: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_submitRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_approveRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_rejectRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_cancelRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            quantity: string;
+                            unitPrice: string;
+                            taxRate: string;
+                            amount: string;
+                            taxAmount: string;
+                            remark: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    PurchaseRequisitionController_convertRequisition: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        requisitionNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        supplierName: string | null;
+                        businessDate: string;
+                        currency: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        convertedOrderId: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        remark: string | null;
+                        createdBy: string | null;
+                        convertedOrderNo: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
                             uomCode: string | null;
                             quantity: string;
                             unitPrice: string;
@@ -7726,7 +9877,7 @@ export interface operations {
                     quantity: string;
                     unitCost?: string;
                     /** @enum {string} */
-                    businessType?: "PURCHASE_IN" | "SALES_OUT" | "SALES_RETURN" | "PURCHASE_RETURN" | "ADJUSTMENT" | "OPENING" | "OTHER";
+                    businessType?: "PURCHASE_IN" | "SALES_OUT" | "SALES_RETURN" | "PURCHASE_RETURN" | "ADJUSTMENT" | "OPENING" | "OTHER" | "PRODUCTION_ISSUE" | "PRODUCTION_IN";
                     /** Format: date */
                     businessDate?: string;
                     batchNo?: (unknown | string) | "";
@@ -7843,6 +9994,80 @@ export interface operations {
             };
         };
     };
+    InventoryController_listStockCounts: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                keyword?: string;
+                status?: string;
+                warehouseId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            documentNo: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            warehouseName: string | null;
+                            countDate: string;
+                            remark: string | null;
+                            status: string;
+                            createdBy: string | null;
+                            reviewedBy: string | null;
+                            reviewedAt: string | null;
+                            reviewNote: string | null;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            lineCount: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                lineNo: number;
+                                /** Format: uuid */
+                                materialId: string;
+                                materialCode: string | null;
+                                materialName: string | null;
+                                uomCode: string | null;
+                                systemQty: string;
+                                countedQty: string;
+                                diffQty: string;
+                            }[];
+                        }[];
+                        page: number;
+                        size: number;
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     InventoryController_createStockCount: {
         parameters: {
             query?: never;
@@ -7880,6 +10105,246 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         documentNo: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseName: string | null;
+                        countDate: string;
+                        remark: string | null;
+                        status: string;
+                        createdBy: string | null;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lineCount: number;
+                        lines?: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            systemQty: string;
+                            countedQty: string;
+                            diffQty: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    InventoryController_getStockCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        documentNo: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseName: string | null;
+                        countDate: string;
+                        remark: string | null;
+                        status: string;
+                        createdBy: string | null;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lineCount: number;
+                        lines?: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            systemQty: string;
+                            countedQty: string;
+                            diffQty: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    InventoryController_approveStockCount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        documentNo: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseName: string | null;
+                        countDate: string;
+                        remark: string | null;
+                        status: string;
+                        createdBy: string | null;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lineCount: number;
+                        lines?: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            systemQty: string;
+                            countedQty: string;
+                            diffQty: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    InventoryController_rejectStockCount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        documentNo: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseName: string | null;
+                        countDate: string;
+                        remark: string | null;
+                        status: string;
+                        createdBy: string | null;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lineCount: number;
+                        lines?: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            systemQty: string;
+                            countedQty: string;
+                            diffQty: string;
+                        }[];
                     };
                 };
             };
@@ -8367,6 +10832,61 @@ export interface operations {
             };
         };
     };
+    ReportsController_threeWayMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        generatedAt: string;
+                        total: number;
+                        matched: number;
+                        exceptionCount: number;
+                        tolerance: string;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            documentNo: string;
+                            supplierName: string | null;
+                            businessDate: string;
+                            currency: string;
+                            orderStatus: string;
+                            orderAmount: string;
+                            receivedAmount: string;
+                            invoicedAmount: string;
+                            invoiceCount: number;
+                            receiptVariance: string;
+                            invoiceVariance: string;
+                            status: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     ReportsController_tax: {
         parameters: {
             query?: never;
@@ -8598,6 +11118,11 @@ export interface operations {
                             paymentDate: string;
                             method: string;
                             remark: string | null;
+                            status: string;
+                            reviewedBy: string | null;
+                            reviewedAt: string | null;
+                            reviewNote: string | null;
+                            version: number;
                             createdBy: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -8678,6 +11203,11 @@ export interface operations {
                         paymentDate: string;
                         method: string;
                         remark: string | null;
+                        status: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
                         createdBy: string | null;
                         /** Format: date-time */
                         createdAt: string;
@@ -8880,6 +11410,147 @@ export interface operations {
                         createdAt: string;
                         /** Format: date-time */
                         updatedAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    FinanceController_approvePayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        paymentNo: string;
+                        /** @enum {string} */
+                        direction: "RECEIPT" | "PAYMENT";
+                        /** @enum {string} */
+                        sourceType: "SALES_ORDER" | "PURCHASE_ORDER";
+                        /** Format: uuid */
+                        sourceId: string;
+                        sourceNo: string;
+                        counterpartyName: string | null;
+                        amount: string;
+                        paymentDate: string;
+                        method: string;
+                        remark: string | null;
+                        status: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        outstandingAfter: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    FinanceController_rejectPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        paymentNo: string;
+                        /** @enum {string} */
+                        direction: "RECEIPT" | "PAYMENT";
+                        /** @enum {string} */
+                        sourceType: "SALES_ORDER" | "PURCHASE_ORDER";
+                        /** Format: uuid */
+                        sourceId: string;
+                        sourceNo: string;
+                        counterpartyName: string | null;
+                        amount: string;
+                        paymentDate: string;
+                        method: string;
+                        remark: string | null;
+                        status: string;
+                        reviewedBy: string | null;
+                        reviewedAt: string | null;
+                        reviewNote: string | null;
+                        version: number;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
                     };
                 };
             };
@@ -9359,6 +12030,123 @@ export interface operations {
                         }[];
                         totalDebit: string;
                         totalCredit: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    LedgerController_balanceSheet: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string | null;
+                        asOfDate: string | null;
+                        assets: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalAssets: string;
+                        liabilities: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalLiabilities: string;
+                        equity: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        unclosedProfit: string;
+                        totalEquity: string;
+                        totalLiabilitiesAndEquity: string;
+                        balanced: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    LedgerController_incomeStatement: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string | null;
+                        revenue: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalRevenue: string;
+                        expense: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalExpense: string;
+                        netProfit: string;
                     };
                 };
             };
@@ -10121,6 +12909,370 @@ export interface operations {
                             occurredDate: string;
                             remark: string | null;
                         }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_assetDepreciation: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        asOf: string;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            assetCode: string;
+                            assetName: string;
+                            category: string | null;
+                            status: string;
+                            originalValue: string;
+                            purchaseDate: string | null;
+                            usefulLifeMonths: number;
+                            monthsUsed: number;
+                            monthlyDepreciation: string;
+                            accumulatedDepreciation: string;
+                            netValue: string;
+                        }[];
+                        totalOriginalValue: string;
+                        totalAccumulatedDepreciation: string;
+                        totalNetValue: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_bomLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bom: {
+                            /** Format: uuid */
+                            id: string;
+                            bomCode: string;
+                            productName: string;
+                            version: string;
+                            status: string;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bomId: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            quantity: string;
+                            remark: string | null;
+                            materialCode: string;
+                            materialName: string;
+                            spec: string | null;
+                            uomCode: string;
+                            trackingType: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_replaceBomLines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        materialId: string;
+                        quantity: string;
+                        remark?: (unknown | string) | "";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bom: {
+                            /** Format: uuid */
+                            id: string;
+                            bomCode: string;
+                            productName: string;
+                            version: string;
+                            status: string;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bomId: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            quantity: string;
+                            remark: string | null;
+                            materialCode: string;
+                            materialName: string;
+                            spec: string | null;
+                            uomCode: string;
+                            trackingType: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_productionIssuePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: {
+                            /** Format: uuid */
+                            id: string;
+                            productionNo: string;
+                            productName: string;
+                            bomCode: string | null;
+                            quantity: string;
+                            status: string;
+                        };
+                        bom: {
+                            /** Format: uuid */
+                            id: string;
+                            bomCode: string;
+                            productName: string;
+                            status: string;
+                        };
+                        warehouseId: string | null;
+                        warehouseName: string | null;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            materialId: string;
+                            unitQuantity: string;
+                            requiredQty: string;
+                            remark: string | null;
+                            materialCode: string | null;
+                            materialName: string | null;
+                            uomCode: string | null;
+                            trackingType: string | null;
+                            materialStatus: string | null;
+                            batches: {
+                                batchNo: string;
+                                quantity: string;
+                                expiryDate: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_issueProductionOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    businessDate?: (unknown | string) | "";
+                    batches?: {
+                        /** Format: uuid */
+                        materialId: string;
+                        batchNo?: (unknown | string) | "";
+                    }[];
+                    remark?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: {
+                            [key: string]: unknown;
+                        };
+                        issuedLineCount: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_completeProductionOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quantity: string;
+                    businessDate?: (unknown | string) | "";
+                    batchNo?: (unknown | string) | "";
+                    expiryDate?: (unknown | string) | "";
+                    remark?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -13988,6 +17140,120 @@ export interface operations {
                             link: string;
                         }[];
                         summary: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BiController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        generatedAt: string;
+                        period: {
+                            from: string;
+                            to: string;
+                            months: string[];
+                        };
+                        sales: {
+                            trend: {
+                                month: string;
+                                amount: string;
+                            }[];
+                            statusCounts: {
+                                status: string;
+                                count: number;
+                            }[];
+                            topCustomers: {
+                                name: string;
+                                amount: string;
+                                orders: number;
+                            }[];
+                        } | null;
+                        purchase: {
+                            trend: {
+                                month: string;
+                                amount: string;
+                            }[];
+                            statusCounts: {
+                                status: string;
+                                count: number;
+                            }[];
+                            topSuppliers: {
+                                name: string;
+                                amount: string;
+                                orders: number;
+                            }[];
+                        } | null;
+                        finance: {
+                            receivableTotal: string;
+                            receivedTotal: string;
+                            receivableOutstanding: string;
+                            payableTotal: string;
+                            paidTotal: string;
+                            payableOutstanding: string;
+                            collectionRate: string;
+                            mixedCurrency: boolean;
+                            receivablesAging: {
+                                bucket: string;
+                                amount: string;
+                            }[];
+                            payablesAging: {
+                                bucket: string;
+                                amount: string;
+                            }[];
+                        } | null;
+                        inventory: {
+                            totalValue: string;
+                            warehouseValues: {
+                                warehouseName: string;
+                                value: string;
+                                qty: string;
+                            }[];
+                            lowStock: {
+                                warehouseName: string | null;
+                                materialCode: string | null;
+                                materialName: string | null;
+                                qty: string;
+                                reservedQty: string;
+                                available: string;
+                            }[];
+                            summary: {
+                                warehouseCount: number;
+                                balanceCount: number;
+                                transactionCount: number;
+                                lowStockCount: number;
+                                quantityByUnit: {
+                                    unit: string;
+                                    quantity: string;
+                                }[];
+                            };
+                        } | null;
                     };
                 };
             };

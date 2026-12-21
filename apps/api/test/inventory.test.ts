@@ -94,6 +94,38 @@ describe('库存模块', () => {
     expect((await memDb.select().from(schema.outboxEvent))).toHaveLength(5);
   });
 
+  it('盘点单待审批：自审拦截、审批后按差异调整、驳回不动库存', async () => {
+    const approverId = randomUUID();
+    const currentQty = async () => (await service.listBalances(tenantAId, { page: 1, size: 20 }))
+      .items.find((item) => item.warehouseId === warehouseId && item.materialId === materialId)?.qty;
+    expect(await currentQty()).toBe('7.000001');
+
+    const count = await service.createStockCount(tenantAId, actorId, null, {
+      warehouseId, countDate: '2026-12-20', remark: '月度盘点',
+      lines: [{ materialId, countedQty: '6' }],
+    }, {});
+    expect(count.status).toBe('PENDING_APPROVAL');
+    expect(await currentQty()).toBe('7.000001');
+    await expect(service.approveStockCount(tenantAId, actorId, count.id, {}, {})).rejects.toMatchObject({ status: 400 });
+
+    const approved = await service.approveStockCount(tenantAId, approverId, count.id, { reason: '差异属实' }, {});
+    expect(approved.status).toBe('APPROVED');
+    expect(approved.lines[0]).toMatchObject({ systemQty: '7.000001', countedQty: '6.000000', diffQty: '-1.000001' });
+    expect(await currentQty()).toBe('6.000000');
+    expect((await service.listStockCounts(tenantAId, { page: 1, size: 20 })).items.find((item) => item.id === count.id)?.status).toBe('APPROVED');
+
+    const rejectedCount = await service.createStockCount(tenantAId, actorId, null, {
+      warehouseId, countDate: '2026-12-20', lines: [{ materialId, countedQty: '10' }],
+    }, {});
+    await expect(service.rejectStockCount(tenantAId, approverId, rejectedCount.id, { reason: '' }, {})).rejects.toMatchObject({ status: 400 });
+    const rejected = await service.rejectStockCount(tenantAId, approverId, rejectedCount.id, { reason: '数量复核有误' }, {});
+    expect(rejected).toMatchObject({ status: 'REJECTED', reviewNote: '数量复核有误' });
+    expect(await currentQty()).toBe('6.000000');
+    await expect(service.approveStockCount(tenantAId, approverId, rejectedCount.id, {}, {})).rejects.toMatchObject({ status: 400 });
+    expect((await service.listStockCounts(tenantBId, { page: 1, size: 20 })).total).toBe(0);
+    await expect(service.getStockCount(tenantBId, count.id)).rejects.toMatchObject({ status: 404 });
+  });
+
   it('租户隔离：B 看不到 A 的库存', async () => {
     expect((await service.listBalances(tenantBId, { page: 1, size: 20 })).total).toBe(0);
     expect((await service.listWarehouses(tenantBId, { page: 1, size: 20 })).total).toBe(0);

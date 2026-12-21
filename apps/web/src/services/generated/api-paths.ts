@@ -28,6 +28,9 @@ export const API_PATHS = {
   "/api/v1/health": [
     "GET"
   ],
+  "/api/v1/system/metrics": [
+    "GET"
+  ],
   "/api/v1/auth/login": [
     "POST"
   ],
@@ -162,7 +165,11 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/sales/orders/{id}": [
-    "GET"
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/sales/orders/batch-action": [
+    "POST"
   ],
   "/api/v1/sales/orders/{id}/submit": [
     "POST"
@@ -173,17 +180,61 @@ export const API_PATHS = {
   "/api/v1/sales/orders/{id}/complete": [
     "POST"
   ],
+  "/api/v1/sales/quotations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/sales/quotations/{id}": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/sales/quotations/{id}/send": [
+    "POST"
+  ],
+  "/api/v1/sales/quotations/{id}/accept": [
+    "POST"
+  ],
+  "/api/v1/sales/quotations/{id}/cancel": [
+    "POST"
+  ],
   "/api/v1/purchase/orders": [
     "GET",
     "POST"
   ],
   "/api/v1/purchase/orders/{id}": [
-    "GET"
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/purchase/orders/batch-action": [
+    "POST"
   ],
   "/api/v1/purchase/orders/{id}/submit": [
     "POST"
   ],
   "/api/v1/purchase/orders/{id}/cancel": [
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions/{id}": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/purchase/requisitions/{id}/submit": [
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions/{id}/approve": [
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions/{id}/reject": [
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions/{id}/cancel": [
+    "POST"
+  ],
+  "/api/v1/purchase/requisitions/{id}/convert": [
     "POST"
   ],
   "/api/v1/inventory/summary": [
@@ -218,6 +269,16 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/inventory/counts": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/inventory/counts/{id}": [
+    "GET"
+  ],
+  "/api/v1/inventory/counts/{id}/approve": [
+    "POST"
+  ],
+  "/api/v1/inventory/counts/{id}/reject": [
     "POST"
   ],
   "/api/v1/ai/capabilities": [
@@ -239,6 +300,9 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/reports/orders": [
+    "GET"
+  ],
+  "/api/v1/reports/three-way-match": [
     "GET"
   ],
   "/api/v1/reports/tax": [
@@ -264,6 +328,12 @@ export const API_PATHS = {
   "/api/v1/finance/invoices/{id}/void": [
     "POST"
   ],
+  "/api/v1/finance/payments/{id}/approve": [
+    "POST"
+  ],
+  "/api/v1/finance/payments/{id}/reject": [
+    "POST"
+  ],
   "/api/v1/finance/accounts": [
     "GET",
     "POST"
@@ -279,6 +349,12 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/finance/trial-balance": [
+    "GET"
+  ],
+  "/api/v1/finance/reports/balance-sheet": [
+    "GET"
+  ],
+  "/api/v1/finance/reports/income-statement": [
     "GET"
   ],
   "/api/v1/finance/periods": [
@@ -309,6 +385,22 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/expense/claims/{id}/cancel": [
+    "POST"
+  ],
+  "/api/v1/extended/assets/depreciation": [
+    "GET"
+  ],
+  "/api/v1/extended/boms/{id}/lines": [
+    "GET",
+    "PUT"
+  ],
+  "/api/v1/extended/production-orders/{id}/issue-preview": [
+    "GET"
+  ],
+  "/api/v1/extended/production-orders/{id}/issue": [
+    "POST"
+  ],
+  "/api/v1/extended/production-orders/{id}/complete": [
     "POST"
   ],
   "/api/v1/extended/{entity}": [
@@ -482,6 +574,9 @@ export const API_PATHS = {
     "GET"
   ],
   "/api/v1/briefing": [
+    "GET"
+  ],
+  "/api/v1/bi/overview": [
     "GET"
   ],
   "/api/v1/custom-fields/definitions": [

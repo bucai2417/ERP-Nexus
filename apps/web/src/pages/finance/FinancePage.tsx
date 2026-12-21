@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -17,6 +18,7 @@ import {
   Form,
   Input,
   Modal,
+  Popconfirm,
   Result,
   Row,
   Select,
@@ -24,6 +26,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import { useState } from 'react';
@@ -64,6 +67,11 @@ const METHOD_LABEL: Record<string, string> = {
   CASH: '现金',
   CHECK: '支票',
   OTHER: '其他',
+};
+const PAYMENT_STATUS: Record<string, { label: string; tone: string }> = {
+  PENDING_APPROVAL: { label: '待审批', tone: 'warning' },
+  APPROVED: { label: '已通过', tone: 'success' },
+  REJECTED: { label: '已驳回', tone: 'danger' },
 };
 
 function FinanceStat({
@@ -133,7 +141,11 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
         remark: values.remark ?? '',
       }),
     onSuccess: async (p) => {
-      message.success(`${label}登记成功：${p.paymentNo}，剩余未结 ${decimalText(p.outstandingAfter)}`);
+      if (p.status === 'PENDING_APPROVAL') {
+        message.success(`付款申请 ${p.paymentNo} 已提交，等待审批`);
+      } else {
+        message.success(`${label}登记成功：${p.paymentNo}，剩余未结 ${decimalText(p.outstandingAfter)}`);
+      }
       await qc.invalidateQueries({ queryKey: ['finance'] });
       await qc.invalidateQueries({ queryKey: ['funds'] });
       await qc.invalidateQueries({ queryKey: ['overview'] });
@@ -147,12 +159,20 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
       open
       title={`登记${label}`}
       onOk={form.submit}
-      okText={`确认${label}`}
+      okText={isReceipt ? '确认收款' : '提交付款申请'}
       confirmLoading={create.isPending}
       onCancel={onClose}
       destroyOnClose
       maskClosable={false}
     >
+      {!isReceipt && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="付款提交后需由其他有权限成员审批通过，审批通过后才计入已付并生成记账凭证。"
+        />
+      )}
       <Form
         form={form}
         layout="vertical"
@@ -242,6 +262,9 @@ export function FinancePage() {
   const canPeriod = has(PERMISSIONS.FINANCE_PERIOD_VIEW);
   const canView = canPayment || canLedger || canInvoice || canPeriod;
   const canManage = has(PERMISSIONS.FINANCE_PAYMENT_MANAGE);
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const myId = me.data?.user.userId;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -268,6 +291,8 @@ export function FinancePage() {
   const [keyword, setKeyword] = useState('');
   const [paymentPage, setPaymentPage] = useState(1);
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [rejectPayment, setRejectPayment] = useState<FinancePaymentItem | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const summary = useQuery({ queryKey: ['finance', 'summary'], queryFn: financeApi.summary, enabled: canPayment });
   const receivables = useQuery({
@@ -284,6 +309,21 @@ export function FinancePage() {
     queryKey: ['finance', 'payments', paymentPage],
     queryFn: () => financeApi.payments({ page: paymentPage, size: 20 }),
     enabled: canPayment && activeTab === 'payments',
+  });
+  const paymentAction = useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
+      action === 'approve' ? financeApi.approvePayment(id, reason ?? '') : financeApi.rejectPayment(id, reason ?? ''),
+    onSuccess: async (_, { action }) => {
+      message.success(action === 'approve' ? '付款已审批通过' : '付款已驳回');
+      setRejectPayment(null);
+      setRejectReason('');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+        qc.invalidateQueries({ queryKey: ['funds'] }),
+        qc.invalidateQueries({ queryKey: ['overview'] }),
+      ]);
+    },
+    onError: (error) => message.error(error instanceof ApiError ? error.message : '付款审批失败'),
   });
 
   if (me.isLoading) return null;
@@ -442,7 +482,7 @@ export function FinancePage() {
             rowKey="id"
             loading={payments.isFetching}
             dataSource={payments.data?.items ?? []}
-            scroll={{ x: 820 }}
+            scroll={{ x: 980 }}
             pagination={{
               current: paymentPage,
               pageSize: 20,
@@ -466,12 +506,52 @@ export function FinancePage() {
                   </Tag>
                 ),
               },
+              {
+                title: '状态',
+                dataIndex: 'status',
+                width: 90,
+                render: (v: string) => {
+                  const meta = PAYMENT_STATUS[v] ?? { label: v, tone: 'neutral' };
+                  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
+                },
+              },
               { title: '来源单据', dataIndex: 'sourceNo', width: 140 },
               { title: '往来单位', dataIndex: 'counterpartyName', render: (v: string | null) => v ?? '—' },
               { title: '金额', dataIndex: 'amount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
               { title: '日期', dataIndex: 'paymentDate', width: 100 },
               { title: '方式', dataIndex: 'method', width: 90, render: (v: string) => METHOD_LABEL[v] ?? v },
               { title: '备注', dataIndex: 'remark', ellipsis: true, render: (v: string | null) => v || '—' },
+              ...(canManage
+                ? [{
+                    title: '操作',
+                    width: 130,
+                    render: (_: unknown, r: FinancePaymentItem) => {
+                      if (r.direction !== 'PAYMENT' || r.status !== 'PENDING_APPROVAL') {
+                        return <span style={{ color: '#CBD5E1' }}>—</span>;
+                      }
+                      const self = r.createdBy === myId;
+                      const busy = paymentAction.isPending && paymentAction.variables?.id === r.id;
+                      return (
+                        <Tooltip title={self ? '不能审批自己提交的付款' : undefined}>
+                          <Space size={0}>
+                            <Popconfirm
+                              title="确认审批通过该付款？"
+                              okText="审批通过"
+                              cancelText="返回"
+                              disabled={self || busy}
+                              onConfirm={() => paymentAction.mutate({ id: r.id, action: 'approve' })}
+                            >
+                              <Button size="small" type="link" disabled={self || busy}
+                                loading={busy && paymentAction.variables?.action === 'approve'}>通过</Button>
+                            </Popconfirm>
+                            <Button size="small" type="link" danger disabled={self || busy}
+                              onClick={() => { setRejectPayment(r); setRejectReason(''); }}>驳回</Button>
+                          </Space>
+                        </Tooltip>
+                      );
+                    },
+                  }]
+                : []),
             ]}
           />
         ) : activeTab === 'journal' ? (
@@ -488,6 +568,26 @@ export function FinancePage() {
       </Card>
 
       {modal && <PaymentModal state={modal} onClose={() => setModal(null)} />}
+      {rejectPayment && (
+        <Modal
+          open
+          title={`驳回付款 ${rejectPayment.paymentNo}`}
+          okText="确认驳回"
+          okButtonProps={{ danger: true, disabled: !rejectReason.trim() }}
+          confirmLoading={paymentAction.isPending}
+          onOk={() => paymentAction.mutate({ id: rejectPayment.id, action: 'reject', reason: rejectReason.trim() })}
+          onCancel={() => { setRejectPayment(null); setRejectReason(''); }}
+          destroyOnHidden
+        >
+          <Input.TextArea
+            rows={3}
+            maxLength={500}
+            value={rejectReason}
+            onChange={(event) => setRejectReason(event.target.value)}
+            placeholder="请填写驳回原因（必填）"
+          />
+        </Modal>
+      )}
     </div>
   );
 }

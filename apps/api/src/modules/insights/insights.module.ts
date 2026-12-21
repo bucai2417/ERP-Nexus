@@ -1,11 +1,16 @@
 import { Module } from '@nestjs/common';
-import { InsightsController } from './insights.controller';
+import { FinanceModule } from '../finance/finance.module';
+import { InventoryModule } from '../inventory/inventory.module';
+import { BiController } from './bi.controller';
+import { BiService } from './bi.service';
 import { BriefingService } from './briefing.service';
+import { InsightsController } from './insights.controller';
 import { SearchService } from './search.service';
 
 @Module({
-  controllers: [InsightsController],
-  providers: [BriefingService, SearchService],
+  imports: [FinanceModule, InventoryModule],
+  controllers: [InsightsController, BiController],
+  providers: [BriefingService, SearchService, BiService],
   exports: [BriefingService],
 })
 export class InsightsModule {}

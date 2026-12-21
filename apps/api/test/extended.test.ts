@@ -8,10 +8,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../src/db/schema';
 import type { Database } from '../src/db/client';
 import { AuditService } from '../src/modules/platform/audit.service';
+import { InventoryService } from '../src/modules/inventory/inventory.service';
 import { ExtendedService, extendedPermission, EXTENDED_ENTITIES } from '../src/modules/extended/extended.service';
 
 const db = drizzle(new PGlite(), { schema }) as unknown as Database;
-const service = new ExtendedService(db, new AuditService(db));
+const audit = new AuditService(db);
+const service = new ExtendedService(db, audit, new InventoryService(db, audit));
 const actorId = randomUUID();
 let tenantAId = '';
 let tenantBId = '';

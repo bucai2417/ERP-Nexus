@@ -1,12 +1,14 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Empty, Form, Input, Modal, Result, Select, Space, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { Alert, App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Result, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { PERMISSIONS } from '@nexus/shared';
 import { AttachmentDrawer } from '../../components/AttachmentsPanel';
 import { CustomFieldItems, customFieldColumn, useCustomFieldDefs } from '../../components/customFieldUi';
 import {
-  ApiError, authApi, crmApi, customFieldApi, extendedApi,
-  EXTENDED_ENTITY_OBJECT_TYPE, type AssetDepreciationItem, type CustomFieldDefinition, type CustomFieldObjectType,
+  ApiError, authApi, crmApi, customFieldApi, extendedApi, inventoryApi, masterdataApi,
+  EXTENDED_ENTITY_OBJECT_TYPE, type AssetDepreciationItem, type BomLineItem, type CustomFieldDefinition,
+  type CustomFieldObjectType, type ProductionIssuePreviewLine,
 } from '../../services/api';
 import { statusToneStyle } from '../../theme';
 
@@ -20,11 +22,12 @@ interface Option {
 interface UiField {
   name: string;
   label: string;
-  kind?: 'text' | 'textarea' | 'decimal' | 'int' | 'date' | 'select';
+  kind?: 'text' | 'textarea' | 'decimal' | 'int' | 'date' | 'select' | 'material' | 'warehouse' | 'bom';
   required?: boolean;
   options?: Option[];
   defaultValue?: string;
   hideInTable?: boolean;
+  hideInForm?: boolean;
   width?: number;
 }
 interface UiConfig {
@@ -139,11 +142,12 @@ const CONFIGS: Record<string, UiConfig> = {
     ],
   },
   boms: {
-    title: 'BOM 物料清单', subtitle: '产品配方与版本管理。', entity: 'boms', permission: 'manufacturing',
+    title: 'BOM 物料清单', subtitle: '产品配方与版本管理，维护组成物料与单位用量后可供生产领料。', entity: 'boms', permission: 'manufacturing',
     fields: [
       { name: 'bomCode', label: 'BOM 编码', required: true },
       { name: 'productName', label: '产品名称', required: true },
       { name: 'version', label: '版本', defaultValue: 'V1' },
+      { name: 'lineCount', label: '物料行数', kind: 'int', hideInForm: true },
       {
         name: 'status', label: '状态', kind: 'select', defaultValue: 'ACTIVE',
         options: o([['DRAFT', '草稿', 'neutral'], ['ACTIVE', '生效', 'success'], ['DISABLED', '停用', 'neutral']]),
@@ -152,14 +156,19 @@ const CONFIGS: Record<string, UiConfig> = {
     ],
   },
   'production-orders': {
-    title: '生产工单', subtitle: '按 BOM 下达生产工单并跟踪状态。', entity: 'production-orders', permission: 'manufacturing',
+    title: '生产工单', subtitle: '按 BOM 下达生产工单；领料自动扣减原料库存，完工入库自动增加产成品库存。', entity: 'production-orders', permission: 'manufacturing',
     fields: [
       { name: 'productionNo', label: '工单号', required: true },
       { name: 'productName', label: '产品名称', required: true },
-      { name: 'bomCode', label: 'BOM 编码' },
+      { name: 'bomCode', label: 'BOM 编码', kind: 'bom' },
+      { name: 'materialId', label: '产成品物料', kind: 'material', required: true, hideInTable: true },
+      { name: 'materialName', label: '产成品物料', hideInForm: true },
+      { name: 'warehouseId', label: '生产仓库', kind: 'warehouse', required: true, hideInTable: true },
+      { name: 'warehouseName', label: '生产仓库', hideInForm: true },
       { name: 'quantity', label: '计划数量', kind: 'decimal' },
+      { name: 'completedQty', label: '完工数量', kind: 'decimal', hideInForm: true },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNED',
+        name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNED', hideInForm: true,
         options: o([['PLANNED', '已计划', 'neutral'], ['IN_PROGRESS', '生产中', 'info'], ['COMPLETED', '已完工', 'success'], ['CANCELLED', '已取消', 'danger']]),
       },
       { name: 'plannedStartDate', label: '计划开工', kind: 'date' },
@@ -272,10 +281,29 @@ function RecordModal({
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [form] = Form.useForm();
+  const formFields = config.fields.filter((f) => !f.hideInForm);
+  const needsMaterials = formFields.some((f) => f.kind === 'material');
+  const needsWarehouses = formFields.some((f) => f.kind === 'warehouse');
+  const needsBoms = formFields.some((f) => f.kind === 'bom');
+  const materialsQ = useQuery({
+    queryKey: ['extended', 'options', 'materials'],
+    queryFn: () => masterdataApi.materials({ page: 1, size: 100 }),
+    enabled: needsMaterials,
+  });
+  const warehousesQ = useQuery({
+    queryKey: ['extended', 'options', 'warehouses'],
+    queryFn: () => inventoryApi.warehouses({ page: 1, size: 100 }),
+    enabled: needsWarehouses,
+  });
+  const bomsQ = useQuery({
+    queryKey: ['extended', 'options', 'boms'],
+    queryFn: () => extendedApi.list('boms', { page: 1, size: 100 }),
+    enabled: needsBoms,
+  });
   const save = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
       const body: Record<string, unknown> = {};
-      for (const f of config.fields) {
+      for (const f of formFields) {
         const v = values[f.name];
         if (v !== undefined && v !== null && v !== '') body[f.name] = v;
       }
@@ -304,20 +332,68 @@ function RecordModal({
 
   const initial: Record<string, unknown> = {};
   if (editing) {
-    for (const f of config.fields) {
+    for (const f of formFields) {
       if (editing[f.name] !== null && editing[f.name] !== undefined) initial[f.name] = editing[f.name];
     }
     if (editing.customValues && typeof editing.customValues === 'object') {
       initial.customValues = editing.customValues;
     }
   } else {
-    for (const f of config.fields) {
+    for (const f of formFields) {
       if (f.defaultValue !== undefined) initial[f.name] = f.defaultValue;
     }
   }
 
+  const fieldOptions = (f: UiField): Option[] | undefined => {
+    if (f.kind === 'select') return f.options;
+    if (f.kind === 'material') {
+      return (materialsQ.data?.items ?? [])
+        .filter((m) => m.status === 'ACTIVE' && m.materialType !== 'SERVICE')
+        .map((m) => ({ value: m.id, label: `${m.materialCode} · ${m.materialName}` }));
+    }
+    if (f.kind === 'warehouse') {
+      return (warehousesQ.data?.items ?? [])
+        .filter((w) => w.status === 'ACTIVE')
+        .map((w) => ({ value: w.id, label: `${w.warehouseCode} · ${w.warehouseName}` }));
+    }
+    if (f.kind === 'bom') {
+      return (bomsQ.data?.items ?? [])
+        .filter((b) => b.status === 'ACTIVE')
+        .map((b) => ({ value: String(b.bomCode ?? ''), label: `${String(b.bomCode ?? '')} · ${String(b.productName ?? '')}` }));
+    }
+    return undefined;
+  };
+
+  const fieldLoading = (f: UiField) => {
+    if (f.kind === 'material') return materialsQ.isLoading;
+    if (f.kind === 'warehouse') return warehousesQ.isLoading;
+    if (f.kind === 'bom') return bomsQ.isLoading;
+    return false;
+  };
+
+  const handleValuesChange = (changed: Record<string, unknown>) => {
+    if (config.entity !== 'production-orders') return;
+    if ('materialId' in changed) {
+      const mat = (materialsQ.data?.items ?? []).find((m) => m.id === changed.materialId);
+      if (mat) form.setFieldValue('productName', mat.materialName);
+    } else if ('bomCode' in changed) {
+      const target = (bomsQ.data?.items ?? []).find((b) => String(b.bomCode) === changed.bomCode);
+      if (target) form.setFieldValue('productName', String(target.productName ?? ''));
+    }
+  };
+
   const inputNode = (f: UiField) => {
-    if (f.kind === 'select') return <Select options={f.options} />;
+    if (f.kind === 'select' || f.kind === 'material' || f.kind === 'warehouse' || f.kind === 'bom') {
+      return (
+        <Select
+          options={fieldOptions(f)}
+          showSearch
+          optionFilterProp="label"
+          allowClear={!f.required}
+          loading={fieldLoading(f)}
+        />
+      );
+    }
     if (f.kind === 'textarea') return <Input.TextArea rows={3} maxLength={1000} />;
     if (f.kind === 'date') return <Input type="date" />;
     if (f.kind === 'decimal' || f.kind === 'int') return <Input className="num" inputMode="decimal" />;
@@ -335,9 +411,9 @@ function RecordModal({
       onCancel={onClose}
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" initialValues={initial} onFinish={(v) => save.mutate(v)}>
+      <Form form={form} layout="vertical" initialValues={initial} onFinish={(v) => save.mutate(v)} onValuesChange={handleValuesChange}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 14 }}>
-          {config.fields.map((f) => (
+          {formFields.map((f) => (
             <Form.Item
               key={f.name}
               name={f.name}
@@ -409,22 +485,481 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+interface BomRowDraft {
+  key: string;
+  materialId?: string;
+  quantity?: string;
+  remark?: string;
+}
+
+function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknown>; canManage: boolean; onClose: () => void }) {
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const bomId = String(bom.id);
+  const [rows, setRows] = useState<BomRowDraft[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const linesQ = useQuery({
+    queryKey: ['extended', 'boms', bomId, 'lines'],
+    queryFn: () => extendedApi.bomLines(bomId),
+  });
+  const materialsQ = useQuery({
+    queryKey: ['extended', 'options', 'materials'],
+    queryFn: () => masterdataApi.materials({ page: 1, size: 100 }),
+    enabled: canManage,
+  });
+
+  useEffect(() => {
+    if (linesQ.data && !hydrated) {
+      setRows(
+        linesQ.data.items.map((line) => ({
+          key: line.id,
+          materialId: line.materialId,
+          quantity: line.quantity,
+          remark: line.remark ?? '',
+        })),
+      );
+      setHydrated(true);
+    }
+  }, [linesQ.data, hydrated]);
+
+  const materialOptions = (materialsQ.data?.items ?? [])
+    .filter((m) => m.status === 'ACTIVE' && m.materialType !== 'SERVICE')
+    .map((m) => ({ value: m.id, label: `${m.materialCode} · ${m.materialName}` }));
+
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = rows
+        .filter((row) => row.materialId || (row.quantity ?? '').trim() || (row.remark ?? '').trim())
+        .map((row) => ({
+          materialId: row.materialId ?? '',
+          quantity: (row.quantity ?? '').trim(),
+          remark: (row.remark ?? '').trim(),
+        }));
+      if (payload.some((row) => !row.materialId)) throw new Error('请为每一行选择物料');
+      if (payload.some((row) => !/^\d{1,14}(\.\d{1,6})?$/.test(row.quantity) || !/[1-9]/.test(row.quantity))) {
+        throw new Error('单位用量应为大于 0 的数字，最多 6 位小数');
+      }
+      const seen = new Set<string>();
+      for (const row of payload) {
+        if (seen.has(row.materialId)) throw new Error('同一物料不能重复出现在 BOM 明细中');
+        seen.add(row.materialId);
+      }
+      return extendedApi.replaceBomLines(bomId, payload);
+    },
+    onSuccess: async (res) => {
+      message.success(`BOM 物料明细已保存（${res.items.length} 行）`);
+      await qc.invalidateQueries({ queryKey: ['extended', 'boms'] });
+      onClose();
+    },
+    onError: (err) =>
+      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '保存失败'),
+  });
+
+  return (
+    <Modal
+      open
+      title={`BOM 物料明细 · ${String(bom.bomCode ?? '')} ${String(bom.productName ?? '')}`}
+      width={900}
+      onCancel={onClose}
+      destroyOnHidden
+      footer={[
+        <Button key="cancel" onClick={onClose}>关闭</Button>,
+        ...(canManage
+          ? [
+              <Button
+                key="add"
+                icon={<PlusOutlined />}
+                onClick={() => setRows((prev) => [...prev, { key: `new-${Date.now()}-${prev.length}`, quantity: '1' }])}
+              >
+                添加物料
+              </Button>,
+              <Button
+                key="save"
+                type="primary"
+                loading={save.isPending}
+                disabled={!hydrated}
+                onClick={() => save.mutate()}
+              >
+                保存明细
+              </Button>,
+            ]
+          : []),
+      ]}
+    >
+      {linesQ.isError && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={linesQ.error instanceof ApiError ? linesQ.error.message : '加载 BOM 明细失败'}
+        />
+      )}
+      {canManage ? (
+        <Table<BomRowDraft>
+          size="small"
+          rowKey="key"
+          loading={linesQ.isLoading || !hydrated}
+          dataSource={rows}
+          pagination={false}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无物料明细，点击「添加物料」开始配置" /> }}
+          columns={[
+            { title: '行号', width: 60, render: (_: unknown, _r: BomRowDraft, index: number) => index + 1 },
+            {
+              title: '物料',
+              width: 300,
+              render: (_: unknown, row: BomRowDraft) => (
+                <Select
+                  style={{ width: '100%' }}
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="选择物料"
+                  value={row.materialId}
+                  options={materialOptions}
+                  loading={materialsQ.isLoading}
+                  onChange={(value) =>
+                    setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, materialId: value } : item)))
+                  }
+                />
+              ),
+            },
+            {
+              title: '单位用量',
+              width: 140,
+              render: (_: unknown, row: BomRowDraft) => (
+                <Input
+                  className="num"
+                  inputMode="decimal"
+                  placeholder="每单位产品用量"
+                  value={row.quantity ?? ''}
+                  onChange={(e) =>
+                    setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, quantity: e.target.value } : item)))
+                  }
+                />
+              ),
+            },
+            {
+              title: '备注',
+              render: (_: unknown, row: BomRowDraft) => (
+                <Input
+                  maxLength={1000}
+                  value={row.remark ?? ''}
+                  onChange={(e) =>
+                    setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, remark: e.target.value } : item)))
+                  }
+                />
+              ),
+            },
+            {
+              title: '操作',
+              width: 84,
+              render: (_: unknown, row: BomRowDraft) => (
+                <Button
+                  size="small"
+                  type="link"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => setRows((prev) => prev.filter((item) => item.key !== row.key))}
+                >
+                  删除
+                </Button>
+              ),
+            },
+          ]}
+        />
+      ) : (
+        <Table<BomLineItem>
+          size="small"
+          rowKey="id"
+          loading={linesQ.isLoading}
+          dataSource={linesQ.data?.items ?? []}
+          pagination={false}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无物料明细" /> }}
+          columns={[
+            { title: '行号', dataIndex: 'lineNo', width: 60 },
+            { title: '物料编码', dataIndex: 'materialCode', width: 120 },
+            { title: '物料名称', dataIndex: 'materialName' },
+            { title: '单位', dataIndex: 'uomCode', width: 70 },
+            { title: '单位用量', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+            { title: '备注', dataIndex: 'remark', render: (v: string | null) => v || '—' },
+          ]}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const orderId = String(order.id);
+  const [batchMap, setBatchMap] = useState<Record<string, string>>({});
+  const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const preview = useQuery({
+    queryKey: ['extended', 'production-orders', orderId, 'issue-preview'],
+    queryFn: () => extendedApi.productionIssuePreview(orderId),
+  });
+  const data = preview.data;
+  const missingBatch = (data?.lines ?? []).filter(
+    (line) => line.trackingType && line.trackingType !== 'NONE' && !batchMap[line.materialId],
+  );
+  const blockedReason = !data
+    ? ''
+    : data.bom.status !== 'ACTIVE'
+      ? 'BOM 未生效或已停用，无法领料'
+      : data.lines.length === 0
+        ? 'BOM 未配置物料明细，请先维护 BOM 物料清单'
+        : !data.warehouseId
+          ? '工单未指定生产仓库，无法领料'
+          : '';
+  const issue = useMutation({
+    mutationFn: () =>
+      extendedApi.issueProductionOrder(orderId, {
+        businessDate: businessDate || undefined,
+        batches: Object.entries(batchMap)
+          .filter(([, batchNo]) => batchNo)
+          .map(([materialId, batchNo]) => ({ materialId, batchNo })),
+      }),
+    onSuccess: async (res) => {
+      message.success(`领料完成：已按 ${res.issuedLineCount} 条 BOM 明细生成库存出库流水`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
+        qc.invalidateQueries({ queryKey: ['inventory'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : '领料失败'),
+  });
+
+  return (
+    <Modal
+      open
+      title={`生产领料 · ${String(order.productionNo ?? '')}`}
+      width={920}
+      onCancel={onClose}
+      destroyOnHidden
+      footer={[
+        <Button key="cancel" onClick={onClose}>取消</Button>,
+        <Button
+          key="ok"
+          type="primary"
+          loading={issue.isPending}
+          disabled={!data || Boolean(blockedReason) || missingBatch.length > 0}
+          onClick={() => issue.mutate()}
+        >
+          确认领料
+        </Button>,
+      ]}
+    >
+      {preview.isError && (
+        <Alert
+          type="error"
+          showIcon
+          message={preview.error instanceof ApiError ? preview.error.message : '加载领料清单失败'}
+        />
+      )}
+      {blockedReason && <Alert type="warning" showIcon message={blockedReason} style={{ marginBottom: 12 }} />}
+      {preview.isLoading && (
+        <div style={{ padding: '32px 0', textAlign: 'center' }}>
+          <Spin />
+        </div>
+      )}
+      {data && (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`将从仓库「${data.warehouseName ?? '—'}」按 BOM 单位用量 × 计划数量 ${decimalText(data.order.quantity)} 领用下列物料，每个 BOM 行生成一条生产领料出库流水。`}
+          />
+          <Space style={{ marginBottom: 12 }} wrap>
+            <span>领料日期</span>
+            <Input
+              type="date"
+              aria-label="领料日期"
+              value={businessDate}
+              onChange={(e) => setBusinessDate(e.target.value)}
+              style={{ width: 160 }}
+            />
+            {missingBatch.length > 0 && (
+              <Text type="warning">批次/序列号物料需选择批次后才能领料</Text>
+            )}
+          </Space>
+          <Table<ProductionIssuePreviewLine>
+            size="small"
+            rowKey="lineId"
+            dataSource={data.lines}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="BOM 尚未配置物料明细" /> }}
+            columns={[
+              { title: '行号', dataIndex: 'lineNo', width: 56 },
+              {
+                title: '物料',
+                render: (_: unknown, line: ProductionIssuePreviewLine) => (
+                  <span>
+                    {line.materialCode ?? '—'} · {line.materialName ?? '未知物料'}
+                    {line.materialStatus && line.materialStatus !== 'ACTIVE' && (
+                      <Tag color="red" style={{ marginLeft: 6 }}>已停用</Tag>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                title: '单位用量',
+                dataIndex: 'unitQuantity',
+                align: 'right',
+                className: 'num',
+                render: decimalText,
+                width: 90,
+              },
+              {
+                title: '领用数量',
+                align: 'right',
+                className: 'num',
+                render: (_: unknown, line: ProductionIssuePreviewLine) => <b>{decimalText(line.requiredQty)}</b>,
+                width: 110,
+              },
+              { title: '单位', dataIndex: 'uomCode', width: 64, render: (v: string | null) => v ?? '—' },
+              {
+                title: '批次 / 序列号',
+                width: 240,
+                render: (_: unknown, line: ProductionIssuePreviewLine) => {
+                  if (!line.trackingType || line.trackingType === 'NONE') {
+                    return <Text type="secondary">无需批次</Text>;
+                  }
+                  if (line.batches.length === 0) {
+                    return <Text type="danger">该物料暂无可用批次库存</Text>;
+                  }
+                  return (
+                    <Select
+                      style={{ width: 220 }}
+                      placeholder="选择出库批次"
+                      value={batchMap[line.materialId]}
+                      options={line.batches.map((batch) => ({
+                        value: batch.batchNo,
+                        label: `${batch.batchNo}（可用 ${decimalText(batch.quantity)}）`,
+                      }))}
+                      onChange={(value) => setBatchMap((prev) => ({ ...prev, [line.materialId]: value }))}
+                    />
+                  );
+                },
+              },
+            ]}
+          />
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const orderId = String(order.id);
+  const [quantity, setQuantity] = useState(String(order.quantity ?? ''));
+  const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [batchNo, setBatchNo] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const tracking = String(order.materialTrackingType ?? 'NONE');
+  const needBatch = tracking === 'BATCH' || tracking === 'SERIAL';
+  const complete = useMutation({
+    mutationFn: () => {
+      const qty = quantity.trim();
+      if (!/^\d{1,14}(\.\d{1,6})?$/.test(qty) || !/[1-9]/.test(qty)) {
+        throw new Error('完工数量必须大于 0 且最多 6 位小数');
+      }
+      if (needBatch && !batchNo.trim()) {
+        throw new Error(`产成品物料需${tracking === 'SERIAL' ? '序列号' : '批次号'}，请填写`);
+      }
+      return extendedApi.completeProductionOrder(orderId, {
+        quantity: qty,
+        businessDate: businessDate || undefined,
+        batchNo: batchNo.trim() || undefined,
+        expiryDate: expiryDate || undefined,
+      });
+    },
+    onSuccess: async () => {
+      message.success('完工入库完成，已生成产成品入库流水');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
+        qc.invalidateQueries({ queryKey: ['inventory'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) =>
+      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '完工入库失败'),
+  });
+
+  return (
+    <Modal
+      open
+      title={`完工入库 · ${String(order.productionNo ?? '')}`}
+      width={560}
+      onCancel={onClose}
+      destroyOnHidden
+      footer={[
+        <Button key="cancel" onClick={onClose}>取消</Button>,
+        <Button key="ok" type="primary" loading={complete.isPending} onClick={() => complete.mutate()}>确认入库</Button>,
+      ]}
+    >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 14 }}
+        message={`产成品「${String(order.materialName ?? order.productName ?? '')}」将入库到仓库「${String(order.warehouseName ?? '—')}」，并生成生产入库流水。`}
+      />
+      <Form layout="vertical">
+        <Form.Item label="完工数量" required>
+          <Input className="num" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </Form.Item>
+        <Form.Item label="完工日期">
+          <Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={tracking === 'SERIAL' ? '序列号' : '批次号'} required={needBatch}>
+          <Input
+            maxLength={100}
+            value={batchNo}
+            placeholder={needBatch ? '必填：产成品批次/序列号' : '可选'}
+            onChange={(e) => setBatchNo(e.target.value)}
+          />
+        </Form.Item>
+        <Form.Item label="有效期（可选）">
+          <Input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 export function ExtendedPage({ entity }: { entity: string }) {
   const config = CONFIGS[entity];
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
-  const canView = permissions.has(`${config.permission}:view`);
-  const canManage = permissions.has(`${config.permission}:manage`);
+  const isAdmin = (me.data?.user.roles ?? []).includes('ADMIN');
+  const canView = isAdmin || permissions.has(`${config.permission}:view`);
+  const canManage = isAdmin || permissions.has(`${config.permission}:manage`);
+  const canStockManage = isAdmin || permissions.has(PERMISSIONS.INVENTORY_STOCK_MANAGE);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<string>();
   const [editing, setEditing] = useState<Record<string, unknown> | null | undefined>(undefined);
   const [attachRow, setAttachRow] = useState<Record<string, unknown> | null>(null);
+  const [bomRow, setBomRow] = useState<Record<string, unknown> | null>(null);
+  const [issueRow, setIssueRow] = useState<Record<string, unknown> | null>(null);
+  const [completeRow, setCompleteRow] = useState<Record<string, unknown> | null>(null);
   const [depOpen, setDepOpen] = useState(false);
   const objectType = EXTENDED_ENTITY_OBJECT_TYPE[config.entity];
   const customDefs = useCustomFieldDefs(objectType);
   const { message } = App.useApp();
   const qc = useQueryClient();
+  const cancelOrder = useMutation({
+    mutationFn: (id: string) => extendedApi.update('production-orders', id, { status: 'CANCELLED' }),
+    onSuccess: async () => {
+      message.success('生产工单已取消');
+      await qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] });
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : '取消工单失败'),
+  });
   const convertLead = useMutation({
     mutationFn: (id: string) => crmApi.convertLead(id),
     onSuccess: async (c) => {
@@ -509,9 +1044,49 @@ export function ExtendedPage({ entity }: { entity: string }) {
                 title: '操作',
                 key: '__actions',
                 fixed: 'right' as const,
-                width: canManage ? (config.entity === 'crm-leads' ? 230 : 130) : 70,
+                width: !canManage
+                  ? 70
+                  : config.entity === 'crm-leads'
+                    ? 230
+                    : config.entity === 'production-orders'
+                      ? 300
+                      : config.entity === 'boms'
+                        ? 190
+                        : 130,
                 render: (_: unknown, record: Record<string, unknown>) => (
                   <Space size={0}>
+                    {config.entity === 'boms' && (
+                      <Button size="small" type="link" onClick={() => setBomRow(record)}>
+                        物料明细
+                      </Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'PLANNED' && (
+                      <Button size="small" type="link" onClick={() => setIssueRow(record)}>
+                        领料
+                      </Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'IN_PROGRESS' && (
+                      <Button size="small" type="link" onClick={() => setCompleteRow(record)}>
+                        完工入库
+                      </Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && record.status === 'PLANNED' && (
+                      <Popconfirm
+                        title="确认取消该生产工单？"
+                        okText="确认取消"
+                        cancelText="再想想"
+                        onConfirm={() => cancelOrder.mutate(String(record.id))}
+                      >
+                        <Button
+                          size="small"
+                          type="link"
+                          danger
+                          loading={cancelOrder.isPending && cancelOrder.variables === String(record.id)}
+                        >
+                          取消工单
+                        </Button>
+                      </Popconfirm>
+                    )}
                     {canManage && config.entity === 'crm-leads' && record.status !== 'CONVERTED' && (
                       <Button
                         size="small"
@@ -556,6 +1131,15 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {depOpen && config.entity === 'assets' && (
         <DepreciationModal onClose={() => setDepOpen(false)} />
+      )}
+      {bomRow && config.entity === 'boms' && (
+        <BomLinesModal bom={bomRow} canManage={canManage} onClose={() => setBomRow(null)} />
+      )}
+      {issueRow && config.entity === 'production-orders' && (
+        <IssueModal order={issueRow} onClose={() => setIssueRow(null)} />
+      )}
+      {completeRow && config.entity === 'production-orders' && (
+        <CompleteModal order={completeRow} onClose={() => setCompleteRow(null)} />
       )}
     </div>
   );

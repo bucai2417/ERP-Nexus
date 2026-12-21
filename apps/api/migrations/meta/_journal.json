@@ -232,6 +232,34 @@
       "when": 1797790652496,
       "tag": "0032_sales_quotations",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797834908900,
+      "tag": "0033_stock_count_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797837257924,
+      "tag": "0034_purchase_requisitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797850801130,
+      "tag": "0035_payment_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797865562347,
+      "tag": "0036_manufacturing_execution",
+      "breakpoints": true
     }
   ]
 }
