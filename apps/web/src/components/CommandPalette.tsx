@@ -1,4 +1,4 @@
-import { FileSearchOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, CompassOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Empty, Input, Modal, Spin, Tag } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,10 +18,6 @@ interface Row {
   link: string;
 }
 
-/**
- * 全局命令面板（Ctrl/⌘ + K）：搜索当前用户有权访问的业务数据（服务端按权限与数据范围裁剪）
- * 与已授权的页面入口。↑↓ 选择，回车跳转，Esc 关闭。
- */
 export function CommandPalette({ open, onClose, pages }: { open: boolean; onClose: () => void; pages: PalettePage[] }) {
   const navigate = useNavigate();
   const [text, setText] = useState('');
@@ -50,7 +46,15 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
 
   const rows = useMemo<Row[]>(() => {
     const q = keyword.toLowerCase();
-    if (!q) return [];
+    if (!q) {
+      return pages.slice(0, 8).map((p) => ({
+        key: `quick:${p.path}`,
+        title: p.label,
+        subtitle: p.path,
+        tag: '快捷入口',
+        link: p.path,
+      }));
+    }
     const pageRows: Row[] = pages
       .filter((p) => p.label.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))
       .slice(0, 5)
@@ -60,7 +64,8 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
     );
     return [...pageRows, ...hitRows];
   }, [keyword, pages, result.data]);
-  useEffect(() => setActive(0), [rows.length]);
+
+  useEffect(() => setActive(0), [rows.length, keyword]);
   useEffect(() => {
     document.getElementById(`nx-palette-${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -88,13 +93,22 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
 
   const showResult = keyword.length >= 1;
   return (
-    <Modal open={open} onCancel={onClose} footer={null} closable={false} width={640} destroyOnHidden styles={{ body: { padding: 0 } }}>
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid #EEF2F7' }}>
+    <Modal
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      closable={false}
+      width={660}
+      destroyOnHidden
+      rootClassName="nx-palette-modal"
+      styles={{ body: { padding: 0 } }}
+    >
+      <div style={{ padding: '14px 18px', borderBottom: '1px solid #EEF2F7', background: '#FAFCFF' }}>
         <Input
           autoFocus
           variant="borderless"
           size="large"
-          prefix={<FileSearchOutlined style={{ color: '#94A3B8' }} />}
+          prefix={<FileSearchOutlined style={{ color: '#4F46E5', fontSize: 17 }} />}
           placeholder="搜索订单、客户、供应商、物料、发票，或跳转页面…"
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -102,61 +116,107 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
           allowClear
         />
       </div>
-      <div style={{ maxHeight: 420, overflowY: 'auto', padding: 8 }}>
-        {!showResult ? (
-          <div style={{ padding: '26px 16px', color: '#94A3B8', fontSize: 13, lineHeight: 1.8 }}>
-            输入关键字开始搜索。结果只显示你有权限查看的数据；按 <kbd>↑</kbd> <kbd>↓</kbd> 选择，回车跳转，Esc 关闭。
-          </div>
-        ) : result.isFetching && !result.data ? (
-          <div style={{ padding: 32, textAlign: 'center' }}>
+      <div style={{ maxHeight: 420, overflowY: 'auto', padding: 10 }}>
+        {showResult && result.isFetching && !result.data ? (
+          <div style={{ padding: 36, textAlign: 'center' }}>
             <Spin />
           </div>
         ) : rows.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={result.isFetching ? '搜索中…' : `没有找到与「${keyword}」匹配的结果`}
-            style={{ padding: '20px 0' }}
+            style={{ padding: '24px 0' }}
           />
         ) : (
-          rows.map((row, i) => (
-            <div
-              key={row.key}
-              id={`nx-palette-${i}`}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => go(row)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '8px 10px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                background: i === active ? '#EEF1FF' : undefined,
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.title}</div>
-                <div style={{ fontSize: 12, color: '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {row.subtitle}
-                </div>
+          <>
+            {!showResult && (
+              <div
+                style={{
+                  padding: '4px 12px 8px',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: '0.06em',
+                  color: '#94A3B8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <CompassOutlined />
+                已授权常用页面
               </div>
-              <Tag bordered={false} style={{ margin: 0 }}>{row.tag}</Tag>
-            </div>
-          ))
+            )}
+            {rows.map((row, i) => (
+              <div
+                key={row.key}
+                id={`nx-palette-${i}`}
+                className={`nx-palette-row${i === active ? ' is-active' : ''}`}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => go(row)}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: i === active ? 600 : 500,
+                      color: '#0F172A',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {row.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#94A3B8',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {row.subtitle}
+                  </div>
+                </div>
+                <Tag
+                  bordered={false}
+                  style={{
+                    margin: 0,
+                    background: i === active ? '#EEF2FF' : '#F1F5F9',
+                    color: i === active ? '#4338CA' : '#475569',
+                  }}
+                >
+                  {row.tag}
+                </Tag>
+                {i === active && <ArrowRightOutlined style={{ fontSize: 12, color: '#4F46E5' }} />}
+              </div>
+            ))}
+          </>
         )}
       </div>
       <div
         style={{
-          padding: '8px 16px',
+          padding: '10px 18px',
           borderTop: '1px solid #EEF2F7',
+          background: '#FAFCFF',
           display: 'flex',
           justifyContent: 'space-between',
+          alignItems: 'center',
           color: '#94A3B8',
           fontSize: 12,
         }}
       >
-        <span>Ctrl / ⌘ + K 打开 · Esc 关闭</span>
-        <span>{result.data ? `共 ${result.data.total} 条业务结果` : ''}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span className="nx-kbd">↑</span>
+          <span className="nx-kbd">↓</span>
+          选择
+          <span className="nx-kbd">Enter</span>
+          跳转
+          <span className="nx-kbd">Esc</span>
+          关闭
+        </span>
+        <span>{showResult && result.data ? `共 ${result.data.total} 条业务结果` : '仅检索当前账号有权限的数据'}</span>
       </div>
     </Modal>
   );

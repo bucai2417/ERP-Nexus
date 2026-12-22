@@ -66,7 +66,7 @@ export function AlertsPage() {
 
   const counts = alerts.data?.counts;
   const metrics: { key: 'ALL' | AlertSeverity; label: string; value: number; tint: { background: string; color: string }; icon: React.ReactNode }[] = [
-    { key: 'ALL', label: '全部预警', value: alerts.data?.total ?? 0, tint: { background: '#EEF1FF', color: '#4F5BE8' }, icon: <AlertOutlined /> },
+    { key: 'ALL', label: '全部预警', value: alerts.data?.total ?? 0, tint: { background: '#EEF2FF', color: '#4F46E5' }, icon: <AlertOutlined /> },
     { key: 'CRITICAL', label: '严重', value: counts?.critical ?? 0, tint: { background: '#FEECEC', color: '#DC2626' }, icon: <ExclamationCircleOutlined /> },
     { key: 'WARNING', label: '警告', value: counts?.warning ?? 0, tint: { background: '#FFF6E6', color: '#D97706' }, icon: <WarningOutlined /> },
     { key: 'INFO', label: '提示', value: counts?.info ?? 0, tint: { background: '#EAF0FF', color: '#3557D6' }, icon: <InfoCircleOutlined /> },
@@ -104,7 +104,7 @@ export function AlertsPage() {
             onClick={() => setSeverity(m.key)}
             style={{
               cursor: 'pointer',
-              ...(severity === m.key ? { boxShadow: '0 0 0 2px #4F5BE8 inset', background: '#FBFBFF' } : null),
+              ...(severity === m.key ? { boxShadow: '0 0 0 2px #4F46E5 inset', background: '#F8FAFF' } : null),
             }}
           >
             <div className="nx-stat-top">

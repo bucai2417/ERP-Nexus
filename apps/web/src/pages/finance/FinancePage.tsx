@@ -162,7 +162,7 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
       okText={isReceipt ? '确认收款' : '提交付款申请'}
       confirmLoading={create.isPending}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       maskClosable={false}
     >
       {!isReceipt && (
@@ -334,16 +334,16 @@ export function FinancePage() {
   const ledgerLabel = activeTab === 'receivables' ? '客户' : '供应商';
 
   const ledgerColumns = [
-    { title: '单据号', dataIndex: 'documentNo', width: 150 },
-    { title: ledgerLabel, dataIndex: 'partyName', render: (v: string | null) => v ?? '—' },
-    { title: '业务日期', dataIndex: 'businessDate', width: 108 },
-    { title: '单据金额', dataIndex: 'totalAmount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
-    { title: activeTab === 'receivables' ? '已收' : '已付', dataIndex: 'paidAmount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
-    { title: '未结', dataIndex: 'outstandingAmount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
+    { title: '单据号', dataIndex: 'documentNo', width: 155 },
+    { title: ledgerLabel, dataIndex: 'partyName', width: 200, ellipsis: true, render: (v: string | null) => v ?? '—' },
+    { title: '业务日期', dataIndex: 'businessDate', width: 112 },
+    { title: '单据金额', dataIndex: 'totalAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
+    { title: activeTab === 'receivables' ? '已收' : '已付', dataIndex: 'paidAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
+    { title: '未结', dataIndex: 'outstandingAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
     {
       title: '结算状态',
       dataIndex: 'paymentStatus',
-      width: 100,
+      width: 104,
       render: (v: string) => {
         const meta = PAY_STATUS[v] ?? { label: v, tone: 'neutral' };
         return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
@@ -370,7 +370,10 @@ export function FinancePage() {
   return (
     <div>
       <div className="nx-heading">
-        <Title level={4}>财务管理</Title>
+        <div>
+          <Title level={4}>财务管理</Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>应收应付台账、收付款核销、记账凭证、财务报表与月度会计期间统一管控</Text>
+        </div>
         {canManage && (
           <Space>
             <Button icon={<PlusOutlined />} onClick={() => setModal({ direction: 'PAYMENT' })}>
@@ -388,7 +391,7 @@ export function FinancePage() {
       <div className="nx-metrics">
         <FinanceStat
           icon={<WalletOutlined />}
-          tint={{ background: '#EEF1FF', color: '#4F5BE8' }}
+          tint={{ background: '#EEF2FF', color: '#4F46E5' }}
           label="应收总额"
           value={s ? decimalText(s.receivableTotal) : '—'}
           currency="CNY"
@@ -465,7 +468,7 @@ export function FinancePage() {
             loading={ledger.isFetching}
             dataSource={ledger.data?.items ?? []}
             columns={ledgerColumns}
-            scroll={{ x: 820 }}
+            scroll={{ x: 960 }}
             pagination={{
               current: page,
               pageSize: 20,
@@ -515,8 +518,8 @@ export function FinancePage() {
                   return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
                 },
               },
-              { title: '来源单据', dataIndex: 'sourceNo', width: 140 },
-              { title: '往来单位', dataIndex: 'counterpartyName', render: (v: string | null) => v ?? '—' },
+              { title: '来源单据', dataIndex: 'sourceNo', width: 145 },
+              { title: '往来单位', dataIndex: 'counterpartyName', width: 190, ellipsis: true, render: (v: string | null) => v ?? '—' },
               { title: '金额', dataIndex: 'amount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
               { title: '日期', dataIndex: 'paymentDate', width: 100 },
               { title: '方式', dataIndex: 'method', width: 90, render: (v: string) => METHOD_LABEL[v] ?? v },

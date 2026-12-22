@@ -445,7 +445,7 @@ export function FundsPage() {
           label="预计资金结余"
           value={summary.data ? decimalText(summary.data.projectedBalance) : '—'}
           suffix="CNY"
-          color="#4F5BE8"
+          color="#4F46E5"
           sub={summary.data ? `预计收款 ${decimalText(summary.data.expectedInflow)} · 预计付款 ${decimalText(summary.data.expectedOutflow)}` : undefined}
         />
       </div>

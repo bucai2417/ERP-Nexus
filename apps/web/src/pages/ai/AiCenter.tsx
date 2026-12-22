@@ -1,6 +1,6 @@
-import { PlusOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons';
+import { MessageOutlined, PlusOutlined, RobotOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Avatar, Button, Card, Col, Empty, Input, Result, Row, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { App, Avatar, Button, Card, Empty, Input, Result, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PERMISSIONS, type AgentMetric, type AgentProposal, type AgentTurn } from '@nexus/shared';
@@ -21,27 +21,27 @@ function MetricCard({ metric }: { metric: AgentMetric }) {
   return (
     <Card
       size="small"
-      style={{ background: '#FAFBFC' }}
-      title={<span style={{ fontSize: 13 }}>{metric.label}</span>}
+      style={{ background: '#F8FAFD', borderColor: '#E6ECF5', borderRadius: 14 }}
+      title={<span style={{ fontSize: 13, fontWeight: 650, color: '#0F172A' }}>{metric.label}</span>}
       extra={
-        <a style={{ fontSize: 12 }} onClick={() => navigate(metric.href)}>
-          查看模块
+        <a className="nx-link" style={{ fontSize: 12 }} onClick={() => navigate(metric.href)}>
+          查看模块 →
         </a>
       }
     >
       {metric.rows.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
           {metric.rows.map((row, i) => (
-            <div key={i} style={{ background: '#F2F3F5', borderRadius: 6, padding: '6px 10px' }}>
-              <div style={{ fontSize: 12, color: '#646A73' }}>{row.label}</div>
-              <div className="num" style={{ fontWeight: 600 }}>
+            <div key={i} style={{ background: '#FFFFFF', border: '1px solid #EEF2F7', borderRadius: 10, padding: '8px 12px' }}>
+              <div style={{ fontSize: 12, color: '#64748B' }}>{row.label}</div>
+              <div className="num" style={{ fontWeight: 650, color: '#0F172A', marginTop: 2 }}>
                 {row.value}
               </div>
             </div>
           ))}
         </div>
       )}
-      <div style={{ fontSize: 12, color: '#8F959E', marginTop: metric.rows.length ? 8 : 0 }}>
+      <div style={{ fontSize: 12, color: '#94A3B8', marginTop: metric.rows.length ? 8 : 0 }}>
         {metric.source} · {metric.note}
       </div>
     </Card>
@@ -133,15 +133,18 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
 
 function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <div
           style={{
-            background: '#4F5BE8',
+            background: 'linear-gradient(135deg, #4F46E5 0%, #6366F1 100%)',
             color: '#fff',
-            padding: '8px 12px',
-            borderRadius: '12px 12px 2px 12px',
-            maxWidth: '82%',
+            padding: '10px 14px',
+            borderRadius: '14px 14px 3px 14px',
+            maxWidth: '80%',
+            fontSize: 13.5,
+            lineHeight: 1.6,
+            boxShadow: '0 4px 14px rgba(79, 70, 229, 0.2)',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -149,13 +152,33 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
           {turn.question}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Avatar icon={<RobotOutlined />} size={28} style={{ background: '#EEF0FD', color: '#4F5BE8', flexShrink: 0 }} />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ background: '#F7F8FA', padding: '8px 12px', borderRadius: '2px 12px 12px 12px', whiteSpace: 'pre-wrap' }}>
+      <div style={{ display: 'flex', gap: 10 }}>
+        <Avatar
+          icon={<RobotOutlined />}
+          size={30}
+          style={{
+            background: 'linear-gradient(135deg, #EEF2FF 0%, #ECFEFF 100%)',
+            color: '#4F46E5',
+            border: '1px solid #E0E7FF',
+            flexShrink: 0,
+          }}
+        />
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div
+            style={{
+              background: '#F8FAFD',
+              border: '1px solid #EEF2F7',
+              color: '#0F172A',
+              fontSize: 13.5,
+              lineHeight: 1.65,
+              padding: '10px 14px',
+              borderRadius: '3px 14px 14px 14px',
+              whiteSpace: 'pre-wrap',
+            }}
+          >
             {turn.answer}
             {turn.mode !== 'LOCAL' && (
-              <Tag style={{ marginLeft: 8 }} color={turn.mode === 'MODEL' ? 'blue' : 'default'}>
+              <Tag bordered={false} style={{ marginLeft: 8 }} color={turn.mode === 'MODEL' ? 'geekblue' : 'default'}>
                 {turn.mode === 'MODEL' ? '模型分析' : turn.mode === 'FALLBACK' ? '模型不可用，本地结果' : '仅提示'}
               </Tag>
             )}
@@ -235,92 +258,128 @@ export function AiCenter() {
   };
 
   return (
-    <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 104px)', minHeight: 520 }}>
-      <Card
-        size="small"
-        style={{ width: 248, flexShrink: 0, display: 'flex', flexDirection: 'column' }}
-        styles={{ body: { padding: 12, display: 'flex', flexDirection: 'column', height: '100%', gap: 8 } }}
-      >
-        <Button type="primary" icon={<PlusOutlined />} onClick={startNew}>
-          新建对话
-        </Button>
-        <div style={{ fontSize: 12, color: '#8F959E', padding: '4px 4px 0' }}>最近会话</div>
-        <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div className="nx-ai-shell">
+      <aside className="nx-ai-sidebar">
+        <div className="nx-ai-sidebar-head">
+          <Button
+            type="primary"
+            block
+            icon={<PlusOutlined />}
+            onClick={startNew}
+            style={{
+              height: 38,
+              borderRadius: 10,
+              fontWeight: 600,
+              background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
+              border: 'none',
+            }}
+          >
+            新建对话
+          </Button>
+          <div style={{ fontSize: 11, fontWeight: 650, letterSpacing: '0.06em', color: '#94A3B8', marginTop: 12 }}>
+            最近会话
+          </div>
+        </div>
+        <div style={{ flex: 1, overflow: 'auto', padding: '8px 10px' }}>
           {(convs.data?.items ?? []).length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无会话" />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无会话" style={{ marginTop: 28 }} />
           ) : (
-            (convs.data?.items ?? []).map((c) => (
-              <div
-                key={c.id}
-                onClick={() => setActiveId(c.id)}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  background: c.id === activeId ? '#EEF0FD' : 'transparent',
-                  color: c.id === activeId ? '#4F5BE8' : '#1F2329',
-                }}
-              >
-                <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</div>
-                <div style={{ fontSize: 11, color: '#8F959E' }}>
-                  {new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false })}
+            (convs.data?.items ?? []).map((c) => {
+              const active = c.id === activeId;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => setActiveId(c.id)}
+                  className={`nx-ai-conv-item${active ? ' is-active' : ''}`}
+                >
+                  <MessageOutlined style={{ color: active ? '#4F46E5' : '#94A3B8', fontSize: 13, flexShrink: 0 }} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: active ? 600 : 450,
+                        color: active ? '#3730A3' : '#0F172A',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {c.title}
+                    </div>
+                    <div className="num" style={{ fontSize: 11, color: '#94A3B8', marginTop: 1 }}>
+                      {new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false })}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
-      </Card>
+      </aside>
 
-      <Card
-        size="small"
-        style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
-        styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', height: '100%' } }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 16px',
-            borderBottom: '1px solid #E8EAEF',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span style={{ fontSize: 15, fontWeight: 600 }}>智能助手</span>
-          <Space size={12}>
-            <Tag color={modelAvailable ? 'blue' : 'default'} style={{ margin: 0 }}>
+      <section className="nx-ai-main">
+        <div className="nx-ai-topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 9,
+                background: 'linear-gradient(135deg, #EEF2FF 0%, #ECFEFF 100%)',
+                color: '#4F46E5',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 15,
+              }}
+            >
+              <RobotOutlined />
+            </span>
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.2 }}>Nexus 智能经营助手</div>
+              <div style={{ fontSize: 11.5, color: '#94A3B8' }}>严格遵循当前账号 RBAC 权限与审计边界</div>
+            </div>
+          </div>
+          <Space size={12} wrap>
+            <Tag bordered={false} color={modelAvailable ? 'geekblue' : 'default'} style={{ margin: 0, borderRadius: 999 }}>
               {modelAvailable ? '模型已启用' : '本地查询模式'}
             </Tag>
             <Tooltip title={modelAvailable ? '开启后会调用管理员配置的外部模型（问题已脱敏）' : '需管理员在服务端配置 NEXUS_AI_* 后启用'}>
               <Space size={6}>
                 <Switch size="small" checked={useModel && modelAvailable} disabled={!modelAvailable} onChange={setUseModel} />
-                <span style={{ fontSize: 13, color: '#646A73' }}>模型分析</span>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>模型分析</span>
               </Space>
             </Tooltip>
           </Space>
         </div>
 
-        <div style={{ flex: 1, overflow: 'auto', padding: '16px 20px' }}>
+        <div style={{ flex: 1, overflow: 'auto', padding: '20px 24px' }}>
           {!activeId ? (
-            <div style={{ maxWidth: 720, margin: '24px auto', textAlign: 'center' }}>
-              <Avatar icon={<RobotOutlined />} size={48} style={{ background: '#EEF0FD', color: '#4F5BE8' }} />
-              <Title level={3} style={{ marginTop: 12 }}>
-                今天想了解什么？
+            <div style={{ maxWidth: 680, margin: '28px auto', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+              <span className="nx-ai-welcome-orb">
+                <RobotOutlined />
+              </span>
+              <Title level={3} style={{ marginTop: 16, marginBottom: 6, fontWeight: 750, color: '#0F172A' }}>
+                今天想了解什么经营数据？
               </Title>
-              <Text type="secondary">
-                只查询你有权限查看的指标，不执行付款、过账等高风险操作；起草订单会先给你预览，确认后才生成草稿。
+              <Text style={{ color: '#64748B', maxWidth: 520, lineHeight: 1.65 }}>
+                仅查询您有权限查看的真实业务指标，不自动执行付款或过账等高风险动作；起草订单会先生成预览卡片，经您确认后才写入草稿。
               </Text>
-              <Row gutter={[12, 12]} style={{ marginTop: 20 }}>
+              <div className="nx-ai-prompt-grid">
                 {SUGGESTIONS.map((s) => (
-                  <Col xs={24} sm={12} key={s.title}>
-                    <Card size="small" hoverable onClick={() => !ask.isPending && ask.mutate(s.question)}>
-                      <div style={{ fontWeight: 600 }}>{s.title}</div>
-                      <div style={{ fontSize: 12, color: '#8F959E', marginTop: 4 }}>{s.desc}</div>
-                    </Card>
-                  </Col>
+                  <div
+                    key={s.title}
+                    className="nx-ai-prompt-card"
+                    onClick={() => !ask.isPending && ask.mutate(s.question)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650, color: '#0F172A', fontSize: 13.5 }}>
+                      <ThunderboltOutlined style={{ color: '#4F46E5', fontSize: 13 }} />
+                      {s.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>{s.desc}</div>
+                  </div>
                 ))}
-              </Row>
+              </div>
             </div>
           ) : history.isError ? (
             <Result status="error" title="会话加载失败" subTitle={history.error instanceof ApiError ? history.error.message : undefined} />
@@ -330,8 +389,8 @@ export function AiCenter() {
                 <TurnView key={turn.id} turn={turn} canConfirm={canConfirm} />
               ))}
               {ask.isPending && (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: '#8F959E' }}>
-                  <Spin size="small" /> 正在查询并汇总结论…
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: '#64748B', fontSize: 13 }}>
+                  <Spin size="small" /> 正在查询真实业务数据并汇总结论…
                 </div>
               )}
               <div ref={endRef} />
@@ -339,24 +398,34 @@ export function AiCenter() {
           )}
         </div>
 
-        <div style={{ borderTop: '1px solid #E8EAEF', padding: '12px 16px', display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          <Input.TextArea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="例如：经营概览 / 起草销售订单 客户编码 物料编码 2"
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            onPressEnter={(e) => {
-              if (!e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          <Button type="primary" icon={<SendOutlined />} loading={ask.isPending} onClick={send}>
-            发送
-          </Button>
+        <div className="nx-ai-composer">
+          <div className="nx-ai-composer-box">
+            <Input.TextArea
+              variant="borderless"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="例如：经营概览 / 我有哪些待办？ / 起草销售订单 客户编码 物料编码 2"
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              style={{ padding: '4px 0' }}
+              onPressEnter={(e) => {
+                if (!e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              loading={ask.isPending}
+              onClick={send}
+              style={{ borderRadius: 10, height: 36, fontWeight: 600 }}
+            >
+              发送
+            </Button>
+          </div>
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

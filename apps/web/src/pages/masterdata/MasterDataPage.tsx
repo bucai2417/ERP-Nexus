@@ -285,7 +285,7 @@ function CustomerTab() {
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑客户' : '新建客户'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnClose width={640}>
+      <Modal open={open} title={editing ? '编辑客户' : '新建客户'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
             <Col span={12}><Form.Item name="customerCode" label="客户编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
@@ -423,7 +423,7 @@ function SupplierTab() {
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑供应商' : '新建供应商'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnClose width={640}>
+      <Modal open={open} title={editing ? '编辑供应商' : '新建供应商'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
             <Col span={12}><Form.Item name="supplierCode" label="供应商编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
@@ -561,7 +561,7 @@ function MaterialTab() {
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑物料' : '新建物料'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnClose width={640}>
+      <Modal open={open} title={editing ? '编辑物料' : '新建物料'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
             <Col span={12}><Form.Item name="materialCode" label="物料编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>

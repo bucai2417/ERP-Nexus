@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Empty, Popover } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
 import { notificationApi, type NotificationItem } from '../services/api';
 
 export function NotificationBell() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -32,35 +34,63 @@ export function NotificationBell() {
     if (item.link) navigate(item.link);
   };
 
+  const unreadCount = count.data?.count ?? 0;
+
   const content = (
-    <div style={{ width: 340 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontWeight: 600 }}>通知</span>
-        <Button size="small" type="link" disabled={!count.data?.count} loading={markAll.isPending} onClick={() => markAll.mutate()}>
+    <div style={{ width: 356 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingBottom: 10,
+          marginBottom: 6,
+          borderBottom: '1px solid #EEF2F7',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontWeight: 700, fontSize: 14, color: '#0F172A' }}>{t('header.notifications')}</span>
+          {unreadCount > 0 && (
+            <span
+              className="num"
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                padding: '1px 7px',
+                borderRadius: 999,
+                background: '#EEF2FF',
+                color: '#4338CA',
+              }}
+            >
+              {unreadCount}
+            </span>
+          )}
+        </div>
+        <Button size="small" type="link" disabled={!unreadCount} loading={markAll.isPending} onClick={() => markAll.mutate()}>
           全部已读
         </Button>
       </div>
       {(list.data?.items ?? []).length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无通知" style={{ margin: '16px 0' }} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无通知" style={{ margin: '18px 0' }} />
       ) : (
         <div style={{ maxHeight: 380, overflow: 'auto' }}>
           {(list.data?.items ?? []).map((item) => (
-            <div
-              key={item.id}
-              onClick={() => handleItem(item)}
-              style={{
-                padding: '9px 6px',
-                borderBottom: '1px solid #F1F5F9',
-                cursor: 'pointer',
-                display: 'flex',
-                gap: 8,
-              }}
-            >
-              {!item.readAt && <span style={{ width: 7, height: 7, borderRadius: 999, background: '#4F5BE8', marginTop: 6, flexShrink: 0 }} />}
+            <div key={item.id} className="nx-notif-item" onClick={() => handleItem(item)}>
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  background: item.readAt ? '#CBD5E1' : '#4F46E5',
+                  marginTop: 6,
+                  flexShrink: 0,
+                  boxShadow: item.readAt ? undefined : '0 0 0 3px rgba(79, 70, 229, 0.14)',
+                }}
+              />
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: item.readAt ? 400 : 600 }}>{item.title}</div>
-                {item.content && <div style={{ fontSize: 12, color: '#64748B' }}>{item.content}</div>}
-                <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                <div style={{ fontSize: 13, fontWeight: item.readAt ? 450 : 600, color: '#0F172A' }}>{item.title}</div>
+                {item.content && <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>{item.content}</div>}
+                <div className="num" style={{ fontSize: 11, color: '#94A3B8', marginTop: 4 }}>
                   {new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}
                 </div>
               </div>
@@ -73,8 +103,13 @@ export function NotificationBell() {
 
   return (
     <Popover content={content} trigger="click" open={open} onOpenChange={setOpen} placement="bottomRight">
-      <Badge count={count.data?.count ?? 0} size="small" overflowCount={99}>
-        <Button type="text" shape="circle" icon={<BellOutlined style={{ fontSize: 16, color: '#64748B' }} />} aria-label="通知" />
+      <Badge count={unreadCount} size="small" overflowCount={99} offset={[-3, 4]}>
+        <Button
+          type="text"
+          className="nx-icon-btn"
+          icon={<BellOutlined style={{ fontSize: 16 }} />}
+          aria-label={t('header.notifications')}
+        />
       </Badge>
     </Popover>
   );

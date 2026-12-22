@@ -61,13 +61,13 @@ function ProgressRing({ percent }: { percent: number }) {
   return (
     <div className="nx-onboarding-ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#E7EAF3" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#E2E8F0" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#4F5BE8"
+          stroke="#4F46E5"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -454,7 +454,7 @@ export function OnboardingPage() {
             </div>
             <div className="nx-onboarding-progress-row">
               <div className="nx-onboarding-progress-track">
-                <Progress percent={percent} showInfo={false} strokeColor="#4F5BE8" trailColor="#E7EAF3" />
+                <Progress percent={percent} showInfo={false} strokeColor={{ from: '#4F46E5', to: '#06B6D4' }} trailColor="#E6ECF5" />
               </div>
               <span className="nx-onboarding-progress-pct num">{percent}%</span>
             </div>

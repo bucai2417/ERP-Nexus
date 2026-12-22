@@ -1,3 +1,12 @@
+import {
+  AuditOutlined,
+  DatabaseOutlined,
+  InboxOutlined,
+  LockOutlined,
+  RobotOutlined,
+  SafetyCertificateOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input } from 'antd';
 import { useState } from 'react';
@@ -12,7 +21,7 @@ interface LoginForm {
 }
 
 export function Login() {
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
@@ -32,109 +41,110 @@ export function Login() {
     },
   });
 
+  const featureItems = [
+    { icon: <DatabaseOutlined />, title: t('login.tag1'), desc: '客户、供应商、物料与部门主数据统一治理' },
+    { icon: <AuditOutlined />, title: t('login.tag2'), desc: '工作流审批与单据变更全链路审计追踪' },
+    { icon: <InboxOutlined />, title: t('login.tag3'), desc: '采购、销售、仓储与总账自动联动记账' },
+    { icon: <RobotOutlined />, title: t('login.tag4'), desc: '基于真实经营数据的智能问答与风险简报' },
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', background: '#F5F6FA' }}>
-      <div
-        style={{
-          flex: '1 1 52%',
-          position: 'relative',
-          overflow: 'hidden',
-          background: 'linear-gradient(145deg, #EEF1FF 0%, #F7F8FF 48%, #FFFFFF 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '48px 56px',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            right: -140,
-            top: -120,
-            width: 380,
-            height: 380,
-            borderRadius: '50%',
-            background: 'radial-gradient(circle at center, rgba(79,91,232,0.16), rgba(79,91,232,0) 68%)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            left: -80,
-            bottom: -160,
-            width: 420,
-            height: 420,
-            borderRadius: '50%',
-            background: 'radial-gradient(circle at center, rgba(129,140,248,0.14), rgba(129,140,248,0) 68%)',
-          }}
-        />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'relative' }}>
-          <span
+    <div className="nx-login-shell">
+      <div className="nx-login-stage">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span className="nx-brand-mark" style={{ width: 38, height: 38, fontSize: 17 }}>
+              N
+            </span>
+            <div className="nx-brand-text">
+              <span className="nx-brand-name" style={{ fontSize: 18 }}>
+                Nexus <span className="nx-brand-badge">ERP</span>
+              </span>
+              <span className="nx-brand-sub">{t('brand.sub')}</span>
+            </div>
+          </div>
+          <Button
+            size="small"
+            onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
+            style={{ borderRadius: 999, fontWeight: 600, color: '#475569' }}
+          >
+            {locale === 'zh-CN' ? 'EN' : '中文'}
+          </Button>
+        </div>
+
+        <div style={{ maxWidth: 560, margin: '28px 0' }}>
+          <div className="nx-hero-eyebrow">{t('login.platform')}</div>
+          <h1
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #4F5BE8, #7C86FF)',
-              color: '#fff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              boxShadow: '0 6px 16px rgba(79,91,232,0.28)',
+              margin: 0,
+              fontSize: 40,
+              fontWeight: 750,
+              lineHeight: 1.2,
+              color: '#0F172A',
+              letterSpacing: -0.8,
             }}
           >
-            N
-          </span>
-          <span style={{ fontSize: 18, fontWeight: 700, color: '#0F172A' }}>
-            Nexus <span style={{ fontWeight: 500, fontSize: 12, color: '#94A3B8' }}>ERP</span>
-          </span>
-        </div>
-        <div style={{ position: 'relative', maxWidth: 520 }}>
-          <div style={{ fontSize: 13, color: '#4F5BE8', fontWeight: 600, letterSpacing: 1.5, marginBottom: 14 }}>
-            {t('login.platform')}
-          </div>
-          <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.22, color: '#0F172A', letterSpacing: -0.6 }}>
             {t('login.headline1')}
             <br />
-            {t('login.headline2')}
-          </div>
-          <div style={{ marginTop: 20, color: '#64748B', fontSize: 15, lineHeight: 1.9, maxWidth: 420 }}>
+            <span
+              style={{
+                background: 'linear-gradient(120deg, #4F46E5 0%, #06B6D4 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
+              {t('login.headline2')}
+            </span>
+          </h1>
+          <p style={{ marginTop: 18, color: '#475569', fontSize: 15, lineHeight: 1.85, maxWidth: 460 }}>
             {t('login.desc')}
-          </div>
-          <div style={{ marginTop: 28, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {[t('login.tag1'), t('login.tag2'), t('login.tag3'), t('login.tag4')].map((tag) => (
-              <span
-                key={tag}
-                style={{
-                  fontSize: 12,
-                  color: '#4F5BE8',
-                  background: 'rgba(79,91,232,0.08)',
-                  padding: '5px 12px',
-                  borderRadius: 999,
-                }}
-              >
-                {tag}
-              </span>
+          </p>
+
+          <div className="nx-login-features">
+            {featureItems.map((item) => (
+              <div key={item.title} className="nx-login-feature">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      background: '#EEF2FF',
+                      color: '#4F46E5',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 14,
+                    }}
+                  >
+                    {item.icon}
+                  </span>
+                  <span style={{ fontSize: 13.5, fontWeight: 650, color: '#0F172A' }}>{item.title}</span>
+                </div>
+                <div style={{ fontSize: 12, color: '#64748B', lineHeight: 1.55 }}>{item.desc}</div>
+              </div>
             ))}
           </div>
         </div>
-        <div style={{ color: '#94A3B8', fontSize: 12, position: 'relative' }}>NEXUS ERP · {t('brand.sub')} v1.1</div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#94A3B8', fontSize: 12 }}>
+          <span>NEXUS ERP · {t('brand.sub')} v1.1</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <SafetyCertificateOutlined style={{ color: '#10B981' }} />
+            RBAC · 租户隔离 · 全链路审计
+          </span>
+        </div>
       </div>
-      <div style={{ flex: '1 1 48%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-        <div
-          style={{
-            width: 380,
-            maxWidth: '100%',
-            background: '#fff',
-            border: '1px solid #EEF2F7',
-            borderRadius: 18,
-            padding: '36px 34px',
-            boxShadow: '0 12px 40px rgba(15,23,42,0.06)',
-          }}
-        >
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#0F172A', marginBottom: 6 }}>{t('login.welcome')}</div>
-          <div style={{ fontSize: 13, color: '#94A3B8', marginBottom: 26 }}>{t('login.subtitle')}</div>
-          {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} showIcon />}
+
+      <div className="nx-login-panel">
+        <div className="nx-login-card">
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 23, fontWeight: 750, color: '#0F172A', letterSpacing: -0.3 }}>{t('login.welcome')}</div>
+            <div style={{ fontSize: 13.5, color: '#64748B', marginTop: 6 }}>{t('login.subtitle')}</div>
+          </div>
+
+          {error && <Alert type="error" message={error} style={{ marginBottom: 18, borderRadius: 10 }} showIcon />}
+
           <Form<LoginForm>
             layout="vertical"
             onFinish={(values) => {
@@ -143,10 +153,20 @@ export function Login() {
             }}
           >
             <Form.Item label={t('login.username')} name="loginName" rules={[{ required: true, message: '请输入用户名' }]}>
-              <Input placeholder="admin" autoComplete="username" size="large" />
+              <Input
+                prefix={<UserOutlined style={{ color: '#94A3B8' }} />}
+                placeholder="admin"
+                autoComplete="username"
+                size="large"
+              />
             </Form.Item>
             <Form.Item label={t('login.password')} name="password" rules={[{ required: true, min: 8, message: '密码至少 8 位' }]}>
-              <Input.Password placeholder={t('login.passwordPlaceholder')} autoComplete="current-password" size="large" />
+              <Input.Password
+                prefix={<LockOutlined style={{ color: '#94A3B8' }} />}
+                placeholder={t('login.passwordPlaceholder')}
+                autoComplete="current-password"
+                size="large"
+              />
             </Form.Item>
             {mfaRequired && (
               <Form.Item
@@ -154,14 +174,46 @@ export function Login() {
                 name="totp"
                 rules={[{ required: true, message: '请输入动态验证码' }, { pattern: /^\d{6}$/, message: '验证码为 6 位数字' }]}
               >
-                <Input placeholder={t('login.totpPlaceholder')} maxLength={6} autoComplete="one-time-code" size="large" />
+                <Input
+                  prefix={<SafetyCertificateOutlined style={{ color: '#4F46E5' }} />}
+                  placeholder={t('login.totpPlaceholder')}
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  size="large"
+                />
               </Form.Item>
             )}
-            <Button type="primary" htmlType="submit" block size="large" loading={login.isPending} style={{ height: 44, fontWeight: 600 }}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              block
+              size="large"
+              loading={login.isPending}
+              style={{
+                height: 44,
+                fontWeight: 600,
+                marginTop: 4,
+                background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
+                border: 'none',
+              }}
+            >
               {t('login.submit')}
             </Button>
           </Form>
-          <div style={{ marginTop: 18, color: '#94A3B8', fontSize: 12, textAlign: 'center' }}>
+
+          <div
+            style={{
+              marginTop: 20,
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: '#F8FAFD',
+              border: '1px solid #EEF2F7',
+              color: '#64748B',
+              fontSize: 12,
+              textAlign: 'center',
+              lineHeight: 1.5,
+            }}
+          >
             {t('login.demo')}
           </div>
         </div>

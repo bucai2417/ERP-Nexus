@@ -63,14 +63,14 @@ export function PortalPublicPage() {
 
   if (overview.isLoading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F6FA' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8FC' }}>
         <Spin size="large" />
       </div>
     );
   }
   if (overview.isError || !overview.data) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F6FA' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8FC' }}>
         <Result status="404" title="门户链接无效或已过期" subTitle="请联系您的对接企业重新获取授权链接" />
       </div>
     );
@@ -79,23 +79,10 @@ export function PortalPublicPage() {
   const isSupplier = data.partyType === 'SUPPLIER';
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F5F6FA', padding: '32px 16px' }}>
+    <div style={{ minHeight: '100vh', background: '#F6F8FC', padding: '32px 16px' }}>
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-          <span
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #4F5BE8 0%, #7C86FF 100%)',
-              color: '#fff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              fontSize: 16,
-            }}
-          >
+          <span className="nx-brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>
             N
           </span>
           <div>

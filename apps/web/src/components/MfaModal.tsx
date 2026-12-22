@@ -1,6 +1,6 @@
-import { SafetyCertificateOutlined } from '@ant-design/icons';
+import { MobileOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Input, Modal, Space, Typography } from 'antd';
+import { App, Button, Input, Modal, Spin, Typography } from 'antd';
 import { useState } from 'react';
 import { ApiError, authApi } from '../services/api';
 
@@ -42,65 +42,110 @@ export function MfaModal({ onClose }: { onClose: () => void }) {
   const digits = (value: string) => value.replace(/\D/g, '').slice(0, 6);
 
   return (
-    <Modal
-      open
-      title={<span><SafetyCertificateOutlined /> 账号安全 · 两步验证</span>}
-      footer={null}
-      width={540}
-      onCancel={onClose}
-      destroyOnHidden
-    >
+    <Modal open title="账号安全 · 两步验证" footer={null} width={560} onCancel={onClose} destroyOnHidden>
       {status.isLoading ? (
-        '加载中…'
+        <div style={{ padding: '32px 0', textAlign: 'center' }}>
+          <Spin />
+        </div>
       ) : enabled ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <Alert type="success" showIcon message="已启用两步验证" description="登录时需要输入身份验证器生成的 6 位动态验证码。" />
-          <Text type="secondary">停用验证码（输入当前 6 位动态码确认）</Text>
-          <Space>
+        <>
+          <div className="nx-modal-lead">
+            <span className="nx-modal-lead-icon">
+              <SafetyCertificateOutlined />
+            </span>
+            <div className="nx-modal-lead-body">
+              <div className="nx-modal-lead-title">两步验证已启用</div>
+              登录时除密码外，还需要输入身份验证器生成的 6 位动态验证码。
+            </div>
+          </div>
+          <div className="nx-modal-section" style={{ marginTop: 14 }}>
+            <div className="nx-modal-section-title">
+              停用两步验证
+              <span className="nx-modal-section-extra">需输入当前 6 位动态码确认</span>
+            </div>
             <Input
+              className="nx-code-input"
               value={code}
               onChange={(e) => setCode(digits(e.target.value))}
-              placeholder="6 位动态验证码"
+              placeholder="000000"
               maxLength={6}
-              style={{ width: 190 }}
+              autoComplete="one-time-code"
             />
-            <Button danger loading={disable.isPending} disabled={code.length !== 6} onClick={() => disable.mutate()}>
-              停用
-            </Button>
-          </Space>
-        </Space>
+            <div className="nx-modal-actions">
+              <Button onClick={onClose}>关闭</Button>
+              <Button danger loading={disable.isPending} disabled={code.length !== 6} onClick={() => disable.mutate()}>
+                确认停用
+              </Button>
+            </div>
+          </div>
+        </>
       ) : setupData ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <Alert type="info" showIcon message="在身份验证器 App（Google Authenticator / 企业微信等）中手动添加密钥，或复制 otpauth 链接" />
-          <div>
-            密钥：<Text copyable code>{setupData.secret}</Text>
+        <>
+          <div className="nx-modal-lead">
+            <span className="nx-modal-lead-icon">
+              <MobileOutlined />
+            </span>
+            <div className="nx-modal-lead-body">
+              <div className="nx-modal-lead-title">在身份验证器中添加密钥</div>
+              打开 Google Authenticator、企业微信等 App，手动录入下方密钥或复制 otpauth 链接完成绑定。
+            </div>
           </div>
-          <div style={{ wordBreak: 'break-all' }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>otpauth 链接：</Text>
-            <Text copyable style={{ fontSize: 12 }}>{setupData.otpauthUrl}</Text>
+          <div className="nx-modal-section" style={{ marginTop: 14 }}>
+            <div className="nx-modal-section-title">
+              密钥与链接
+              <span className="nx-modal-section-extra">点击图标复制</span>
+            </div>
+            <dl className="nx-modal-kv">
+              <dt>密钥</dt>
+              <dd>
+                <Text copyable code>
+                  {setupData.secret}
+                </Text>
+              </dd>
+              <dt>otpauth</dt>
+              <dd>
+                <Text copyable style={{ fontSize: 12 }}>
+                  {setupData.otpauthUrl}
+                </Text>
+              </dd>
+            </dl>
           </div>
-          <Space>
+          <div className="nx-modal-section">
+            <div className="nx-modal-section-title">验证并启用</div>
             <Input
+              className="nx-code-input"
               value={code}
               onChange={(e) => setCode(digits(e.target.value))}
-              placeholder="输入 App 显示的 6 位验证码"
+              placeholder="000000"
               maxLength={6}
-              style={{ width: 230 }}
+              autoComplete="one-time-code"
             />
-            <Button type="primary" loading={enable.isPending} disabled={code.length !== 6} onClick={() => enable.mutate()}>
-              确认启用
-            </Button>
-          </Space>
-        </Space>
+            <div className="nx-modal-actions">
+              <Button onClick={onClose}>取消</Button>
+              <Button type="primary" loading={enable.isPending} disabled={code.length !== 6} onClick={() => enable.mutate()}>
+                确认启用
+              </Button>
+            </div>
+          </div>
+        </>
       ) : (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <Text type="secondary">
-            启用后，登录时除密码外还需输入身份验证器（TOTP）生成的 6 位动态验证码，提升账号安全。
-          </Text>
-          <Button type="primary" loading={setup.isPending} onClick={() => setup.mutate()}>
-            启用两步验证
-          </Button>
-        </Space>
+        <>
+          <div className="nx-modal-lead">
+            <span className="nx-modal-lead-icon">
+              <SafetyCertificateOutlined />
+            </span>
+            <div className="nx-modal-lead-body">
+              <div className="nx-modal-lead-title">什么是两步验证</div>
+              启用后，登录时除密码外还需输入身份验证器（TOTP）生成的 6 位动态验证码，可显著降低账号被撞库与凭证泄露的风险。
+            </div>
+          </div>
+          <div className="nx-modal-actions">
+            <Button onClick={onClose}>取消</Button>
+            <Button type="primary" loading={setup.isPending} onClick={() => setup.mutate()}>
+              生成密钥并启用
+            </Button>
+          </div>
+        </>
       )}
     </Modal>
   );

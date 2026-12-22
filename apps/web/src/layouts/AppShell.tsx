@@ -12,6 +12,8 @@ import {
   InboxOutlined,
   LineChartOutlined,
   LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   PaperClipOutlined,
   ProfileOutlined,
   RobotOutlined,
@@ -26,7 +28,7 @@ import {
   ToolOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Button, Dropdown, Layout, Menu } from 'antd';
+import { Avatar, Button, Dropdown, Layout, Menu, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PERMISSIONS } from '@nexus/shared';
@@ -38,6 +40,8 @@ import { authApi } from '../services/api';
 import { NotificationBell } from './NotificationBell';
 
 const { Sider, Header, Content } = Layout;
+
+const SIDER_KEY = 'nx_sider_collapsed';
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'nav.dashboard',
@@ -88,7 +92,6 @@ function leaf(key: string, labelKey: string, icon: React.ReactNode, permissions:
   return allow(permissions, need) ? { key, icon, label: labelKey } : null;
 }
 
-/** 每个子菜单包含的路由，用于按当前路径自动展开。 */
 const SUBMENU_PATHS: Record<string, string[]> = {
   'sales-root': ['/sales/orders', '/sales/quotations', '/crm/leads', '/crm/opportunities', '/crm/activities'],
   'supply-root': ['/purchase/orders', '/purchase/requisitions', '/inventory'],
@@ -212,9 +215,7 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
       type: 'group',
       label: 'nav.group.system',
       children: [
-        ...(canAccessSettings
-          ? [{ key: '/settings', icon: <SettingOutlined />, label: 'nav.settings' }]
-          : []),
+        ...(canAccessSettings ? [{ key: '/settings', icon: <SettingOutlined />, label: 'nav.settings' }] : []),
         ...leafItems([leaf('/data', 'nav.data', <DatabaseOutlined />, permissions, PERMISSIONS.DATA_VIEW)]),
         ...leafItems([leaf('/attachments', 'nav.attachments', <PaperClipOutlined />, permissions, PERMISSIONS.ATTACHMENT_MANAGE)]),
       ],
@@ -229,10 +230,20 @@ export function AppShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem(SIDER_KEY) === '1');
   const [openKeys, setOpenKeys] = useState<string[]>(() => parentKeysFor(location.pathname));
   const [mfaOpen, setMfaOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem(SIDER_KEY, next ? '1' : '0');
+      return next;
+    });
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -243,6 +254,7 @@ export function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
   useEffect(() => {
     const parents = parentKeysFor(location.pathname);
     if (parents.length) setOpenKeys((prev) => [...new Set([...prev, ...parents])]);
@@ -281,149 +293,124 @@ export function AppShell() {
   collectPages(menuItems as any[]);
   const pageTitleKey = PAGE_TITLES[location.pathname];
   const pageTitle = pageTitleKey ? t(pageTitleKey) : 'NEXUS ERP';
+  const tenantLabel = [user?.tenantName, user?.legalEntityName].filter(Boolean).join(' · ');
 
   return (
-    <Layout style={{ height: '100vh' }}>
+    <Layout className="nx-shell">
       <Sider
         className="nx-sider"
-        width={236}
-        style={{
-          borderRight: '1px solid #EEF2F7',
-          background: '#FFFFFF',
-          height: '100vh',
-          overflow: 'hidden',
-        }}
+        theme="light"
+        width={244}
+        collapsedWidth={72}
+        collapsible
+        collapsed={collapsed}
+        trigger={null}
       >
         <div
+          className={`nx-sider-brand${collapsed ? ' is-collapsed' : ''}`}
           onClick={() => navigate('/')}
-          style={{
-            flexShrink: 0,
-            height: 62,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '0 22px',
-            cursor: 'pointer',
-            borderBottom: '1px solid #F1F5F9',
-          }}
+          title="NEXUS ERP"
         >
-          <span
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #4F5BE8 0%, #7C86FF 100%)',
-              color: '#fff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 16,
-              fontWeight: 700,
-              boxShadow: '0 4px 12px rgba(79,91,232,0.28)',
-            }}
-          >
-            N
-          </span>
-          <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: 0.2, color: '#0F172A' }}>
-            Nexus <span style={{ fontWeight: 500, fontSize: 12, color: '#94A3B8', marginLeft: 2 }}>ERP</span>
-          </span>
+          <span className="nx-brand-mark">N</span>
+          {!collapsed && (
+            <div className="nx-brand-text">
+              <span className="nx-brand-name">
+                Nexus <span className="nx-brand-badge">ERP</span>
+              </span>
+              <span className="nx-brand-sub">{t('brand.sub')}</span>
+            </div>
+          )}
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+
+        <div className="nx-sider-nav">
           <Menu
             mode="inline"
+            theme="light"
+            inlineCollapsed={collapsed}
             selectedKeys={[location.pathname]}
-            openKeys={openKeys}
-            onOpenChange={(keys) => setOpenKeys(keys as string[])}
+            {...(collapsed ? {} : { openKeys, onOpenChange: (keys: string[]) => setOpenKeys(keys) })}
             items={menuItems}
             onClick={({ key }) => {
               if (key.startsWith('/')) navigate(key);
             }}
-            style={{ borderInlineEnd: 'none', paddingTop: 4, paddingBottom: 8, fontSize: 13.5 }}
+            style={{ borderInlineEnd: 'none' }}
           />
         </div>
-        <div
-          style={{
-            flexShrink: 0,
-            textAlign: 'center',
-            color: '#CBD5E1',
-            fontSize: 11,
-            letterSpacing: 0.3,
-            padding: '8px 0 12px',
-            borderTop: '1px solid #F8FAFC',
-          }}
-        >
-          v1.1 · {t('brand.sub')}
+
+        <div className={`nx-sider-footer${collapsed ? ' is-collapsed' : ''}`}>
+          {!collapsed && (
+            <span className="nx-sider-ver">
+              <span className="nx-sider-dot" />
+              v1.1 · {t('brand.sub')}
+            </span>
+          )}
+          <Tooltip title={collapsed ? t('header.expand') : t('header.collapse')} placement="right">
+            <button
+              type="button"
+              className="nx-sider-toggle"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? t('header.expand') : t('header.collapse')}
+            >
+              {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            </button>
+          </Tooltip>
         </div>
       </Sider>
-      <Layout style={{ background: 'transparent' }}>
-        <Header
-          style={{
-            height: 62,
-            padding: '0 28px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            borderBottom: '1px solid #EEF2F7',
-            background: 'rgba(255,255,255,0.82)',
-            backdropFilter: 'blur(14px)',
-            position: 'sticky',
-            top: 0,
-            zIndex: 20,
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-            <span style={{ fontSize: 11, color: '#94A3B8', letterSpacing: 0.4 }}>{t('header.workspace')}</span>
-            <span style={{ fontSize: 15, fontWeight: 600, color: '#0F172A' }}>{pageTitle}</span>
+
+      <Layout style={{ background: 'transparent', minWidth: 0 }}>
+        <Header className="nx-header">
+          <div className="nx-header-title">
+            <span className="nx-header-eyebrow">{t('header.workspace')}</span>
+            <span className="nx-header-page">{pageTitle}</span>
           </div>
+
           <div style={{ flex: 1 }} />
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 12px',
-              borderRadius: 999,
-              background: '#F8FAFC',
-              border: '1px solid #EEF2F7',
-              color: '#475569',
-              fontSize: 12,
-            }}
-          >
-            <span style={{ width: 6, height: 6, borderRadius: 999, background: '#22C55E', display: 'inline-block' }} />
-            {user?.tenantName ?? ''}
-            {user?.legalEntityName ? ` · ${user.legalEntityName}` : ''}
-          </span>
-          <Button
-            type="text"
-            size="small"
-            icon={<SearchOutlined />}
+
+          <button
+            type="button"
+            className="nx-cmd-trigger"
             onClick={() => setPaletteOpen(true)}
             title="Ctrl / ⌘ + K"
-            style={{ color: '#475569', fontSize: 12 }}
           >
-            {t('header.search')} <span style={{ color: '#94A3B8', marginLeft: 2 }}>Ctrl K</span>
-          </Button>
-          <Button
-            type="text"
-            size="small"
-            onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
-            title="Language / 语言"
-            style={{ color: '#475569', fontWeight: 600, fontSize: 12 }}
-          >
-            {locale === 'zh-CN' ? 'EN' : '中文'}
-          </Button>
+            <SearchOutlined style={{ fontSize: 14, color: '#64748B' }} />
+            <span className="nx-cmd-trigger-text">{t('header.searchPlaceholder')}</span>
+            <span className="nx-kbd">Ctrl K</span>
+          </button>
+
+          {tenantLabel && (
+            <Tooltip title={tenantLabel}>
+              <span className="nx-tenant-pill">
+                <span className="nx-tenant-dot" />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenantLabel}</span>
+              </span>
+            </Tooltip>
+          )}
+
           {permissions.has(PERMISSIONS.AI_ASSISTANT_USE) && (
             <Button
               type="text"
+              className="nx-ai-btn"
               icon={<RobotOutlined />}
               onClick={() => navigate('/ai')}
-              style={{ color: '#4F5BE8', background: '#F5F6FF', borderRadius: 10, fontWeight: 500 }}
             >
               {t('header.askAi')}
             </Button>
           )}
+
+          <Tooltip title="Language / 语言">
+            <Button
+              type="text"
+              className="nx-icon-btn"
+              onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
+              style={{ fontWeight: 600, fontSize: 12 }}
+            >
+              {locale === 'zh-CN' ? 'EN' : '中'}
+            </Button>
+          </Tooltip>
+
           <NotificationBell />
-          <span style={{ width: 1, height: 24, background: '#EEF2F7' }} />
+          <span className="nx-header-divider" />
+
           <Dropdown
             menu={{
               items: [
@@ -458,27 +445,33 @@ export function AppShell() {
               ],
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', padding: '4px 6px', borderRadius: 10 }}>
+            <div className="nx-user-trigger">
               <Avatar
                 size={32}
-                style={{ background: 'linear-gradient(135deg, #4F5BE8, #818CF8)', fontWeight: 600 }}
+                style={{
+                  background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
+                  fontWeight: 700,
+                  boxShadow: '0 3px 10px rgba(79, 70, 229, 0.24)',
+                }}
               >
                 {user?.displayName?.slice(0, 1) ?? 'U'}
               </Avatar>
               <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <span style={{ fontSize: 13, fontWeight: 500, color: '#0F172A' }}>{user?.displayName ?? ''}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{user?.displayName ?? ''}</span>
                 <span style={{ fontSize: 11, color: '#94A3B8' }}>{user?.roles?.[0] ?? ''}</span>
               </div>
               <DownOutlined style={{ fontSize: 10, color: '#94A3B8' }} />
             </div>
           </Dropdown>
         </Header>
-        <Content style={{ padding: '26px 30px', overflow: 'auto' }}>
-          <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+
+        <Content className="nx-content">
+          <div className="nx-content-inner">
             <Outlet />
           </div>
         </Content>
       </Layout>
+
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={palettePages} />
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
       {mfaOpen && <MfaModal onClose={() => setMfaOpen(false)} />}

@@ -1,4 +1,4 @@
-import { ArrowDownOutlined, ArrowUpOutlined, BankOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowDownOutlined, ArrowUpOutlined, BankOutlined, InboxOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import { PERMISSIONS as P, type InventoryMovementInput, type WarehouseCreateInput } from '@nexus/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Empty, Form, Input, InputNumber, Modal, Result, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
@@ -151,7 +151,10 @@ export function InventoryPage() {
   };
   return <div>
     <div className="nx-heading">
-      <Typography.Title level={4}>库存管理</Typography.Title>
+      <div>
+        <Typography.Title level={4}>库存管理</Typography.Title>
+        <Typography.Text type="secondary" style={{ fontSize: 13 }}>实时库存结存、出入库流水、盘点调拨、批次效期追溯与移动加权成本核算</Typography.Text>
+      </div>
       <Space wrap>
         {permissions.has(P.INVENTORY_WAREHOUSE_MANAGE) && <Button icon={<PlusOutlined />} onClick={() => setModal('warehouse')}>新建仓库</Button>}
         {permissions.has(P.INVENTORY_STOCK_MANAGE) && permissions.has(P.MASTERDATA_MATERIAL_VIEW) && <>
@@ -164,10 +167,40 @@ export function InventoryPage() {
       </Space>
     </div>
     <div className="nx-metrics">
-      <Card size="small"><BankOutlined /> 仓库数<strong>{data?.warehouseCount ?? '—'}</strong></Card>
-      <Card size="small">仓库物料组合<strong>{data?.balanceCount ?? '—'}</strong></Card>
-      <Card size="small">累计流水<strong>{data?.transactionCount ?? '—'}</strong></Card>
-      <Card size="small">库存结存 · 分单位<strong style={{fontSize: 18}}>{data?.quantityByUnit.map(x => `${fmt(x.quantity)} ${x.unit}`).join(' / ') || '—'}</strong></Card>
+      <div className="nx-stat">
+        <div className="nx-stat-top">
+          <span className="nx-stat-label">仓库数</span>
+          <span className="nx-stat-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}><BankOutlined /></span>
+        </div>
+        <div className="nx-stat-value num">{data?.warehouseCount ?? '—'}</div>
+        <div className="nx-stat-sub">当前法人启用与停用仓库</div>
+      </div>
+      <div className="nx-stat">
+        <div className="nx-stat-top">
+          <span className="nx-stat-label">仓库物料组合</span>
+          <span className="nx-stat-icon" style={{ background: '#ECFEFF', color: '#0891B2' }}><InboxOutlined /></span>
+        </div>
+        <div className="nx-stat-value num">{data?.balanceCount ?? '—'}</div>
+        <div className="nx-stat-sub">有效库存结存条目</div>
+      </div>
+      <div className="nx-stat">
+        <div className="nx-stat-top">
+          <span className="nx-stat-label">累计流水</span>
+          <span className="nx-stat-icon" style={{ background: '#F5F3FF', color: '#7C3AED' }}><SwapOutlined /></span>
+        </div>
+        <div className="nx-stat-value num">{data?.transactionCount ?? '—'}</div>
+        <div className="nx-stat-sub">全部出入库与盘点记录</div>
+      </div>
+      <div className="nx-stat">
+        <div className="nx-stat-top">
+          <span className="nx-stat-label">库存结存 · 分单位</span>
+          <span className="nx-stat-icon" style={{ background: '#ECFDF5', color: '#059669' }}><ArrowDownOutlined /></span>
+        </div>
+        <div className="nx-stat-value num" style={{ fontSize: 19, lineHeight: 1.35 }}>
+          {data?.quantityByUnit.map(x => `${fmt(x.quantity)} ${x.unit}`).join(' / ') || '—'}
+        </div>
+        <div className="nx-stat-sub">低库存预警 {data?.lowStockCount ?? 0} 项</div>
+      </div>
     </div>
     <Card size="small" className="nx-table">
       <Tabs activeKey={tab} onChange={v => { setTab(v as Tab); setPage(1); setKeyword(''); }} items={[

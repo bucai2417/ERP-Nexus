@@ -149,7 +149,7 @@ export function CreateOrderModal({ title, partnerLabel, source, saving, initialV
       open title={documentNo ? `编辑${title} · ${documentNo}` : `新建${title}`} width={1000} okText="保存草稿" cancelText="取消"
       onOk={form.submit} confirmLoading={saving} onCancel={onClose} maskClosable={false}
       closable={!saving} keyboard={!saving} cancelButtonProps={{ disabled: saving }}
-      styles={{ body: { maxHeight: '65vh', overflowY: 'auto', overflowX: 'hidden', padding: '4px 8px' } }}
+      styles={{ body: { maxHeight: '62vh', overflowY: 'auto', overflowX: 'hidden' } }}
     >
       <Form<OrderFormValues>
         form={form} layout="vertical" disabled={saving} scrollToFirstError

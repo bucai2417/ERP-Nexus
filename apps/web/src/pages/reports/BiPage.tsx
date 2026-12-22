@@ -137,9 +137,9 @@ function TrendChart({ months, sales, purchase }: {
       </svg>
       {active !== null && activeMonth && (
         <div className="nx-bi-tooltip" style={{ left: `${(x(active) / W) * 100}%` }}>
-          <div style={{ fontWeight: 700 }}>{activeMonth}</div>
-          {sales && <div><span style={{ color: '#a5b4fc' }}>● 销售</span> {money(salesValues[active])}</div>}
-          {purchase && <div><span style={{ color: '#67e8f9' }}>● 采购</span> {money(purchaseValues[active])}</div>}
+          <div style={{ fontWeight: 700, color: '#0f172a' }}>{activeMonth}</div>
+          {sales && <div><span style={{ color: '#4F46E5', fontWeight: 600 }}>● 销售</span> {money(salesValues[active])}</div>}
+          {purchase && <div><span style={{ color: '#0891B2', fontWeight: 600 }}>● 采购</span> {money(purchaseValues[active])}</div>}
         </div>
       )}
     </div>
@@ -787,19 +787,23 @@ export function BiPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
           <div>
             <div className="nx-bi-hero-eyebrow">BUSINESS INTELLIGENCE</div>
-            <Title level={3} style={{ margin: 0, color: '#fff' }}>BI 分析中心</Title>
-            <Text style={{ color: '#c7d2fe' }}>
+            <Title level={3} style={{ margin: 0, color: '#0F172A', fontWeight: 750, letterSpacing: -0.4 }}>BI 分析中心</Title>
+            <Text style={{ color: '#475569', fontSize: 13 }}>
               近 12 个月经营趋势与结构分析 · {data.period.from} 至 {data.period.to}
             </Text>
           </div>
           <Space>
-            <Tag color="geekblue" bordered={false}>数据截至 {data.period.to}</Tag>
-            <Button ghost icon={<ReloadOutlined />} loading={q.isFetching} onClick={() => void q.refetch()}>刷新数据</Button>
+            <Tag color="geekblue" bordered={false} style={{ margin: 0, borderRadius: 999, padding: '3px 10px' }}>
+              数据截至 {data.period.to}
+            </Tag>
+            <Button className="nx-hero-btn" icon={<ReloadOutlined />} loading={q.isFetching} onClick={() => void q.refetch()}>
+              刷新数据
+            </Button>
           </Space>
         </div>
-        <div className="nx-bi-insight-list" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '4px 20px' }}>
+        <div className="nx-bi-insight-list" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '6px 20px' }}>
           {insights.map((text) => (
-            <div key={text} className="nx-bi-insight" style={{ color: '#cbd5e1' }}>{text}</div>
+            <div key={text} className="nx-bi-insight">{text}</div>
           ))}
         </div>
       </div>

@@ -1,13 +1,19 @@
 import {
+  ArrowRightOutlined,
   AuditOutlined,
   CheckCircleOutlined,
+  DollarOutlined,
+  InboxOutlined,
+  LineChartOutlined,
+  ProfileOutlined,
   RiseOutlined,
   RobotOutlined,
+  ShoppingCartOutlined,
   ThunderboltOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Col, Empty, Row, Table, Tag, Typography } from 'antd';
+import { Button, Card, Col, Empty, Row, Space, Table, Tag } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { PERMISSIONS } from '@nexus/shared';
 import {
@@ -25,8 +31,6 @@ import {
   type SalesOrderListItem,
 } from '../services/api';
 import { statusToneStyle } from '../theme';
-
-const { Title, Text } = Typography;
 
 function decimalText(value: string) {
   const [whole, rest] = value.split('.');
@@ -118,29 +122,43 @@ function StatCard({
   );
 }
 
-function BriefingPointList({ title, points, empty, colorOf }: {
+function BriefingPointList({
+  title,
+  variant,
+  points,
+  empty,
+  colorOf,
+}: {
   title: string;
+  variant: 'is-highlight' | 'is-risk' | 'is-action';
   points: BriefingPoint[];
   empty: string;
   colorOf: (p: BriefingPoint) => string;
 }) {
   const navigate = useNavigate();
   return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>{title}</div>
+    <div className={`nx-briefing-col ${variant}`} style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 12, fontWeight: 650, color: '#475569', marginBottom: 8 }}>{title}</div>
       {points.length === 0 ? (
-        <div style={{ fontSize: 12, color: '#94A3B8' }}>{empty}</div>
+        <div style={{ fontSize: 12, color: '#94A3B8', padding: '6px 0' }}>{empty}</div>
       ) : (
         points.slice(0, 4).map((p) => (
           <div
             key={p.title}
             onClick={() => navigate(p.link)}
-            style={{ padding: '5px 0', cursor: 'pointer', borderBottom: '1px solid #F1F5F9' }}
+            style={{
+              padding: '6px 4px',
+              cursor: 'pointer',
+              borderBottom: '1px solid rgba(226, 232, 240, 0.7)',
+              borderRadius: 6,
+            }}
             title={p.detail}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ width: 6, height: 6, borderRadius: 999, background: colorOf(p), flexShrink: 0 }} />
-              <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>
+              <span style={{ fontSize: 13, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {p.title}
+              </span>
             </div>
           </div>
         ))
@@ -153,43 +171,46 @@ function BriefingCard({ data }: { data: BriefingData }) {
   const navigate = useNavigate();
   const fmt = (v: string) => decimalText(Number(v).toFixed(2));
   const tone = (rate: string | null) => (rate === null ? '#94A3B8' : Number(rate) >= 0 ? '#15803D' : '#B91C1C');
-  const pointColor = (p: BriefingPoint) => ({ CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#3557D6' })[p.severity];
+  const pointColor = (p: BriefingPoint) => ({ CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#4F46E5' })[p.severity];
   return (
     <Card
       size="small"
+      className="nx-briefing-card"
       style={{ marginTop: 16 }}
       title={
-        <span style={{ fontWeight: 600 }}>
-          <ThunderboltOutlined style={{ color: '#4F5BE8', marginRight: 6 }} />
+        <span style={{ fontWeight: 650, color: '#0F172A' }}>
+          <ThunderboltOutlined style={{ color: '#4F46E5', marginRight: 7 }} />
           {data.period} 经营简报
         </span>
       }
       extra={<a className="nx-link" onClick={() => navigate('/reports')}>查看报表 →</a>}
     >
-      <Row gutter={[16, 16]}>
+      <Row gutter={[12, 12]}>
         {data.metrics.map((m) => (
           <Col xs={12} md={6} key={m.label}>
-            <div style={{ fontSize: 12, color: '#94A3B8' }}>{m.label}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: '#0F172A', marginTop: 2 }}>
-              {fmt(m.current)} <span style={{ fontSize: 12, fontWeight: 400, color: '#94A3B8' }}>{m.unit}</span>
-            </div>
-            <div style={{ fontSize: 12, color: tone(m.changeRate), marginTop: 2 }}>
-              {m.changeRate === null
-                ? m.previous === null ? '上月无数据' : '上月为 0'
-                : `环比 ${Number(m.changeRate) >= 0 ? '↑' : '↓'} ${Math.abs(Number(m.changeRate))}%`}
+            <div className="nx-briefing-metric">
+              <div style={{ fontSize: 12, color: '#64748B' }}>{m.label}</div>
+              <div className="num" style={{ fontSize: 20, fontWeight: 750, color: '#0F172A', marginTop: 3 }}>
+                {fmt(m.current)} <span style={{ fontSize: 12, fontWeight: 450, color: '#94A3B8' }}>{m.unit}</span>
+              </div>
+              <div className="num" style={{ fontSize: 12, color: tone(m.changeRate), marginTop: 3, fontWeight: 500 }}>
+                {m.changeRate === null
+                  ? m.previous === null ? '上月无数据' : '上月为 0'
+                  : `环比 ${Number(m.changeRate) >= 0 ? '↑' : '↓'} ${Math.abs(Number(m.changeRate))}%`}
+              </div>
             </div>
           </Col>
         ))}
       </Row>
-      <Row gutter={[24, 12]} style={{ marginTop: 8 }}>
+      <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
         <Col xs={24} md={8}>
-          <BriefingPointList title="亮点" points={data.highlights} empty="暂无明显亮点" colorOf={() => '#15803D'} />
+          <BriefingPointList title="经营亮点" variant="is-highlight" points={data.highlights} empty="暂无明显亮点" colorOf={() => '#15803D'} />
         </Col>
         <Col xs={24} md={8}>
-          <BriefingPointList title="风险" points={data.risks} empty="暂无风险预警" colorOf={pointColor} />
+          <BriefingPointList title="风险提示" variant="is-risk" points={data.risks} empty="暂无风险预警" colorOf={pointColor} />
         </Col>
         <Col xs={24} md={8}>
-          <BriefingPointList title="待办" points={data.todos} empty="暂无待办" colorOf={() => '#3557D6'} />
+          <BriefingPointList title="优先待办" variant="is-action" points={data.todos} empty="暂无待办" colorOf={() => '#4F46E5'} />
         </Col>
       </Row>
     </Card>
@@ -235,40 +256,106 @@ export function Dashboard() {
     weekday: 'long',
   });
 
+  const canPurchase = can(PERMISSIONS.PURCHASE_ORDER_VIEW);
+  const canMasterdata =
+    can(PERMISSIONS.MASTERDATA_CUSTOMER_VIEW) ||
+    can(PERMISSIONS.MASTERDATA_SUPPLIER_VIEW) ||
+    can(PERMISSIONS.MASTERDATA_MATERIAL_VIEW);
+  const canFinanceAny =
+    canFinance ||
+    can(PERMISSIONS.FINANCE_LEDGER_VIEW) ||
+    can(PERMISSIONS.FINANCE_INVOICE_VIEW) ||
+    can(PERMISSIONS.FINANCE_PERIOD_VIEW);
+
   const sales = reports.data?.sales;
   const salesMonth = sales ? monthSum(sales.amounts, sales.month) : null;
   const lowStockCount = inventory.data?.lowStockCount ?? 0;
   const alertItems = alerts.data?.items ?? [];
-  const severityColor: Record<string, string> = { CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#3557D6' };
+  const severityColor: Record<string, string> = { CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#4F46E5' };
+
+  const quickTiles = [
+    ...(canSales
+      ? [{ label: '销售订单', sub: '新建与履约跟踪', path: '/sales/orders', icon: <ShoppingCartOutlined />, bg: '#EEF2FF', color: '#4F46E5' }]
+      : []),
+    ...(canPurchase
+      ? [{ label: '采购订单', sub: '采购与收货入库', path: '/purchase/orders', icon: <InboxOutlined />, bg: '#ECFEFF', color: '#0891B2' }]
+      : []),
+    ...(canInventory
+      ? [{ label: '库存中心', sub: '结存、流水与盘点', path: '/inventory', icon: <InboxOutlined />, bg: '#ECFDF5', color: '#059669' }]
+      : []),
+    ...(canFinanceAny
+      ? [{ label: '财务总账', sub: '应收付、凭证与期间', path: '/finance', icon: <DollarOutlined />, bg: '#F5F3FF', color: '#7C3AED' }]
+      : []),
+    { label: '审批中心', sub: '待办与流程流转', path: '/workflow', icon: <AuditOutlined />, bg: '#FFFBEB', color: '#D97706' },
+    ...(canMasterdata
+      ? [{ label: '主数据', sub: '客户、供应商与物料', path: '/masterdata', icon: <ProfileOutlined />, bg: '#F0F9FF', color: '#0284C7' }]
+      : []),
+    ...(canReports
+      ? [{ label: 'BI 看板', sub: '12 个月多维分析', path: '/bi', icon: <LineChartOutlined />, bg: '#EEF2FF', color: '#4338CA' }]
+      : []),
+    ...(canAlerts
+      ? [{ label: '预警中心', sub: '跨模块风险巡检', path: '/alerts', icon: <WarningOutlined />, bg: '#FEF2F2', color: '#DC2626' }]
+      : []),
+  ].slice(0, 8);
 
   return (
     <div>
-      <div className="nx-heading" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <Title level={3} style={{ margin: 0, fontWeight: 700, letterSpacing: -0.5 }}>
-            {greeting}，{displayName}
-          </Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            {todayText} · 这里是您的经营驾驶舱
-          </Text>
+      <div className="nx-hero">
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <div className="nx-hero-eyebrow">INTELLIGENT OPERATIONS COCKPIT</div>
+            <h1 className="nx-hero-title">
+              {greeting}，{displayName || '欢迎回来'}
+            </h1>
+            <div className="nx-hero-desc">
+              {todayText} · 实时聚合您权限范围内的业务指标、审批待办与经营风险
+            </div>
+          </div>
+          <Space wrap>
+            {canReports && (
+              <Button className="nx-hero-btn" icon={<LineChartOutlined />} onClick={() => navigate('/bi')}>
+                BI 分析中心
+              </Button>
+            )}
+            {canAi && (
+              <Button className="nx-hero-btn-primary" icon={<RobotOutlined />} onClick={() => navigate('/ai')}>
+                问 AI 助手
+              </Button>
+            )}
+          </Space>
         </div>
-        {canAi && (
-          <Button
-            type="primary"
-            icon={<RobotOutlined />}
-            onClick={() => navigate('/ai')}
-            style={{ borderRadius: 10, background: 'linear-gradient(135deg,#4F5BE8,#6D77F5)', boxShadow: '0 6px 16px rgba(79,91,232,0.25)' }}
-          >
-            问 AI 助手
-          </Button>
-        )}
+        <div className="nx-hero-chips">
+          <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/workflow')}>
+            <span style={{ width: 6, height: 6, borderRadius: 999, background: '#4F46E5' }} />
+            待我审批 <strong className="num">{summary.data?.pendingTaskCount ?? 0}</strong> 项
+          </span>
+          {canAlerts && (
+            <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/alerts')}>
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 999,
+                  background: (alerts.data?.counts.critical ?? 0) > 0 ? '#DC2626' : '#10B981',
+                }}
+              />
+              实时预警 <strong className="num">{alerts.data?.total ?? 0}</strong> 条
+            </span>
+          )}
+          {canFinance && finance.data && (
+            <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/finance')}>
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: '#06B6D4' }} />
+              销售回款率 <strong className="num">{finance.data.collectionRate}%</strong>
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="nx-metrics">
         {canReports && (
           <StatCard
             icon={<RiseOutlined />}
-            tint={{ background: '#EEF1FF', color: '#4F5BE8' }}
+            tint={{ background: '#EEF2FF', color: '#4F46E5' }}
             label="本月销售额"
             value={salesMonth === null ? '—' : decimalText(salesMonth.toFixed(2))}
             suffix="CNY"
@@ -278,7 +365,7 @@ export function Dashboard() {
         {canFinance && (
           <StatCard
             icon={<CheckCircleOutlined />}
-            tint={{ background: '#E7F7EE', color: '#16A34A' }}
+            tint={{ background: '#ECFDF5', color: '#059669' }}
             label="回款率"
             value={finance.data ? `${finance.data.collectionRate}%` : '—'}
             sub={finance.data ? `已收 ${decimalText(finance.data.receivedTotal)} CNY` : undefined}
@@ -286,7 +373,7 @@ export function Dashboard() {
         )}
         <StatCard
           icon={<AuditOutlined />}
-          tint={{ background: '#F1EBFF', color: '#7C3AED' }}
+          tint={{ background: '#F5F3FF', color: '#7C3AED' }}
           label="待审批单据"
           value={summary.data?.pendingTaskCount ?? '—'}
           sub="待我处理的审批任务"
@@ -294,13 +381,34 @@ export function Dashboard() {
         {canInventory && (
           <StatCard
             icon={<WarningOutlined />}
-            tint={{ background: '#FFF6E6', color: '#D97706' }}
+            tint={{ background: '#FFFBEB', color: '#D97706' }}
             label="库存预警"
             value={lowStockCount}
             sub="可用量不大于预留的物料"
           />
         )}
       </div>
+
+      {quickTiles.length > 0 && (
+        <Card size="small" style={{ marginBottom: 16 }} title={<span style={{ fontWeight: 650 }}>高频业务直达</span>}>
+          <div className="nx-quick-grid">
+            {quickTiles.map((item) => (
+              <div key={item.path} className="nx-quick-tile" onClick={() => navigate(item.path)}>
+                <span className="nx-quick-icon" style={{ background: item.bg, color: item.color }}>
+                  {item.icon}
+                </span>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 650, color: '#0F172A' }}>{item.label}</div>
+                  <div style={{ fontSize: 12, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.sub}
+                  </div>
+                </div>
+                <ArrowRightOutlined style={{ fontSize: 11, color: '#94A3B8' }} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {briefing.data && briefing.data.metrics.length > 0 && <BriefingCard data={briefing.data} />}
 
@@ -309,7 +417,7 @@ export function Dashboard() {
         <Col xs={24} lg={16}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>近 6 个月销售趋势</span>}
+            title={<span style={{ fontWeight: 650 }}>近 6 个月销售趋势</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/reports')}>
                 查看报表 →
@@ -324,7 +432,7 @@ export function Dashboard() {
           <Card
             size="small"
             style={{ height: '100%' }}
-            title={<span style={{ fontWeight: 600 }}>待我审批</span>}
+            title={<span style={{ fontWeight: 650 }}>待我审批</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/workflow')}>
                 全部 →
@@ -332,35 +440,30 @@ export function Dashboard() {
             }
           >
             {myTasks.data && myTasks.data.total > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {myTasks.data.items.map((t) => (
                   <div
                     key={t.id}
+                    className="nx-list-row"
                     onClick={() => navigate('/workflow')}
-                    style={{
-                      padding: '9px 4px',
-                      borderBottom: '1px solid #F1F5F9',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
                   >
-                    <span style={{ width: 8, height: 8, borderRadius: 999, background: '#818CF8', flexShrink: 0 }} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {t.instance.title}
-                      </div>
-                      <div style={{ fontSize: 12, color: '#94A3B8' }}>
-                        {t.nodeName} · {t.instance.initiatorName ?? ''}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 999, background: '#6366F1', flexShrink: 0 }} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 550, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {t.instance.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                          {t.nodeName} · {t.instance.initiatorName ?? ''}
+                        </div>
                       </div>
                     </div>
-                    <Tag style={{ margin: 0, border: 'none', background: '#EEF1FF', color: '#4F5BE8' }}>待处理</Tag>
+                    <Tag style={{ margin: 0, border: 'none', background: '#EEF2FF', color: '#4338CA' }}>待处理</Tag>
                   </div>
                 ))}
-                <div style={{ fontSize: 12, marginTop: 8 }}>
+                <div style={{ fontSize: 12, marginTop: 8, paddingLeft: 10 }}>
                   <a className="nx-link" onClick={() => navigate('/workflow')}>
-                    查看全部 {myTasks.data.total} 条待办
+                    查看全部 {myTasks.data.total} 条待办 →
                   </a>
                 </div>
               </div>
@@ -377,7 +480,8 @@ export function Dashboard() {
         <Col xs={24} lg={canSales && canAlerts ? 16 : 24}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>最近销售订单</span>}
+            className="nx-table"
+            title={<span style={{ fontWeight: 650 }}>最近销售订单</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/sales/orders')}>
                 全部 →
@@ -393,19 +497,21 @@ export function Dashboard() {
                 {
                   title: '订单号',
                   dataIndex: 'documentNo',
+                  width: 150,
                   render: (v: string) => <a onClick={() => navigate('/sales/orders')}>{v}</a>,
                 },
-                { title: '客户', dataIndex: 'customerName', render: (v: string | null) => v ?? '—' },
-                { title: '金额', dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
+                { title: '客户', dataIndex: 'customerName', ellipsis: true, render: (v: string | null) => v ?? '—' },
+                { title: '金额', dataIndex: 'totalAmount', width: 120, align: 'right', className: 'num', render: decimalText },
                 {
                   title: '状态',
                   dataIndex: 'status',
+                  width: 96,
                   render: (v: string) => {
                     const m = ORDER_STATUS[v] ?? { label: v, tone: 'neutral' };
                     return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[m.tone] }}>{m.label}</Tag>;
                   },
                 },
-                { title: '业务日期', dataIndex: 'businessDate' },
+                { title: '业务日期', dataIndex: 'businessDate', width: 110 },
               ]}
               dataSource={recentOrders.data?.items ?? []}
               locale={{ emptyText: <Empty description="暂无销售订单" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
@@ -417,7 +523,7 @@ export function Dashboard() {
         <Col xs={24} lg={canSales ? 8 : 24}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>风险预警</span>}
+            title={<span style={{ fontWeight: 650 }}>风险预警</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/alerts')}>
                 全部 →
@@ -430,42 +536,45 @@ export function Dashboard() {
                 {alertItems.slice(0, 4).map((a) => (
                   <div
                     key={a.id}
-                    style={{ padding: '8px 0', borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}
+                    className="nx-list-row"
                     onClick={() => navigate(a.link)}
                   >
-                    <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 550, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 999,
+                            background: severityColor[a.severity] ?? '#4F46E5',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {a.title}
+                        </span>
+                      </div>
+                      <div
                         style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: 999,
-                          background: severityColor[a.severity],
-                          flexShrink: 0,
+                          fontSize: 12,
+                          color: '#64748B',
+                          marginLeft: 15,
+                          marginTop: 2,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
                         }}
-                      />
-                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {a.title}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: '#94A3B8',
-                        marginLeft: 15,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {a.typeLabel} · {a.detail}
+                      >
+                        {a.typeLabel} · {a.detail}
+                      </div>
                     </div>
                   </div>
                 ))}
-                <div style={{ fontSize: 12, marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 12, marginTop: 8, padding: '0 10px', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <a className="nx-link" onClick={() => navigate('/alerts')}>
                     查看全部 {alerts.data?.total ?? 0} 条预警 →
                   </a>
-                  <span style={{ color: '#94A3B8' }}>
+                  <span className="num" style={{ color: '#94A3B8' }}>
                     严重 {alerts.data?.counts.critical ?? 0} · 警告 {alerts.data?.counts.warning ?? 0}
                   </span>
                 </div>

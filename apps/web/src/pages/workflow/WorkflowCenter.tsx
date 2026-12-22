@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { AuditOutlined, CheckCircleOutlined, CloseCircleOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -68,14 +68,31 @@ function InstanceStatusTag({ status }: { status: string }) {
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: number; color?: string }) {
+function StatCard({
+  label,
+  value,
+  color,
+  icon,
+  tint,
+}: {
+  label: string;
+  value: number;
+  color?: string;
+  icon: React.ReactNode;
+  tint: { background: string; color: string };
+}) {
   return (
-    <Card size="small" styles={{ body: { padding: '14px 20px' } }}>
-      <div style={{ fontSize: 13, color: '#646A73' }}>{label}</div>
-      <div className="num" style={{ fontSize: 24, fontWeight: 600, color: color ?? '#1F2329', marginTop: 2 }}>
+    <div className="nx-stat">
+      <div className="nx-stat-top">
+        <span className="nx-stat-label">{label}</span>
+        <span className="nx-stat-icon" style={tint}>
+          {icon}
+        </span>
+      </div>
+      <div className="nx-stat-value num" style={{ color: color ?? '#0F172A' }}>
         {value}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -148,7 +165,7 @@ function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
   const nodeIndex = data?.nodes.findIndex((n) => n.key === data.instance.currentNodeKey) ?? -1;
 
   return (
-    <Drawer open={Boolean(instanceId)} onClose={onClose} width={680} title="审批详情" destroyOnClose>
+    <Drawer open={Boolean(instanceId)} onClose={onClose} width={680} title="审批详情" destroyOnHidden>
       {detail.isLoading && <div style={{ padding: 40, textAlign: 'center' }}>加载中…</div>}
       {detail.isError && (
         <Empty description={detail.error instanceof ApiError ? detail.error.message : '加载失败'} />
@@ -311,7 +328,7 @@ function SubmitModal({ open, presetDefinitionId, onClose, onSubmitted }: SubmitM
       onOk={handleOk}
       confirmLoading={submit.isPending}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" initialValues={{ definitionId: presetDefinitionId ?? undefined }}>
         <Form.Item name="definitionId" label="审批流程" rules={[{ required: true, message: '请选择流程' }]}>
@@ -396,7 +413,7 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
   };
 
   return (
-    <Modal open={open} title="新建审批流程" width={760} onOk={handleOk} confirmLoading={create.isPending} onCancel={onClose} destroyOnClose>
+    <Modal open={open} title="新建审批流程" width={760} onOk={handleOk} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form
         form={form}
         layout="vertical"
@@ -651,7 +668,7 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
       onOk={handleOk}
       confirmLoading={create.isPending}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         委托生效期间，受托人可在待办中看到并代为处理你的审批任务，处理记录仍归属于原处理人。
@@ -951,51 +968,66 @@ export function WorkflowCenter() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>
-          审批中心
-        </Title>
-        <div style={{ flex: 1 }} />
-        <Button onClick={() => setDelegationOpen(true)}>审批委托</Button>
-        {canDefManage && (
-          <Button onClick={() => escalate.mutate()} loading={escalate.isPending}>
-            超时转办
-          </Button>
-        )}
-        {canStart && (
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setSubmitDefId(null);
-              setSubmitOpen(true);
-            }}
-          >
-            发起审批
-          </Button>
-        )}
+      <div className="nx-heading">
+        <div>
+          <Title level={4} style={{ margin: 0 }}>
+            审批中心
+          </Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>多级审批流转、批量审批、临时委托与超时自动转办</Text>
+        </div>
+        <Space wrap>
+          <Button onClick={() => setDelegationOpen(true)}>审批委托</Button>
+          {canDefManage && (
+            <Button onClick={() => escalate.mutate()} loading={escalate.isPending}>
+              超时转办
+            </Button>
+          )}
+          {canStart && (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setSubmitDefId(null);
+                setSubmitOpen(true);
+              }}
+            >
+              发起审批
+            </Button>
+          )}
+        </Space>
       </div>
 
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={6}>
-          <StatCard
-            label={`待我审批${summary.data?.delegatedTaskCount ? `（含受托 ${summary.data.delegatedTaskCount}）` : ''}`}
-            value={summary.data?.pendingTaskCount ?? 0}
-            color="#4F5BE8"
-          />
-        </Col>
-        <Col span={6}>
-          <StatCard label="我发起的" value={summary.data?.myInstanceTotal ?? 0} />
-        </Col>
-        <Col span={6}>
-          <StatCard label="已通过" value={summary.data?.myInstanceApproved ?? 0} color="#1F7A33" />
-        </Col>
-        <Col span={6}>
-          <StatCard label="已驳回" value={summary.data?.myInstanceRejected ?? 0} color="#C4314B" />
-        </Col>
-      </Row>
+      <div className="nx-metrics">
+        <StatCard
+          label={`待我审批${summary.data?.delegatedTaskCount ? `（含受托 ${summary.data.delegatedTaskCount}）` : ''}`}
+          value={summary.data?.pendingTaskCount ?? 0}
+          color="#4F46E5"
+          icon={<AuditOutlined />}
+          tint={{ background: '#EEF2FF', color: '#4F46E5' }}
+        />
+        <StatCard
+          label="我发起的"
+          value={summary.data?.myInstanceTotal ?? 0}
+          icon={<SendOutlined />}
+          tint={{ background: '#ECFEFF', color: '#0891B2' }}
+        />
+        <StatCard
+          label="已通过"
+          value={summary.data?.myInstanceApproved ?? 0}
+          color="#059669"
+          icon={<CheckCircleOutlined />}
+          tint={{ background: '#ECFDF5', color: '#059669' }}
+        />
+        <StatCard
+          label="已驳回"
+          value={summary.data?.myInstanceRejected ?? 0}
+          color="#DC2626"
+          icon={<CloseCircleOutlined />}
+          tint={{ background: '#FEF2F2', color: '#DC2626' }}
+        />
+      </div>
 
-      <Card size="small">
+      <Card size="small" className="nx-table">
         <Tabs activeKey={tab} onChange={setTab} items={tabItems} />
       </Card>
 

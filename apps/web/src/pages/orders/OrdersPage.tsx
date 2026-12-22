@@ -674,8 +674,13 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
 
   return (
     <Flex vertical gap={16}>
-      <Flex align="center" justify="space-between" wrap gap={8}>
-        <Typography.Title level={4} style={{ margin: 0 }}>{title}</Typography.Title>
+      <div className="nx-heading" style={{ marginBottom: 0 }}>
+        <div>
+          <Typography.Title level={4} style={{ margin: 0 }}>{title}</Typography.Title>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            {kind === 'sales' ? '销售接单、工作流审批、发货出库、退货红冲与财务应收全链路管理' : '采购下单、工作流审批、收货入库、退货冲减与财务应付全链路管理'}
+          </Typography.Text>
+        </div>
         {canCreate && (
           <Tooltip title={canPick ? undefined : `新建订单需要${partnerLabel}和物料的查看权限`}>
             <Button type="primary" icon={<PlusOutlined />} disabled={!canPick || create.isPending} onClick={() => setCreating(true)}>
@@ -683,8 +688,8 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
             </Button>
           </Tooltip>
         )}
-      </Flex>
-      <Card size="small">
+      </div>
+      <Card size="small" className="nx-table">
         <Flex wrap gap={8} style={{ marginBottom: 12 }}>
           <Input.Search key={keyword} defaultValue={keyword} allowClear aria-label={`搜索订单号或${partnerLabel}`} placeholder={`搜索订单号 / ${partnerLabel}`}
             style={{ width: 280, maxWidth: '100%' }} onSearch={(v) => setQuery({ keyword: v.trim() || undefined, page: undefined })} />

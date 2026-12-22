@@ -148,7 +148,10 @@ export function ReportsPage() {
   return (
     <div>
       <div className="nx-heading">
-        <Title level={4}>报表中心</Title>
+        <div>
+          <Title level={4}>报表中心</Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>销售、采购、库存、税务测算与 MRP 供需平衡综合报表</Text>
+        </div>
         <Button
           icon={<ReloadOutlined />}
           onClick={() => {
@@ -164,7 +167,7 @@ export function ReportsPage() {
         <div className="nx-stat">
           <div className="nx-stat-top">
             <span className="nx-stat-label">销售订单总数</span>
-            <span className="nx-stat-icon" style={{ background: '#EEF1FF', color: '#4F5BE8' }}>¥</span>
+            <span className="nx-stat-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}>¥</span>
           </div>
           <div className="nx-stat-value">{salesData ? salesData.count : '—'}</div>
           <div className="nx-stat-sub">
@@ -277,7 +280,7 @@ export function ReportsPage() {
                   </Col>
                   <Col span={8}>
                     <Text type="secondary">{tax.data.credit !== '0.000000' ? '期末留抵' : '应纳增值税'}</Text>
-                    <div className="num" style={{ fontSize: 20, fontWeight: 600, color: '#4F5BE8' }}>
+                    <div className="num" style={{ fontSize: 20, fontWeight: 600, color: '#4F46E5' }}>
                       {decimalText(tax.data.credit !== '0.000000' ? tax.data.credit : tax.data.payable)}
                     </div>
                   </Col>
