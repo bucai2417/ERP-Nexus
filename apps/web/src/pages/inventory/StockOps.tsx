@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Input, Modal, Select, Table, Typography } from 'antd';
@@ -12,6 +13,7 @@ function today() {
 
 export function TransferModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const warehouses = useQuery({ queryKey: ['inventory', 'warehouses', 'ops'], queryFn: () => inventoryApi.warehouses({ page: 1, size: 100 }) });
@@ -21,12 +23,12 @@ export function TransferModal({ onClose }: { onClose: () => void }) {
 
   const create = useMutation({
     mutationFn: (values: Record<string, unknown>) => {
-      if (values.fromWarehouseId === values.toWarehouseId) throw new Error('调出仓库与调入仓库不能相同');
+      if (values.fromWarehouseId === values.toWarehouseId) throw new Error(t('stockops.transfer.sameWarehouse'));
       const lines = (values.lines as Record<string, unknown>[])
         .map((l) => ({ materialId: l.materialId as string, quantity: String(l.quantity ?? '').trim() }))
         .filter((l) => l.materialId && l.quantity);
-      if (!lines.length) throw new Error('请至少填写一行调拨明细');
-      if (lines.some((l) => !/^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/.test(l.quantity))) throw new Error('调拨数量须大于 0，最多 6 位小数');
+      if (!lines.length) throw new Error(t('stockops.transfer.linesRequired'));
+      if (lines.some((l) => !/^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/.test(l.quantity))) throw new Error(t('stockops.transfer.quantityPattern'));
       return inventoryApi.createTransfer({
         fromWarehouseId: values.fromWarehouseId,
         toWarehouseId: values.toWarehouseId,
@@ -36,53 +38,53 @@ export function TransferModal({ onClose }: { onClose: () => void }) {
       });
     },
     onSuccess: async (res) => {
-      message.success(`调拨单 ${res.documentNo} 已过账`);
+      message.success(t('stockops.transfer.posted', { no: res.documentNo }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['inventory'] }),
         qc.invalidateQueries({ queryKey: ['overview'] }),
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError || err instanceof Error ? err.message : '调拨失败'),
+    onError: (err) => message.error(err instanceof ApiError || err instanceof Error ? err.message : t('stockops.transfer.failed')),
   });
 
   const whOptions = activeWarehouses.map((w) => ({ value: w.id, label: `${w.warehouseCode} · ${w.warehouseName}` }));
   return (
-    <Modal open title="库存调拨" width={760} okText="确认调拨" confirmLoading={create.isPending} onOk={form.submit} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('stockops.transfer.title')} width={760} okText={t('stockops.transfer.ok')} confirmLoading={create.isPending} onOk={form.submit} onCancel={onClose} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ transferDate: today(), lines: [{}] }} onFinish={(v) => create.mutate(v)}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Form.Item name="fromWarehouseId" label="调出仓库" rules={[{ required: true, message: '必填' }]} style={{ flex: 1, minWidth: 180 }}>
-            <Select options={whOptions} placeholder="选择仓库" />
+          <Form.Item name="fromWarehouseId" label={t('stockops.transfer.from')} rules={[{ required: true, message: t('stockops.required') }]} style={{ flex: 1, minWidth: 180 }}>
+            <Select options={whOptions} placeholder={t('stockops.transfer.selectWarehouse')} />
           </Form.Item>
-          <Form.Item name="toWarehouseId" label="调入仓库" rules={[{ required: true, message: '必填' }]} style={{ flex: 1, minWidth: 180 }}>
-            <Select options={whOptions} placeholder="选择仓库" />
+          <Form.Item name="toWarehouseId" label={t('stockops.transfer.to')} rules={[{ required: true, message: t('stockops.required') }]} style={{ flex: 1, minWidth: 180 }}>
+            <Select options={whOptions} placeholder={t('stockops.transfer.selectWarehouse')} />
           </Form.Item>
-          <Form.Item name="transferDate" label="调拨日期" rules={[{ required: true }]} style={{ width: 160 }}>
+          <Form.Item name="transferDate" label={t('stockops.transfer.date')} rules={[{ required: true }]} style={{ width: 160 }}>
             <Input type="date" />
           </Form.Item>
         </div>
-        <Form.Item name="remark" label="备注"><Input maxLength={1000} /></Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}><Input maxLength={1000} /></Form.Item>
         <Form.List name="lines">
           {(fields, { add, remove }) => (
             <>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>调拨明细</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('stockops.transfer.lines')}</div>
               {fields.map((field) => (
                 <div key={field.key} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                  <Form.Item name={[field.name, 'materialId']} rules={[{ required: true, message: '物料' }]} style={{ flex: 1, marginBottom: 0 }}>
+                  <Form.Item name={[field.name, 'materialId']} rules={[{ required: true, message: t('stockops.materialRequired') }]} style={{ flex: 1, marginBottom: 0 }}>
                     <Select
                       showSearch
                       optionFilterProp="label"
-                      placeholder="选择物料"
+                      placeholder={t('stockops.transfer.selectMaterial')}
                       options={activeMaterials.map((m) => ({ value: m.id, label: `${m.materialCode} ${m.materialName} · ${m.uomCode}` }))}
                     />
                   </Form.Item>
-                  <Form.Item name={[field.name, 'quantity']} rules={[{ required: true, message: '数量' }]} style={{ width: 140, marginBottom: 0 }}>
-                    <Input className="num" inputMode="decimal" placeholder="数量" />
+                  <Form.Item name={[field.name, 'quantity']} rules={[{ required: true, message: t('stockops.quantityRequired') }]} style={{ width: 140, marginBottom: 0 }}>
+                    <Input className="num" inputMode="decimal" placeholder={t('stockops.transfer.quantity')} />
                   </Form.Item>
-                  <Button type="text" danger disabled={fields.length === 1} onClick={() => remove(field.name)}>删除</Button>
+                  <Button type="text" danger disabled={fields.length === 1} onClick={() => remove(field.name)}>{t('stockops.transfer.remove')}</Button>
                 </div>
               ))}
-              <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({})}>添加明细</Button>
+              <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({})}>{t('stockops.transfer.addLine')}</Button>
             </>
           )}
         </Form.List>
@@ -93,6 +95,7 @@ export function TransferModal({ onClose }: { onClose: () => void }) {
 
 export function StockCountModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [warehouseId, setWarehouseId] = useState<string>();
   const [countDate, setCountDate] = useState(today());
@@ -109,47 +112,47 @@ export function StockCountModal({ onClose }: { onClose: () => void }) {
 
   const submit = useMutation({
     mutationFn: () => {
-      if (!warehouseId) throw new Error('请选择仓库');
-      if (!items.length) throw new Error('该仓库暂无库存余额可盘点');
+      if (!warehouseId) throw new Error(t('stockops.count.selectWarehouse'));
+      if (!items.length) throw new Error(t('stockops.count.noBalance'));
       const lines = items.map((b) => ({ materialId: b.materialId, countedQty: counts[b.materialId] ?? b.qty }));
-      if (lines.some((l) => !/^\d{1,14}(\.\d{1,6})?$/.test(String(l.countedQty).trim()))) throw new Error('实盘数量须为非负数字，最多 6 位小数');
+      if (lines.some((l) => !/^\d{1,14}(\.\d{1,6})?$/.test(String(l.countedQty).trim()))) throw new Error(t('stockops.count.quantityPattern'));
       return inventoryApi.createStockCount({ warehouseId, countDate, remark, lines });
     },
     onSuccess: async (res) => {
-      message.success(`盘点单 ${res.documentNo} 已提交，等待审批`);
+      message.success(t('stockops.count.submitted', { no: res.documentNo }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['inventory'] }),
         qc.invalidateQueries({ queryKey: ['overview'] }),
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError || err instanceof Error ? err.message : '盘点失败'),
+    onError: (err) => message.error(err instanceof ApiError || err instanceof Error ? err.message : t('stockops.count.failed')),
   });
 
   return (
-    <Modal open title="库存盘点" width={760} okText="提交盘点单" confirmLoading={submit.isPending} onOk={() => submit.mutate()} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('stockops.count.title')} width={760} okText={t('stockops.count.ok')} confirmLoading={submit.isPending} onOk={() => submit.mutate()} onCancel={onClose} destroyOnHidden>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ fontSize: 13, marginBottom: 4 }}>盘点仓库</div>
+          <div style={{ fontSize: 13, marginBottom: 4 }}>{t('stockops.count.warehouse')}</div>
           <Select
             style={{ width: '100%' }}
-            placeholder="选择仓库"
+            placeholder={t('stockops.transfer.selectWarehouse')}
             value={warehouseId}
             onChange={(v) => { setWarehouseId(v); setCounts({}); }}
             options={activeWarehouses.map((w) => ({ value: w.id, label: `${w.warehouseCode} · ${w.warehouseName}` }))}
           />
         </div>
         <div style={{ width: 160 }}>
-          <div style={{ fontSize: 13, marginBottom: 4 }}>盘点日期</div>
+          <div style={{ fontSize: 13, marginBottom: 4 }}>{t('stockops.count.date')}</div>
           <Input type="date" value={countDate} onChange={(e) => setCountDate(e.target.value)} />
         </div>
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: 13, marginBottom: 4 }}>备注</div>
-          <Input value={remark} onChange={(e) => setRemark(e.target.value)} maxLength={1000} placeholder="可选" />
+          <div style={{ fontSize: 13, marginBottom: 4 }}>{t('common.remark')}</div>
+          <Input value={remark} onChange={(e) => setRemark(e.target.value)} maxLength={1000} placeholder={t('stockops.count.optional')} />
         </div>
       </div>
       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-        填写实际盘点数量（留空视为与账面一致）；提交后生成待审批盘点单，审批通过后才按差异生成盘盈/盘亏调整流水。
+        {t('stockops.count.hint')}
       </Text>
       <Table<InventoryBalanceItem>
         size="small"
@@ -157,13 +160,13 @@ export function StockCountModal({ onClose }: { onClose: () => void }) {
         loading={balances.isFetching}
         dataSource={items}
         pagination={false}
-        locale={{ emptyText: warehouseId ? '该仓库暂无库存余额' : '请选择仓库' }}
+        locale={{ emptyText: warehouseId ? t('stockops.count.emptyBalance') : t('stockops.count.selectWarehouse') }}
         columns={[
-          { title: '物料', render: (_, r) => `${r.materialCode ?? ''} ${r.materialName ?? ''}` },
-          { title: '单位', dataIndex: 'uomCode', width: 70 },
-          { title: '账面数量', dataIndex: 'qty', width: 110, align: 'right', className: 'num' },
+          { title: t('inventory.column.material'), render: (_, r) => `${r.materialCode ?? ''} ${r.materialName ?? ''}` },
+          { title: t('inventory.column.unit'), dataIndex: 'uomCode', width: 70 },
+          { title: t('stockcount.column.systemQty'), dataIndex: 'qty', width: 110, align: 'right', className: 'num' },
           {
-            title: '实盘数量',
+            title: t('stockcount.column.countedQty'),
             width: 150,
             render: (_, r) => (
               <Input

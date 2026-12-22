@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import { PERMISSIONS } from '@nexus/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,23 +13,26 @@ import {
 } from '../../services/api';
 import { statusToneStyle } from '../../theme';
 
-const STATUS: Record<string, { label: string; tone: string }> = {
-  PENDING_APPROVAL: { label: '待审批', tone: 'warning' },
-  APPROVED: { label: '已通过', tone: 'success' },
-  REJECTED: { label: '已驳回', tone: 'danger' },
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+const STATUS_TONE: Record<string, string> = {
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
 };
 
 const fmt = (value: string) => value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-const time = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—';
+const time = (value: string | null | undefined, locale: string) =>
+  value ? new Date(value).toLocaleString(locale, { hour12: false }) : '—';
 
-function statusTag(status: string) {
-  const meta = STATUS[status] ?? { label: status, tone: 'neutral' };
-  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
+function statusTag(status: string, t: Translate) {
+  const tone = STATUS_TONE[status] ?? 'neutral';
+  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[tone] }}>{STATUS_TONE[status] ? t('stockcount.status.' + status) : status}</Tag>;
 }
 
 export function StockCountsPanel() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
@@ -58,22 +62,22 @@ export function StockCountsPanel() {
   const approve = useMutation({
     mutationFn: (id: string) => inventoryApi.approveStockCount(id),
     onSuccess: async (count) => {
-      message.success(`盘点单 ${count.documentNo} 已审批通过`);
+      message.success(t('stockcount.approved', { no: count.documentNo }));
       qc.setQueryData(['inventory', 'stock-count', count.id], count);
       await refresh();
     },
-    onError: (error) => message.error(error instanceof ApiError ? error.message : '审批失败'),
+    onError: (error) => message.error(error instanceof ApiError ? error.message : t('stockcount.approveFailed')),
   });
   const reject = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) => inventoryApi.rejectStockCount(id, text),
     onSuccess: async (count) => {
-      message.success(`盘点单 ${count.documentNo} 已驳回`);
+      message.success(t('stockcount.rejected', { no: count.documentNo }));
       setRejecting(null);
       setReason('');
       qc.setQueryData(['inventory', 'stock-count', count.id], count);
       await refresh();
     },
-    onError: (error) => message.error(error instanceof ApiError ? error.message : '驳回失败'),
+    onError: (error) => message.error(error instanceof ApiError ? error.message : t('stockcount.rejectFailed')),
   });
 
   const selfReview = detail.data?.createdBy === myId;
@@ -82,56 +86,56 @@ export function StockCountsPanel() {
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <Select
           allowClear
-          aria-label="盘点单状态"
-          placeholder="全部状态"
+          aria-label={t('stockcount.filterStatus')}
+          placeholder={t('stockcount.allStatus')}
           style={{ width: 140 }}
           value={status}
-          options={Object.entries(STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
+          options={Object.keys(STATUS_TONE).map((value) => ({ value, label: t('stockcount.status.' + value) }))}
           onChange={(value) => { setPage(1); setStatus(value); }}
         />
         <div style={{ flex: 1 }} />
-        <Button icon={<ReloadOutlined />} type="text" aria-label="刷新盘点单" onClick={() => void qc.invalidateQueries({ queryKey: ['inventory', 'stock-counts'] })} />
+        <Button icon={<ReloadOutlined />} type="text" aria-label={t('stockcount.refresh')} onClick={() => void qc.invalidateQueries({ queryKey: ['inventory', 'stock-counts'] })} />
       </div>
-      {list.error && <Alert type="error" showIcon message={list.error instanceof ApiError ? list.error.message : '盘点单加载失败'} />}
+      {list.error && <Alert type="error" showIcon message={list.error instanceof ApiError ? list.error.message : t('stockcount.loadFailed')} />}
       <Table<StockCountListItem>
         size="small"
         rowKey="id"
         loading={list.isFetching}
         dataSource={list.data?.items ?? []}
         scroll={{ x: 760 }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无盘点单" /> }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('stockcount.empty')} /> }}
         pagination={{ current: page, pageSize: 20, showSizeChanger: false, total: list.data?.total, onChange: setPage }}
         columns={[
-          { title: '盘点单号', dataIndex: 'documentNo', width: 150 },
-          { title: '仓库', dataIndex: 'warehouseName', render: (value: string | null) => value || '—' },
-          { title: '盘点日期', dataIndex: 'countDate', width: 110 },
-          { title: '明细行', dataIndex: 'lineCount', width: 80, align: 'right' },
-          { title: '状态', dataIndex: 'status', width: 90, render: statusTag },
-          { title: '提交时间', dataIndex: 'createdAt', width: 160, render: time },
-          { title: '审批时间', dataIndex: 'reviewedAt', width: 160, render: time },
+          { title: t('stockcount.column.no'), dataIndex: 'documentNo', width: 150 },
+          { title: t('inventory.column.warehouse'), dataIndex: 'warehouseName', render: (value: string | null) => value || '—' },
+          { title: t('stockcount.column.countDate'), dataIndex: 'countDate', width: 110 },
+          { title: t('stockcount.column.lines'), dataIndex: 'lineCount', width: 80, align: 'right' },
+          { title: t('common.status'), dataIndex: 'status', width: 90, render: (v: string) => statusTag(v, t) },
+          { title: t('stockcount.column.createdAt'), dataIndex: 'createdAt', width: 160, render: (v: string) => time(v, locale) },
+          { title: t('stockcount.column.reviewedAt'), dataIndex: 'reviewedAt', width: 160, render: (v: string) => time(v, locale) },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 90,
-            render: (_, row) => <Button type="link" size="small" onClick={() => setDetailId(row.id)}>查看</Button>,
+            render: (_, row) => <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{t('common.view')}</Button>,
           },
         ]}
       />
-      <Drawer open={!!detailId} title="盘点单详情" width={860} onClose={() => setDetailId('')} destroyOnHidden>
+      <Drawer open={!!detailId} title={t('stockcount.detail.title')} width={860} onClose={() => setDetailId('')} destroyOnHidden>
         {detail.isError ? (
-          <Alert type="error" showIcon message={detail.error instanceof ApiError ? detail.error.message : '盘点单详情加载失败'} />
+          <Alert type="error" showIcon message={detail.error instanceof ApiError ? detail.error.message : t('stockcount.detail.loadFailed')} />
         ) : (
           <Spin spinning={detail.isFetching}>
             {detail.data && (
               <Flex vertical gap={16}>
                 <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
-                  <Descriptions.Item label="盘点单号">{detail.data.documentNo}</Descriptions.Item>
-                  <Descriptions.Item label="状态">{statusTag(detail.data.status)}</Descriptions.Item>
-                  <Descriptions.Item label="仓库">{detail.data.warehouseName || '—'}</Descriptions.Item>
-                  <Descriptions.Item label="盘点日期">{detail.data.countDate}</Descriptions.Item>
-                  <Descriptions.Item label="提交时间">{time(detail.data.createdAt)}</Descriptions.Item>
-                  <Descriptions.Item label="审批时间">{time(detail.data.reviewedAt)}</Descriptions.Item>
-                  <Descriptions.Item label="备注" span={2}>{detail.data.remark || '—'}</Descriptions.Item>
-                  {detail.data.reviewNote && <Descriptions.Item label="审核意见" span={2}>{detail.data.reviewNote}</Descriptions.Item>}
+                  <Descriptions.Item label={t('stockcount.column.no')}>{detail.data.documentNo}</Descriptions.Item>
+                  <Descriptions.Item label={t('common.status')}>{statusTag(detail.data.status, t)}</Descriptions.Item>
+                  <Descriptions.Item label={t('inventory.column.warehouse')}>{detail.data.warehouseName || '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('stockcount.column.countDate')}>{detail.data.countDate}</Descriptions.Item>
+                  <Descriptions.Item label={t('stockcount.column.createdAt')}>{time(detail.data.createdAt, locale)}</Descriptions.Item>
+                  <Descriptions.Item label={t('stockcount.column.reviewedAt')}>{time(detail.data.reviewedAt, locale)}</Descriptions.Item>
+                  <Descriptions.Item label={t('common.remark')} span={2}>{detail.data.remark || '—'}</Descriptions.Item>
+                  {detail.data.reviewNote && <Descriptions.Item label={t('stockcount.detail.reviewNote')} span={2}>{detail.data.reviewNote}</Descriptions.Item>}
                 </Descriptions>
                 <Table<StockCountLineItem>
                   size="small"
@@ -140,35 +144,35 @@ export function StockCountsPanel() {
                   dataSource={detail.data.lines}
                   scroll={{ x: 'max-content' }}
                   columns={[
-                    { title: '行号', dataIndex: 'lineNo', width: 56 },
-                    { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-                    { title: '单位', dataIndex: 'uomCode', render: (value: string | null) => value || '—' },
-                    { title: '账面数量', dataIndex: 'systemQty', align: 'right', className: 'num', render: fmt },
-                    { title: '实盘数量', dataIndex: 'countedQty', align: 'right', className: 'num', render: fmt },
-                    { title: '差异数量', dataIndex: 'diffQty', align: 'right', className: 'num', render: fmt },
+                    { title: t('stockcount.column.lineNo'), dataIndex: 'lineNo', width: 56 },
+                    { title: t('inventory.column.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+                    { title: t('inventory.column.unit'), dataIndex: 'uomCode', render: (value: string | null) => value || '—' },
+                    { title: t('stockcount.column.systemQty'), dataIndex: 'systemQty', align: 'right', className: 'num', render: fmt },
+                    { title: t('stockcount.column.countedQty'), dataIndex: 'countedQty', align: 'right', className: 'num', render: fmt },
+                    { title: t('stockcount.column.diffQty'), dataIndex: 'diffQty', align: 'right', className: 'num', render: fmt },
                   ]}
                 />
                 {detail.data.status === 'PENDING_APPROVAL' && canManage && (
                   <Space wrap>
-                    <Tooltip title={selfReview ? '盘点申请人不能审批自己的盘点单' : undefined}>
+                    <Tooltip title={selfReview ? t('stockcount.selfReview') : undefined}>
                       <Popconfirm
-                        title="确认通过该盘点单并按当前结存生成调整流水？"
-                        okText="审批通过"
-                        cancelText="返回"
+                        title={t('stockcount.approveConfirm')}
+                        okText={t('stockcount.approveOk')}
+                        cancelText={t('common.back')}
                         disabled={selfReview}
                         onConfirm={() => approve.mutate(detail.data!.id)}
                       >
-                        <Button type="primary" icon={<CheckOutlined />} disabled={selfReview} loading={approve.isPending}>审批通过</Button>
+                        <Button type="primary" icon={<CheckOutlined />} disabled={selfReview} loading={approve.isPending}>{t('stockcount.approveOk')}</Button>
                       </Popconfirm>
                     </Tooltip>
-                    <Tooltip title={selfReview ? '盘点申请人不能审批自己的盘点单' : undefined}>
+                    <Tooltip title={selfReview ? t('stockcount.selfReview') : undefined}>
                       <Button danger icon={<CloseOutlined />} disabled={selfReview || reject.isPending}
-                        onClick={() => { setRejecting(detail.data); setReason(''); }}>驳回</Button>
+                        onClick={() => { setRejecting(detail.data); setReason(''); }}>{t('stockcount.reject')}</Button>
                     </Tooltip>
                   </Space>
                 )}
                 {detail.data.status === 'PENDING_APPROVAL' && selfReview && (
-                  <Typography.Text type="secondary">该盘点单由你提交，需由其他有库存管理权限的成员审批。</Typography.Text>
+                  <Typography.Text type="secondary">{t('stockcount.selfSubmitHint')}</Typography.Text>
                 )}
               </Flex>
             )}
@@ -177,8 +181,8 @@ export function StockCountsPanel() {
       </Drawer>
       <Modal
         open={!!rejecting}
-        title={`驳回盘点单 ${rejecting?.documentNo ?? ''}`}
-        okText="确认驳回"
+        title={t('stockcount.rejectTitle', { no: rejecting?.documentNo ?? '' })}
+        okText={t('stockcount.rejectOk')}
         okButtonProps={{ danger: true, disabled: !reason.trim() }}
         confirmLoading={reject.isPending}
         onOk={() => rejecting && reject.mutate({ id: rejecting.id, text: reason.trim() })}
@@ -190,7 +194,7 @@ export function StockCountsPanel() {
           maxLength={500}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          placeholder="请填写驳回原因（必填）"
+          placeholder={t('stockcount.rejectReason')}
         />
       </Modal>
     </div>
