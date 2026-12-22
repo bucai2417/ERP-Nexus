@@ -7,6 +7,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../../i18n';
 import {
   ApiError, authApi, purchaseApi,
   type PagedResult, type PurchaseRequisitionDetail, type PurchaseRequisitionListItem,
@@ -14,18 +15,20 @@ import {
 import { statusToneStyle } from '../../theme';
 import { CreateOrderModal, type OrderFormValues } from '../orders/CreateOrderModal';
 
-const statuses = [
-  { value: 'DRAFT', label: '草稿', tone: 'neutral' },
-  { value: 'PENDING_APPROVAL', label: '待审批', tone: 'warning' },
-  { value: 'APPROVED', label: '已通过', tone: 'success' },
-  { value: 'REJECTED', label: '已驳回', tone: 'danger' },
-  { value: 'CONVERTED', label: '已转采购订单', tone: 'info' },
-  { value: 'CANCELLED', label: '已取消', tone: 'neutral' },
-];
+const STATUS_CODES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CONVERTED', 'CANCELLED'] as const;
+const STATUS_TONE: Record<string, string> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  CONVERTED: 'info',
+  CANCELLED: 'neutral',
+};
 
-function statusTag(status: string) {
-  const meta = statuses.find((item) => item.value === status);
-  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta?.tone ?? 'neutral'] }}>{meta?.label ?? status}</Tag>;
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function statusTag(status: string, t: Translate) {
+  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[STATUS_TONE[status] ?? 'neutral'] }}>{t(`requisition.status.${status}`)}</Tag>;
 }
 
 function decimalText(value: string) {
@@ -34,12 +37,13 @@ function decimalText(value: string) {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (decimals ? `.${decimals}` : '');
 }
 
-function errorText(error: unknown, fallback: string) {
-  return error instanceof ApiError && error.status < 500 ? error.message : `${fallback}，请稍后重试`;
+function errorText(error: unknown, fallback: string, t: Translate) {
+  return error instanceof ApiError && error.status < 500 ? error.message : t('orders.retryLater', { text: fallback });
 }
 
 export function RequisitionsPage() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
   const myId = me.data?.user.userId;
@@ -56,6 +60,7 @@ export function RequisitionsPage() {
   const [editing, setEditing] = useState<PurchaseRequisitionDetail | null>(null);
   const [rejecting, setRejecting] = useState<PurchaseRequisitionDetail | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const statusOptions = STATUS_CODES.map((value) => ({ value, label: t(`requisition.status.${value}`) }));
 
   const filters = { page, size: 20, keyword, status };
   const list = useQuery<PagedResult<PurchaseRequisitionListItem>>({
@@ -81,12 +86,12 @@ export function RequisitionsPage() {
       lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
     }),
     onSuccess: (row) => {
-      message.success('采购申请单已保存为草稿');
+      message.success(t('requisition.created'));
       setCreating(false);
       setDetailId(row.id);
       return refresh();
     },
-    onError: (error) => message.error(errorText(error, '创建采购申请单失败')),
+    onError: (error) => message.error(errorText(error, t('requisition.createFailed'), t)),
   });
   const edit = useMutation({
     mutationFn: ({ row, values: { partner, lines, ...header } }: { row: PurchaseRequisitionDetail; values: OrderFormValues }): Promise<PurchaseRequisitionDetail> =>
@@ -97,12 +102,12 @@ export function RequisitionsPage() {
         lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
       }),
     onSuccess: async (row) => {
-      message.success('采购申请单草稿已更新');
+      message.success(t('requisition.updated'));
       setEditing(null);
       cache.setQueryData(['purchase', 'requisition', row.id], row);
       await refresh();
     },
-    onError: (error) => message.error(errorText(error, '保存采购申请单失败')),
+    onError: (error) => message.error(errorText(error, t('requisition.updateFailed'), t)),
   });
   const action = useMutation({
     mutationFn: ({ id, act, reason }: { id: string; act: 'submit' | 'approve' | 'reject' | 'cancel' | 'convert'; reason?: string }): Promise<PurchaseRequisitionDetail> => {
@@ -113,14 +118,8 @@ export function RequisitionsPage() {
       return purchaseApi.convertRequisition(id);
     },
     onSuccess: async (row, { act }) => {
-      const text: Record<typeof act, string> = {
-        submit: '采购申请单已提交审批',
-        approve: '采购申请单已审批通过',
-        reject: '采购申请单已驳回',
-        cancel: '采购申请单已取消',
-        convert: row.convertedOrderNo ? `已转采购订单草稿 ${row.convertedOrderNo}` : '已转采购订单草稿',
-      };
-      message.success(text[act]);
+      if (act === 'convert') message.success(row.convertedOrderNo ? t('requisition.msg.convert', { no: row.convertedOrderNo }) : t('requisition.msg.convertPlain'));
+      else message.success(t(`requisition.msg.${act}`));
       setRejecting(null);
       setRejectReason('');
       cache.setQueryData(['purchase', 'requisition', row.id], row);
@@ -129,11 +128,11 @@ export function RequisitionsPage() {
         act === 'convert' ? cache.invalidateQueries({ queryKey: ['purchase', 'orders'] }) : Promise.resolve(),
       ]);
     },
-    onError: (error) => message.error(errorText(error, '采购申请单操作失败')),
+    onError: (error) => message.error(errorText(error, t('requisition.actionFailed'), t)),
   });
 
   if (me.isLoading) return <Spin />;
-  if (!canView) return <Result status="403" title="无权限" subTitle="当前账号没有采购申请单查看权限。" />;
+  if (!canView) return <Result status="403" title={t('orders.noPermission')} subTitle={t('requisition.noPermissionSub')} />;
 
   const selfReview = detail.data?.createdBy === myId;
   const busy = action.isPending || edit.isPending;
@@ -143,59 +142,59 @@ export function RequisitionsPage() {
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" wrap gap={8}>
-        <Typography.Title level={4} style={{ margin: 0 }}>采购申请单</Typography.Title>
+        <Typography.Title level={4} style={{ margin: 0 }}>{t('requisition.title')}</Typography.Title>
         {canManage && (
-          <Tooltip title={canPick ? undefined : '新建采购申请单需要供应商和物料的查看权限'}>
+          <Tooltip title={canPick ? undefined : t('requisition.newNeedPerm')}>
             <Button type="primary" icon={<PlusOutlined />} disabled={!canPick || create.isPending} onClick={() => setCreating(true)}>
-              新建采购申请单
+              {t('requisition.new')}
             </Button>
           </Tooltip>
         )}
       </Flex>
       <Card size="small">
         <Flex wrap gap={8} style={{ marginBottom: 12 }}>
-          <Input.Search allowClear aria-label="搜索采购申请单号或供应商" placeholder="搜索申请单号 / 供应商" style={{ width: 280, maxWidth: '100%' }}
+          <Input.Search allowClear aria-label={t('requisition.searchAria')} placeholder={t('requisition.search')} style={{ width: 280, maxWidth: '100%' }}
             onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
-          <Select allowClear aria-label="采购申请单状态" placeholder="全部状态" style={{ width: 160 }}
-            value={status} options={statuses} onChange={(v) => { setPage(1); setStatus(v); }} />
+          <Select allowClear aria-label={t('requisition.statusAria')} placeholder={t('requisition.allStatus')} style={{ width: 160 }}
+            value={status} options={statusOptions} onChange={(v) => { setPage(1); setStatus(v); }} />
         </Flex>
         {list.isError ? (
-          <Alert type="error" showIcon message={errorText(list.error, '采购申请单列表加载失败')}
-            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(list.error, t('requisition.listFailed'), t)}
+            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>{t('requisition.retry')}</Button>} />
         ) : (
           <Table<PurchaseRequisitionListItem>
             size="small" rowKey="id" loading={list.isFetching} dataSource={list.data?.items} scroll={{ x: 'max-content' }}
             locale={{ emptyText: (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? '未找到符合条件的采购申请单' : '暂无采购申请单'}>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? t('requisition.notFound') : t('requisition.empty')}>
                 {keyword || status
-                  ? <Button size="small" onClick={() => { setKeyword(''); setStatus(undefined); setPage(1); }}>清除筛选</Button>
-                  : canManage && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>新建采购申请单</Button> : null}
+                  ? <Button size="small" onClick={() => { setKeyword(''); setStatus(undefined); setPage(1); }}>{t('requisition.clearFilter')}</Button>
+                  : canManage && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>{t('requisition.new')}</Button> : null}
               </Empty>
             ) }}
             pagination={{ current: page, pageSize: filters.size, showSizeChanger: false, total: list.data?.total, onChange: setPage }}
             columns={[
-              { title: '申请单号', dataIndex: 'requisitionNo', render: (v, row) => (
+              { title: t('requisition.column.no'), dataIndex: 'requisitionNo', render: (v, row) => (
                 <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{v}</Button>
               ) },
-              { title: '供应商', render: (_, row) => row.supplierName || '—' },
-              { title: '申请日期', dataIndex: 'businessDate' },
-              { title: '币种', dataIndex: 'currency' },
-              { title: '未税金额', dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
-              { title: '状态', dataIndex: 'status', render: statusTag },
-              { title: '创建时间', dataIndex: 'createdAt', render: (v) => new Date(v).toLocaleString('zh-CN', { hour12: false }) },
-              { title: '操作', fixed: 'right', render: (_, row) => (
-                <Button type="link" size="small" onClick={() => setDetailId(row.id)}>查看</Button>
+              { title: t('requisition.column.supplier'), render: (_, row) => row.supplierName || '—' },
+              { title: t('requisition.column.date'), dataIndex: 'businessDate' },
+              { title: t('requisition.column.currency'), dataIndex: 'currency' },
+              { title: t('requisition.column.amount'), dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
+              { title: t('requisition.column.status'), dataIndex: 'status', render: (v: string) => statusTag(v, t) },
+              { title: t('requisition.column.createdAt'), dataIndex: 'createdAt', render: (v) => new Date(v).toLocaleString(locale, { hour12: false }) },
+              { title: t('common.actions'), fixed: 'right', render: (_, row) => (
+                <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{t('requisition.view')}</Button>
               ) },
             ]}
           />
         )}
       </Card>
       {creating && canManage && canPick && (
-        <CreateOrderModal title="采购申请单" partnerLabel="供应商" source="suppliers"
+        <CreateOrderModal title={t('requisition.label')} partnerLabel={t('requisition.column.supplier')} source="suppliers"
           saving={create.isPending} onSave={create.mutate} onClose={() => setCreating(false)} />
       )}
       {editing && canManage && canPick && (
-        <CreateOrderModal key={editing.id} title="采购申请单" partnerLabel="供应商" source="suppliers"
+        <CreateOrderModal key={editing.id} title={t('requisition.label')} partnerLabel={t('requisition.column.supplier')} source="suppliers"
           documentNo={editing.requisitionNo} saving={edit.isPending}
           initialValues={{
             partner: { value: editing.supplierId, label: editing.supplierName || editing.supplierId },
@@ -209,75 +208,75 @@ export function RequisitionsPage() {
           }}
           onSave={(values) => edit.mutate({ row: editing, values })} onClose={() => setEditing(null)} />
       )}
-      <Drawer open={!!detailId} title="采购申请单详情" width={940} onClose={() => setDetailId('')} destroyOnHidden>
+      <Drawer open={!!detailId} title={t('requisition.detailTitle')} width={940} onClose={() => setDetailId('')} destroyOnHidden>
         {detail.isError ? (
-          <Alert type="error" showIcon message={errorText(detail.error, '采购申请单详情加载失败')}
-            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(detail.error, t('requisition.detailFailed'), t)}
+            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>{t('requisition.retry')}</Button>} />
         ) : (
           <Spin spinning={detail.isFetching}>
             {detail.data && (
               <Flex vertical gap={16}>
                 <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
-                  <Descriptions.Item label="申请单号">{detail.data.requisitionNo}</Descriptions.Item>
-                  <Descriptions.Item label="状态">{statusTag(detail.data.status)}</Descriptions.Item>
-                  <Descriptions.Item label="供应商">{detail.data.supplierName || '—'}</Descriptions.Item>
-                  <Descriptions.Item label="申请日期">{detail.data.businessDate}</Descriptions.Item>
-                  <Descriptions.Item label="未税金额"><span className="num">{decimalText(detail.data.totalAmount)} {detail.data.currency}</span></Descriptions.Item>
-                  <Descriptions.Item label="税额"><span className="num">{decimalText(detail.data.taxAmount)} {detail.data.currency}</span></Descriptions.Item>
-                  <Descriptions.Item label="关联采购订单">
+                  <Descriptions.Item label={t('requisition.detail.no')}>{detail.data.requisitionNo}</Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.status')}>{statusTag(detail.data.status, t)}</Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.supplier')}>{detail.data.supplierName || '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.date')}>{detail.data.businessDate}</Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.amount')}><span className="num">{decimalText(detail.data.totalAmount)} {detail.data.currency}</span></Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.tax')}><span className="num">{decimalText(detail.data.taxAmount)} {detail.data.currency}</span></Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.linkedOrder')}>
                     {detail.data.convertedOrderId
                       ? <Link to={`/purchase/orders?detail=${detail.data.convertedOrderId}`}>{detail.data.convertedOrderNo || detail.data.convertedOrderId}</Link>
                       : '—'}
                   </Descriptions.Item>
-                  <Descriptions.Item label="审批时间">{detail.data.reviewedAt ? new Date(detail.data.reviewedAt).toLocaleString('zh-CN', { hour12: false }) : '—'}</Descriptions.Item>
-                  <Descriptions.Item label="申请备注" span={2}>{detail.data.remark || '—'}</Descriptions.Item>
-                  {detail.data.reviewNote && <Descriptions.Item label="审批意见" span={2}>{detail.data.reviewNote}</Descriptions.Item>}
+                  <Descriptions.Item label={t('requisition.detail.reviewedAt')}>{detail.data.reviewedAt ? new Date(detail.data.reviewedAt).toLocaleString(locale, { hour12: false }) : '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('requisition.detail.remark')} span={2}>{detail.data.remark || '—'}</Descriptions.Item>
+                  {detail.data.reviewNote && <Descriptions.Item label={t('requisition.detail.reviewNote')} span={2}>{detail.data.reviewNote}</Descriptions.Item>}
                 </Descriptions>
                 <Table<PurchaseRequisitionDetail['lines'][number]>
                   size="small" rowKey="id" pagination={false} dataSource={detail.data.lines} scroll={{ x: 'max-content' }}
                   columns={[
-                    { title: '行号', dataIndex: 'lineNo', width: 56 },
-                    { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-                    { title: '单位', dataIndex: 'uomCode', render: (v) => v || '—' },
-                    { title: '数量', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
-                    { title: '单价', dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
-                    { title: '税率', dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
-                    { title: '未税金额', dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
-                    { title: '税额', dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
-                    { title: '行备注', dataIndex: 'remark', render: (v) => v || '—' },
+                    { title: t('orders.line.lineNo'), dataIndex: 'lineNo', width: 56 },
+                    { title: t('orders.line.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+                    { title: t('orders.line.unit'), dataIndex: 'uomCode', render: (v) => v || '—' },
+                    { title: t('orders.line.quantity'), dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.unitPrice'), dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.taxRate'), dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.amount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.taxAmount'), dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.remark'), dataIndex: 'remark', render: (v) => v || '—' },
                   ]}
                 />
                 <Space wrap>
                   {detail.data.status === 'DRAFT' && canManage && (
                     <>
-                      <Button icon={<EditOutlined />} disabled={busy || !canPick} onClick={() => setEditing(detail.data!)}>编辑草稿</Button>
-                      <Button type="primary" disabled={busy} loading={pending('submit')} onClick={() => action.mutate({ id: detail.data!.id, act: 'submit' })}>提交审批</Button>
-                      <Popconfirm title={`确认取消采购申请单 ${detail.data.requisitionNo}？`} okText="取消申请单" cancelText="返回"
+                      <Button icon={<EditOutlined />} disabled={busy || !canPick} onClick={() => setEditing(detail.data!)}>{t('requisition.editDraft')}</Button>
+                      <Button type="primary" disabled={busy} loading={pending('submit')} onClick={() => action.mutate({ id: detail.data!.id, act: 'submit' })}>{t('requisition.submit')}</Button>
+                      <Popconfirm title={t('requisition.cancelConfirm', { no: detail.data.requisitionNo })} okText={t('requisition.cancel')} cancelText={t('common.back')}
                         onConfirm={() => action.mutate({ id: detail.data!.id, act: 'cancel' })}>
-                        <Button danger disabled={busy} loading={pending('cancel')}>取消申请单</Button>
+                        <Button danger disabled={busy} loading={pending('cancel')}>{t('requisition.cancel')}</Button>
                       </Popconfirm>
                     </>
                   )}
                   {detail.data.status === 'PENDING_APPROVAL' && canApprove && (
-                    <Tooltip title={selfReview ? '申请人不能审批自己的采购申请单' : undefined}>
+                    <Tooltip title={selfReview ? t('requisition.selfReview') : undefined}>
                       <Space wrap>
-                        <Popconfirm title="确认审批通过该采购申请单？" okText="审批通过" cancelText="返回" disabled={selfReview}
+                        <Popconfirm title={t('requisition.approveConfirm')} okText={t('requisition.approve')} cancelText={t('common.back')} disabled={selfReview}
                           onConfirm={() => action.mutate({ id: detail.data!.id, act: 'approve' })}>
-                          <Button type="primary" disabled={selfReview || busy} loading={pending('approve')}>审批通过</Button>
+                          <Button type="primary" disabled={selfReview || busy} loading={pending('approve')}>{t('requisition.approve')}</Button>
                         </Popconfirm>
                         <Button danger disabled={selfReview || busy} loading={pending('reject')}
-                          onClick={() => { setRejecting(detail.data); setRejectReason(''); }}>驳回</Button>
+                          onClick={() => { setRejecting(detail.data); setRejectReason(''); }}>{t('requisition.reject')}</Button>
                       </Space>
                     </Tooltip>
                   )}
                   {detail.data.status === 'APPROVED' && canManage && (
-                    <Popconfirm title="确认将该采购申请单转为采购订单草稿？" okText="转采购订单" cancelText="返回"
+                    <Popconfirm title={t('requisition.convertConfirm')} okText={t('requisition.convert')} cancelText={t('common.back')}
                       onConfirm={() => action.mutate({ id: detail.data!.id, act: 'convert' })}>
-                      <Button type="primary" disabled={busy} loading={pending('convert')}>转采购订单</Button>
+                      <Button type="primary" disabled={busy} loading={pending('convert')}>{t('requisition.convert')}</Button>
                     </Popconfirm>
                   )}
                   {detail.data.status === 'PENDING_APPROVAL' && selfReview && (
-                    <Typography.Text type="secondary">该申请由你提交，需由其他有审批权限的成员审批。</Typography.Text>
+                    <Typography.Text type="secondary">{t('requisition.selfReviewHint')}</Typography.Text>
                   )}
                 </Space>
               </Flex>
@@ -287,8 +286,8 @@ export function RequisitionsPage() {
       </Drawer>
       <Modal
         open={!!rejecting}
-        title={`驳回采购申请单 ${rejecting?.requisitionNo ?? ''}`}
-        okText="确认驳回"
+        title={t('requisition.rejectTitle', { no: rejecting?.requisitionNo ?? '' })}
+        okText={t('requisition.rejectOk')}
         okButtonProps={{ danger: true, disabled: !rejectReason.trim() }}
         confirmLoading={pending('reject')}
         onOk={() => rejecting && action.mutate({ id: rejecting.id, act: 'reject', reason: rejectReason.trim() })}
@@ -296,7 +295,7 @@ export function RequisitionsPage() {
         destroyOnHidden
       >
         <Input.TextArea rows={3} maxLength={500} value={rejectReason}
-          onChange={(event) => setRejectReason(event.target.value)} placeholder="请填写驳回原因（必填）" />
+          onChange={(event) => setRejectReason(event.target.value)} placeholder={t('requisition.rejectPlaceholder')} />
       </Modal>
     </Flex>
   );

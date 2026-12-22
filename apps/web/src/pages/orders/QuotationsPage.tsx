@@ -7,6 +7,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../../i18n';
 import {
   ApiError, authApi, salesApi,
   type PagedResult, type QuotationDetail, type QuotationListItem,
@@ -14,17 +15,19 @@ import {
 import { statusToneStyle } from '../../theme';
 import { CreateOrderModal, type OrderFormValues } from './CreateOrderModal';
 
-const statuses = [
-  { value: 'DRAFT', label: '草稿', tone: 'neutral' },
-  { value: 'SENT', label: '已发送', tone: 'info' },
-  { value: 'ACCEPTED', label: '已接受', tone: 'success' },
-  { value: 'REJECTED', label: '已拒绝', tone: 'danger' },
-  { value: 'CANCELLED', label: '已取消', tone: 'neutral' },
-];
+const STATUS_CODES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'CANCELLED'] as const;
+const STATUS_TONE: Record<string, string> = {
+  DRAFT: 'neutral',
+  SENT: 'info',
+  ACCEPTED: 'success',
+  REJECTED: 'danger',
+  CANCELLED: 'neutral',
+};
 
-function statusTag(status: string) {
-  const meta = statuses.find((item) => item.value === status);
-  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta?.tone ?? 'neutral'] }}>{meta?.label ?? status}</Tag>;
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function statusTag(status: string, t: Translate) {
+  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[STATUS_TONE[status] ?? 'neutral'] }}>{t(`quotation.status.${status}`)}</Tag>;
 }
 
 function decimalText(value: string) {
@@ -33,12 +36,13 @@ function decimalText(value: string) {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (decimals ? `.${decimals}` : '');
 }
 
-function errorText(error: unknown, fallback: string) {
-  return error instanceof ApiError && error.status < 500 ? error.message : `${fallback}，请稍后重试`;
+function errorText(error: unknown, fallback: string, t: Translate) {
+  return error instanceof ApiError && error.status < 500 ? error.message : t('orders.retryLater', { text: fallback });
 }
 
 export function QuotationsPage() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
   const permissions = new Set(me.data?.user.permissions);
@@ -51,6 +55,7 @@ export function QuotationsPage() {
   const [detailId, setDetailId] = useState('');
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<QuotationDetail | null>(null);
+  const statusOptions = STATUS_CODES.map((value) => ({ value, label: t(`quotation.status.${value}`) }));
 
   const filters = { page, size: 20, keyword, status };
   const list = useQuery<PagedResult<QuotationListItem>>({
@@ -76,12 +81,12 @@ export function QuotationsPage() {
       lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
     }),
     onSuccess: (quote) => {
-      message.success('报价单已保存为草稿');
+      message.success(t('quotation.created'));
       setCreating(false);
       setDetailId(quote.id);
       return refresh();
     },
-    onError: (error) => message.error(errorText(error, '创建报价单失败')),
+    onError: (error) => message.error(errorText(error, t('quotation.createFailed'), t)),
   });
   const edit = useMutation({
     mutationFn: ({ quote, values: { partner, lines, ...header } }: { quote: QuotationDetail; values: OrderFormValues }): Promise<QuotationDetail> =>
@@ -92,48 +97,48 @@ export function QuotationsPage() {
         lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
       }),
     onSuccess: async (quote) => {
-      message.success('报价单草稿已更新');
+      message.success(t('quotation.updated'));
       setEditing(null);
       cache.setQueryData(['sales', 'quotation', quote.id], quote);
       await refresh();
     },
-    onError: (error) => message.error(errorText(error, '保存报价单失败')),
+    onError: (error) => message.error(errorText(error, t('quotation.updateFailed'), t)),
   });
   const action = useMutation({
     mutationFn: ({ id, act }: { id: string; act: 'send' | 'accept' | 'cancel' }): Promise<QuotationDetail> =>
       act === 'send' ? salesApi.sendQuotation(id) : act === 'accept' ? salesApi.acceptQuotation(id) : salesApi.cancelQuotation(id),
     onSuccess: async (quote, { act }) => {
-      if (act === 'send') message.success('报价单已标记为已发送');
-      else if (act === 'cancel') message.success('报价单已取消');
-      else message.success(quote.convertedOrderNo ? `已生成销售订单草稿 ${quote.convertedOrderNo}` : '已生成销售订单草稿');
+      if (act === 'send') message.success(t('quotation.sent'));
+      else if (act === 'cancel') message.success(t('quotation.cancelled'));
+      else message.success(quote.convertedOrderNo ? t('quotation.accepted', { no: quote.convertedOrderNo }) : t('quotation.acceptedPlain'));
       cache.setQueryData(['sales', 'quotation', quote.id], quote);
       await Promise.all([
         refresh(),
         act === 'accept' ? cache.invalidateQueries({ queryKey: ['sales', 'orders'] }) : Promise.resolve(),
       ]);
     },
-    onError: (error) => message.error(errorText(error, '报价单操作失败')),
+    onError: (error) => message.error(errorText(error, t('quotation.actionFailed'), t)),
   });
 
   if (me.isLoading) return <Spin />;
-  if (!canView) return <Result status="403" title="无权限" subTitle="当前账号没有销售报价单查看权限。" />;
+  if (!canView) return <Result status="403" title={t('orders.noPermission')} subTitle={t('quotation.noPermissionSub')} />;
 
   function actions(quote: QuotationListItem, inDrawer = false) {
     const busy = action.isPending || edit.isPending;
     const pending = (act: 'send' | 'accept' | 'cancel') =>
       action.isPending && action.variables?.id === quote.id && action.variables.act === act;
     const acceptButton = (
-      <Popconfirm title={`确认将报价单 ${quote.quotationNo} 转为销售订单草稿？`} okText="转销售订单" cancelText="返回"
+      <Popconfirm title={t('quotation.acceptConfirm', { no: quote.quotationNo })} okText={t('quotation.convert')} cancelText={t('common.back')}
         onConfirm={() => action.mutate({ id: quote.id, act: 'accept' })}>
         <Button type={inDrawer ? 'primary' : 'link'} size={inDrawer ? 'middle' : 'small'} disabled={busy} loading={pending('accept')}>
-          转销售订单
+          {t('quotation.convert')}
         </Button>
       </Popconfirm>
     );
     const cancelButton = inDrawer && (
-      <Popconfirm title={`确认取消报价单 ${quote.quotationNo}？`} okText="取消报价单" cancelText="返回"
+      <Popconfirm title={t('quotation.cancelConfirm', { no: quote.quotationNo })} okText={t('quotation.cancel')} cancelText={t('common.back')}
         onConfirm={() => action.mutate({ id: quote.id, act: 'cancel' })}>
-        <Button danger disabled={busy} loading={pending('cancel')}>取消报价单</Button>
+        <Button danger disabled={busy} loading={pending('cancel')}>{t('quotation.cancel')}</Button>
       </Popconfirm>
     );
     if (!canManage) return null;
@@ -141,12 +146,12 @@ export function QuotationsPage() {
       return (
         <Space wrap size={inDrawer ? undefined : 0}>
           {inDrawer && detail.data && (
-            <Tooltip title={canPick ? undefined : '编辑报价单需要客户和物料的查看权限'}>
-              <Button icon={<EditOutlined />} disabled={busy || !canPick} onClick={() => setEditing(detail.data!)}>编辑草稿</Button>
+            <Tooltip title={canPick ? undefined : t('quotation.editNeedPerm')}>
+              <Button icon={<EditOutlined />} disabled={busy || !canPick} onClick={() => setEditing(detail.data!)}>{t('quotation.editDraft')}</Button>
             </Tooltip>
           )}
           <Button type={inDrawer ? 'default' : 'link'} size={inDrawer ? 'middle' : 'small'} disabled={busy}
-            loading={pending('send')} onClick={() => action.mutate({ id: quote.id, act: 'send' })}>发送</Button>
+            loading={pending('send')} onClick={() => action.mutate({ id: quote.id, act: 'send' })}>{t('quotation.send')}</Button>
           {acceptButton}
           {cancelButton}
         </Space>
@@ -161,50 +166,50 @@ export function QuotationsPage() {
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" wrap gap={8}>
-        <Typography.Title level={4} style={{ margin: 0 }}>销售报价单</Typography.Title>
+        <Typography.Title level={4} style={{ margin: 0 }}>{t('quotation.title')}</Typography.Title>
         {canManage && (
-          <Tooltip title={canPick ? undefined : '新建报价单需要客户和物料的查看权限'}>
+          <Tooltip title={canPick ? undefined : t('quotation.newNeedPerm')}>
             <Button type="primary" icon={<PlusOutlined />} disabled={!canPick || create.isPending} onClick={() => setCreating(true)}>
-              新建报价单
+              {t('quotation.new')}
             </Button>
           </Tooltip>
         )}
       </Flex>
       <Card size="small">
         <Flex wrap gap={8} style={{ marginBottom: 12 }}>
-          <Input.Search allowClear aria-label="搜索报价单号或客户" placeholder="搜索报价单号 / 客户" style={{ width: 280, maxWidth: '100%' }}
+          <Input.Search allowClear aria-label={t('quotation.searchAria')} placeholder={t('quotation.search')} style={{ width: 280, maxWidth: '100%' }}
             onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
-          <Select allowClear aria-label="报价单状态" placeholder="全部状态" style={{ width: 136 }}
-            value={status} options={statuses} onChange={(v) => { setPage(1); setStatus(v); }} />
+          <Select allowClear aria-label={t('quotation.statusAria')} placeholder={t('quotation.allStatus')} style={{ width: 136 }}
+            value={status} options={statusOptions} onChange={(v) => { setPage(1); setStatus(v); }} />
         </Flex>
         {list.isError ? (
-          <Alert type="error" showIcon message={errorText(list.error, '报价单列表加载失败')}
-            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(list.error, t('quotation.listFailed'), t)}
+            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>{t('quotation.retry')}</Button>} />
         ) : (
           <Table<QuotationListItem>
             size="small" rowKey="id" loading={list.isFetching} dataSource={list.data?.items} scroll={{ x: 'max-content' }}
             locale={{ emptyText: (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? '未找到符合条件的报价单' : '暂无销售报价单'}>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? t('quotation.notFound') : t('quotation.empty')}>
                 {keyword || status
-                  ? <Button size="small" onClick={() => { setKeyword(''); setStatus(undefined); setPage(1); }}>清除筛选</Button>
-                  : canManage && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>新建报价单</Button> : null}
+                  ? <Button size="small" onClick={() => { setKeyword(''); setStatus(undefined); setPage(1); }}>{t('quotation.clearFilter')}</Button>
+                  : canManage && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>{t('quotation.new')}</Button> : null}
               </Empty>
             ) }}
             pagination={{ current: page, pageSize: filters.size, showSizeChanger: false, total: list.data?.total, onChange: setPage }}
             columns={[
-              { title: '报价单号', dataIndex: 'quotationNo', render: (v, row) => (
+              { title: t('quotation.column.no'), dataIndex: 'quotationNo', render: (v, row) => (
                 <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{v}</Button>
               ) },
-              { title: '客户', render: (_, row) => row.customerName || '—' },
-              { title: '报价日期', dataIndex: 'businessDate' },
-              { title: '有效期', dataIndex: 'validUntil', render: (v) => v || '—' },
-              { title: '币种', dataIndex: 'currency' },
-              { title: '未税金额', dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
-              { title: '状态', dataIndex: 'status', render: statusTag },
-              { title: '创建时间', dataIndex: 'createdAt', render: (v) => new Date(v).toLocaleString('zh-CN', { hour12: false }) },
-              { title: '操作', fixed: 'right', render: (_, row) => (
+              { title: t('quotation.column.customer'), render: (_, row) => row.customerName || '—' },
+              { title: t('quotation.column.date'), dataIndex: 'businessDate' },
+              { title: t('quotation.column.validUntil'), dataIndex: 'validUntil', render: (v) => v || '—' },
+              { title: t('quotation.column.currency'), dataIndex: 'currency' },
+              { title: t('quotation.column.amount'), dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
+              { title: t('quotation.column.status'), dataIndex: 'status', render: (v: string) => statusTag(v, t) },
+              { title: t('quotation.column.createdAt'), dataIndex: 'createdAt', render: (v) => new Date(v).toLocaleString(locale, { hour12: false }) },
+              { title: t('common.actions'), fixed: 'right', render: (_, row) => (
                 <Space size={0}>
-                  <Button type="link" size="small" onClick={() => setDetailId(row.id)}>查看</Button>
+                  <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{t('quotation.view')}</Button>
                   {actions(row)}
                 </Space>
               ) },
@@ -213,11 +218,11 @@ export function QuotationsPage() {
         )}
       </Card>
       {creating && canManage && canPick && (
-        <CreateOrderModal title="销售报价单" partnerLabel="客户" source="customers"
+        <CreateOrderModal title={t('quotation.label')} partnerLabel={t('quotation.column.customer')} source="customers"
           saving={create.isPending} onSave={create.mutate} onClose={() => setCreating(false)} />
       )}
       {editing && canManage && canPick && (
-        <CreateOrderModal key={editing.id} title="销售报价单" partnerLabel="客户" source="customers"
+        <CreateOrderModal key={editing.id} title={t('quotation.label')} partnerLabel={t('quotation.column.customer')} source="customers"
           documentNo={editing.quotationNo} saving={edit.isPending}
           initialValues={{
             partner: { value: editing.customerId, label: editing.customerName || editing.customerId },
@@ -231,41 +236,41 @@ export function QuotationsPage() {
           }}
           onSave={(values) => edit.mutate({ quote: editing, values })} onClose={() => setEditing(null)} />
       )}
-      <Drawer open={!!detailId} title="销售报价单详情" width={940} onClose={() => setDetailId('')} destroyOnHidden>
+      <Drawer open={!!detailId} title={t('quotation.detailTitle')} width={940} onClose={() => setDetailId('')} destroyOnHidden>
         {detail.isError ? (
-          <Alert type="error" showIcon message={errorText(detail.error, '报价单详情加载失败')}
-            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(detail.error, t('quotation.detailFailed'), t)}
+            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>{t('quotation.retry')}</Button>} />
         ) : (
           <Spin spinning={detail.isFetching}>
             {detail.data && (
               <Flex vertical gap={16}>
                 <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
-                  <Descriptions.Item label="报价单号">{detail.data.quotationNo}</Descriptions.Item>
-                  <Descriptions.Item label="状态">{statusTag(detail.data.status)}</Descriptions.Item>
-                  <Descriptions.Item label="客户">{detail.data.customerName || '—'}</Descriptions.Item>
-                  <Descriptions.Item label="报价日期">{detail.data.businessDate}</Descriptions.Item>
-                  <Descriptions.Item label="有效期">{detail.data.validUntil || '—'}</Descriptions.Item>
-                  <Descriptions.Item label="未税金额"><span className="num">{decimalText(detail.data.totalAmount)} {detail.data.currency}</span></Descriptions.Item>
-                  <Descriptions.Item label="税额"><span className="num">{decimalText(detail.data.taxAmount)} {detail.data.currency}</span></Descriptions.Item>
-                  <Descriptions.Item label="关联销售订单">
+                  <Descriptions.Item label={t('quotation.detail.no')}>{detail.data.quotationNo}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.status')}>{statusTag(detail.data.status, t)}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.customer')}>{detail.data.customerName || '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.date')}>{detail.data.businessDate}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.validUntil')}>{detail.data.validUntil || '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.amount')}><span className="num">{decimalText(detail.data.totalAmount)} {detail.data.currency}</span></Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.tax')}><span className="num">{decimalText(detail.data.taxAmount)} {detail.data.currency}</span></Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.linkedOrder')}>
                     {detail.data.convertedOrderId
                       ? <Link to={`/sales/orders?detail=${detail.data.convertedOrderId}`}>{detail.data.convertedOrderNo || detail.data.convertedOrderId}</Link>
                       : '—'}
                   </Descriptions.Item>
-                  <Descriptions.Item label="报价备注" span={2}>{detail.data.remark || '—'}</Descriptions.Item>
+                  <Descriptions.Item label={t('quotation.detail.remark')} span={2}>{detail.data.remark || '—'}</Descriptions.Item>
                 </Descriptions>
                 <Table<QuotationDetail['lines'][number]>
                   size="small" rowKey="id" pagination={false} dataSource={detail.data.lines} scroll={{ x: 'max-content' }}
                   columns={[
-                    { title: '行号', dataIndex: 'lineNo', width: 56 },
-                    { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-                    { title: '单位', dataIndex: 'uomCode', render: (v) => v || '—' },
-                    { title: '数量', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
-                    { title: '单价', dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
-                    { title: '税率', dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
-                    { title: '未税金额', dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
-                    { title: '税额', dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
-                    { title: '行备注', dataIndex: 'remark', render: (v) => v || '—' },
+                    { title: t('orders.line.lineNo'), dataIndex: 'lineNo', width: 56 },
+                    { title: t('orders.line.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+                    { title: t('orders.line.unit'), dataIndex: 'uomCode', render: (v) => v || '—' },
+                    { title: t('orders.line.quantity'), dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.unitPrice'), dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.taxRate'), dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.amount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.taxAmount'), dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
+                    { title: t('orders.line.remark'), dataIndex: 'remark', render: (v) => v || '—' },
                   ]}
                 />
                 {actions(detail.data, true)}
