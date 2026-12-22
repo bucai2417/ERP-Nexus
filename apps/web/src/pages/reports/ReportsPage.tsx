@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Col, Empty, Result, Row, Table, Tag, Typography } from 'antd';
@@ -27,10 +28,14 @@ function monthSum(amounts: OrderMetricData['amounts'], month: string): number {
   return amounts.filter((a) => a.month === month).reduce((sum, a) => sum + Number(a.total), 0);
 }
 
-function shortValue(n: number): string {
+function shortValue(n: number, locale: string): string {
   if (n === 0) return '0';
-  if (Math.abs(n) >= 10000) return `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}万`;
-  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+  if (locale.startsWith('zh')) {
+    if (Math.abs(n) >= 10000) return `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}万`;
+  } else if (Math.abs(n) >= 1000) {
+    return `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k`;
+  }
+  return n.toLocaleString(locale, { maximumFractionDigits: 2 });
 }
 
 function BarChart({
@@ -40,6 +45,7 @@ function BarChart({
   metric: OrderMetricData;
   tone: 'indigo' | 'violet';
 }) {
+  const { t, locale } = useI18n();
   const months = lastMonths(metric.month, 6);
   const values = months.map((m) => monthSum(metric.amounts, m));
   const max = Math.max(...values, 1);
@@ -47,7 +53,7 @@ function BarChart({
   const multiCurrency = new Set(metric.amounts.map((a) => a.currency)).size > 1;
 
   if (!hasData) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="近 6 个月暂无已批准/完成的订单金额" />;
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('reports.chartEmpty')} />;
   }
   return (
     <div>
@@ -56,8 +62,8 @@ function BarChart({
           const v = values[i];
           const pct = v > 0 ? Math.max((v / max) * 100, 6) : 2;
           return (
-            <div className="nx-bars-col" key={m} title={`${m}：${v}`}>
-              <span className="nx-bars-value">{v > 0 ? shortValue(v) : ''}</span>
+            <div className="nx-bars-col" key={m} title={`${m}: ${v}`}>
+              <span className="nx-bars-value">{v > 0 ? shortValue(v, locale) : ''}</span>
               <div
                 className={`nx-bars-bar${v === 0 ? ' muted' : ''}`}
                 style={{
@@ -67,25 +73,26 @@ function BarChart({
                     : {}),
                 }}
               />
-              <span className="nx-bars-label">{Number(m.slice(5))}月</span>
+              <span className="nx-bars-label">{t('reports.monthLabel', { n: Number(m.slice(5)) })}</span>
             </div>
           );
         })}
       </div>
       {multiCurrency && (
-        <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>含多币种，未做汇率折算，仅供趋势参考。</div>
+        <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>{t('reports.multiCurrency')}</div>
       )}
     </div>
   );
 }
 
 function StatusDistribution({ metric }: { metric: OrderMetricData }) {
+  const { t } = useI18n();
   const other = Math.max(metric.count - metric.drafts - metric.pending - metric.approved, 0);
   const segments = [
-    { label: '草稿', count: metric.drafts, color: '#CBD5E1' },
-    { label: '审批中', count: metric.pending, color: '#818CF8' },
-    { label: '已批准 / 完成', count: metric.approved, color: '#34D399' },
-    { label: '其他', count: other, color: '#FCA5A5' },
+    { label: t('reports.seg.draft'), count: metric.drafts, color: '#CBD5E1' },
+    { label: t('reports.seg.pending'), count: metric.pending, color: '#818CF8' },
+    { label: t('reports.seg.approved'), count: metric.approved, color: '#34D399' },
+    { label: t('reports.seg.other'), count: other, color: '#FCA5A5' },
   ];
   const total = Math.max(metric.count, 1);
   return (
@@ -95,7 +102,7 @@ function StatusDistribution({ metric }: { metric: OrderMetricData }) {
           seg.count > 0 ? (
             <div
               key={seg.label}
-              title={`${seg.label}：${seg.count}`}
+              title={`${seg.label}: ${seg.count}`}
               style={{ width: `${(seg.count / total) * 100}%`, background: seg.color }}
             />
           ) : null,
@@ -117,6 +124,7 @@ function StatusDistribution({ metric }: { metric: OrderMetricData }) {
 }
 
 export function ReportsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const allowed = new Set(me.data?.user.permissions ?? []).has(PERMISSIONS.REPORT_DASHBOARD_VIEW);
@@ -128,14 +136,14 @@ export function ReportsPage() {
   const mrp = useQuery({ queryKey: ['reports', 'mrp'], queryFn: planningApi.mrp, enabled: allowed && canMrp });
 
   if (me.isLoading) return null;
-  if (!allowed) return <Result status="403" title="没有报表查看权限" />;
+  if (!allowed) return <Result status="403" title={t('reports.noPermission')} />;
   if (reports.isError) {
     return (
       <Result
         status="error"
-        title="报表加载失败"
+        title={t('reports.loadFailed')}
         subTitle={reports.error instanceof Error ? reports.error.message : undefined}
-        extra={<Button onClick={() => void reports.refetch()}>重试</Button>}
+        extra={<Button onClick={() => void reports.refetch()}>{t('reports.retry')}</Button>}
       />
     );
   }
@@ -149,8 +157,8 @@ export function ReportsPage() {
     <div>
       <div className="nx-heading">
         <div>
-          <Title level={4}>报表中心</Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>销售、采购、库存、税务测算与 MRP 供需平衡综合报表</Text>
+          <Title level={4}>{t('reports.title')}</Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>{t('reports.subtitle')}</Text>
         </div>
         <Button
           icon={<ReloadOutlined />}
@@ -159,52 +167,52 @@ export function ReportsPage() {
             void qc.invalidateQueries({ queryKey: ['inventory', 'summary'] });
           }}
         >
-          刷新
+          {t('common.refresh')}
         </Button>
       </div>
 
       <div className="nx-metrics">
         <div className="nx-stat">
           <div className="nx-stat-top">
-            <span className="nx-stat-label">销售订单总数</span>
+            <span className="nx-stat-label">{t('reports.stat.salesCount')}</span>
             <span className="nx-stat-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}>¥</span>
           </div>
           <div className="nx-stat-value">{salesData ? salesData.count : '—'}</div>
           <div className="nx-stat-sub">
-            草稿 {salesData?.drafts ?? 0} · 审批中 {salesData?.pending ?? 0}
+            {t('reports.stat.draftPending', { drafts: salesData?.drafts ?? 0, pending: salesData?.pending ?? 0 })}
           </div>
         </div>
         <div className="nx-stat">
           <div className="nx-stat-top">
-            <span className="nx-stat-label">{salesData?.month ?? '本月'} 销售额（未税）</span>
+            <span className="nx-stat-label">{t('reports.stat.salesAmount', { month: salesData?.month ?? t('reports.thisMonth') })}</span>
             <span className="nx-stat-icon" style={{ background: '#E7F7EE', color: '#16A34A' }}>↑</span>
           </div>
           <div className="nx-stat-value">
             {decimalText(salesMonth.toFixed(2))}
             <small>CNY</small>
           </div>
-          <div className="nx-stat-sub">已批准/完成订单</div>
+          <div className="nx-stat-sub">{t('reports.stat.approvedDone')}</div>
         </div>
         <div className="nx-stat">
           <div className="nx-stat-top">
-            <span className="nx-stat-label">采购订单总数</span>
+            <span className="nx-stat-label">{t('reports.stat.purchaseCount')}</span>
             <span className="nx-stat-icon" style={{ background: '#F1EBFF', color: '#7C3AED' }}>⇄</span>
           </div>
           <div className="nx-stat-value">{purchaseData ? purchaseData.count : '—'}</div>
           <div className="nx-stat-sub">
-            草稿 {purchaseData?.drafts ?? 0} · 审批中 {purchaseData?.pending ?? 0}
+            {t('reports.stat.draftPending', { drafts: purchaseData?.drafts ?? 0, pending: purchaseData?.pending ?? 0 })}
           </div>
         </div>
         <div className="nx-stat">
           <div className="nx-stat-top">
-            <span className="nx-stat-label">{purchaseData?.month ?? '本月'} 采购额（未税）</span>
+            <span className="nx-stat-label">{t('reports.stat.purchaseAmount', { month: purchaseData?.month ?? t('reports.thisMonth') })}</span>
             <span className="nx-stat-icon" style={{ background: '#FFF6E6', color: '#D97706' }}>↓</span>
           </div>
           <div className="nx-stat-value">
             {decimalText(purchaseMonth.toFixed(2))}
             <small>CNY</small>
           </div>
-          <div className="nx-stat-sub">已批准/完成订单</div>
+          <div className="nx-stat-sub">{t('reports.stat.approvedDone')}</div>
         </div>
       </div>
 
@@ -212,48 +220,48 @@ export function ReportsPage() {
         <Col xs={24} lg={12}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>近 6 个月销售额</span>}
-            extra={<Tag color="geekblue" bordered={false}>未税</Tag>}
+            title={<span style={{ fontWeight: 600 }}>{t('reports.salesTrend')}</span>}
+            extra={<Tag color="geekblue" bordered={false}>{t('reports.exclTax')}</Tag>}
           >
-            {salesData ? <BarChart metric={salesData} tone="indigo" /> : <Empty description="无销售订单查看权限" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+            {salesData ? <BarChart metric={salesData} tone="indigo" /> : <Empty description={t('reports.noSalesPermission')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
         </Col>
         <Col xs={24} lg={12}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>近 6 个月采购额</span>}
-            extra={<Tag color="purple" bordered={false}>未税</Tag>}
+            title={<span style={{ fontWeight: 600 }}>{t('reports.purchaseTrend')}</span>}
+            extra={<Tag color="purple" bordered={false}>{t('reports.exclTax')}</Tag>}
           >
-            {purchaseData ? <BarChart metric={purchaseData} tone="violet" /> : <Empty description="无采购订单查看权限" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+            {purchaseData ? <BarChart metric={purchaseData} tone="violet" /> : <Empty description={t('reports.noPurchasePermission')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card size="small" title={<span style={{ fontWeight: 600 }}>销售订单状态分布</span>}>
-            {salesData ? <StatusDistribution metric={salesData} /> : <Empty description="无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+          <Card size="small" title={<span style={{ fontWeight: 600 }}>{t('reports.salesStatus')}</span>}>
+            {salesData ? <StatusDistribution metric={salesData} /> : <Empty description={t('reports.noData')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card size="small" title={<span style={{ fontWeight: 600 }}>采购订单状态分布</span>}>
-            {purchaseData ? <StatusDistribution metric={purchaseData} /> : <Empty description="无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+          <Card size="small" title={<span style={{ fontWeight: 600 }}>{t('reports.purchaseStatus')}</span>}>
+            {purchaseData ? <StatusDistribution metric={purchaseData} /> : <Empty description={t('reports.noData')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
         </Col>
         <Col xs={24}>
-          <Card size="small" title={<span style={{ fontWeight: 600 }}>库存概览</span>}>
+          <Card size="small" title={<span style={{ fontWeight: 600 }}>{t('reports.inventoryOverview')}</span>}>
             <Row gutter={16}>
               <Col xs={12} md={6}>
-                <Text type="secondary">仓库数</Text>
+                <Text type="secondary">{t('reports.inv.warehouses')}</Text>
                 <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{inventory.data?.warehouseCount ?? '—'}</div>
               </Col>
               <Col xs={12} md={6}>
-                <Text type="secondary">库存记录</Text>
+                <Text type="secondary">{t('reports.inv.records')}</Text>
                 <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{inventory.data?.balanceCount ?? '—'}</div>
               </Col>
               <Col xs={12} md={6}>
-                <Text type="secondary">累计流水</Text>
+                <Text type="secondary">{t('reports.inv.transactions')}</Text>
                 <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{inventory.data?.transactionCount ?? '—'}</div>
               </Col>
               <Col xs={12} md={6}>
-                <Text type="secondary">库存预警（可用量 ≤ 0）</Text>
+                <Text type="secondary">{t('reports.inv.lowStock')}</Text>
                 <div className="num" style={{ fontSize: 22, fontWeight: 600, color: (inventory.data?.lowStockCount ?? 0) > 0 ? '#D97706' : undefined }}>
                   {inventory.data?.lowStockCount ?? '—'}
                 </div>
@@ -264,22 +272,22 @@ export function ReportsPage() {
         <Col xs={24} lg={canMrp ? 12 : 24}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>税务测算（增值税）</span>}
-            extra={<Tag color="blue" bordered={false}>已开具发票</Tag>}
+            title={<span style={{ fontWeight: 600 }}>{t('reports.taxTitle')}</span>}
+            extra={<Tag color="blue" bordered={false}>{t('reports.taxTag')}</Tag>}
           >
             {tax.data ? (
               <>
                 <Row gutter={16}>
                   <Col span={8}>
-                    <Text type="secondary">销项税额</Text>
+                    <Text type="secondary">{t('reports.tax.output')}</Text>
                     <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>{decimalText(tax.data.outputVat)}</div>
                   </Col>
                   <Col span={8}>
-                    <Text type="secondary">进项税额</Text>
+                    <Text type="secondary">{t('reports.tax.input')}</Text>
                     <div className="num" style={{ fontSize: 20, fontWeight: 600 }}>{decimalText(tax.data.inputVat)}</div>
                   </Col>
                   <Col span={8}>
-                    <Text type="secondary">{tax.data.credit !== '0.000000' ? '期末留抵' : '应纳增值税'}</Text>
+                    <Text type="secondary">{t(tax.data.credit !== '0.000000' ? 'reports.tax.credit' : 'reports.tax.payable')}</Text>
                     <div className="num" style={{ fontSize: 20, fontWeight: 600, color: '#4F46E5' }}>
                       {decimalText(tax.data.credit !== '0.000000' ? tax.data.credit : tax.data.payable)}
                     </div>
@@ -291,17 +299,17 @@ export function ReportsPage() {
                   rowKey="month"
                   pagination={false}
                   dataSource={tax.data.monthly}
-                  locale={{ emptyText: '暂无已开具发票' }}
+                  locale={{ emptyText: t('reports.tax.noInvoices') }}
                   columns={[
-                    { title: '月份', dataIndex: 'month', width: 90 },
-                    { title: '销项税额', dataIndex: 'outputVat', align: 'right' as const, className: 'num', render: decimalText },
-                    { title: '进项税额', dataIndex: 'inputVat', align: 'right' as const, className: 'num', render: decimalText },
-                    { title: '应纳', dataIndex: 'payable', align: 'right' as const, className: 'num', render: decimalText },
+                    { title: t('reports.tax.month'), dataIndex: 'month', width: 90 },
+                    { title: t('reports.tax.output'), dataIndex: 'outputVat', align: 'right' as const, className: 'num', render: decimalText },
+                    { title: t('reports.tax.input'), dataIndex: 'inputVat', align: 'right' as const, className: 'num', render: decimalText },
+                    { title: t('reports.tax.payableCol'), dataIndex: 'payable', align: 'right' as const, className: 'num', render: decimalText },
                   ]}
                 />
               </>
             ) : (
-              <Empty description={tax.isLoading ? '加载中…' : '暂无数据'} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description={t(tax.isLoading ? 'reports.loading' : 'reports.noData')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
             )}
           </Card>
         </Col>
@@ -309,10 +317,10 @@ export function ReportsPage() {
         <Col xs={24} lg={12}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 600 }}>MRP 供需平衡</span>}
+            title={<span style={{ fontWeight: 600 }}>{t('reports.mrpTitle')}</span>}
             extra={
               <Tag color={mrp.data && mrp.data.shortageItems > 0 ? 'orange' : 'green'} bordered={false}>
-                {mrp.data ? `缺口物料 ${mrp.data.shortageItems} 项` : '—'}
+                {mrp.data ? t('reports.mrpShortage', { n: mrp.data.shortageItems }) : '—'}
               </Tag>
             }
           >
@@ -323,14 +331,14 @@ export function ReportsPage() {
                 pagination={false}
                 dataSource={mrp.data.items}
                 scroll={{ x: 520 }}
-                locale={{ emptyText: '暂无需求或库存数据' }}
+                locale={{ emptyText: t('reports.mrpEmpty') }}
                 columns={[
-                  { title: '物料', render: (_: unknown, r: MrpItem) => `${r.materialCode ?? ''} ${r.materialName ?? ''}`.trim() || '—' },
-                  { title: '需求', dataIndex: 'demand', align: 'right' as const, className: 'num', render: decimalText },
-                  { title: '可用', dataIndex: 'available', align: 'right' as const, className: 'num', render: decimalText },
-                  { title: '在途', dataIndex: 'inTransit', align: 'right' as const, className: 'num', render: decimalText },
+                  { title: t('inventory.column.material'), render: (_: unknown, r: MrpItem) => `${r.materialCode ?? ''} ${r.materialName ?? ''}`.trim() || '—' },
+                  { title: t('reports.mrp.demand'), dataIndex: 'demand', align: 'right' as const, className: 'num', render: decimalText },
+                  { title: t('reports.mrp.available'), dataIndex: 'available', align: 'right' as const, className: 'num', render: decimalText },
+                  { title: t('reports.mrp.inTransit'), dataIndex: 'inTransit', align: 'right' as const, className: 'num', render: decimalText },
                   {
-                    title: '缺口',
+                    title: t('reports.mrp.shortage'),
                     dataIndex: 'shortage',
                     align: 'right' as const,
                     className: 'num',
@@ -343,7 +351,7 @@ export function ReportsPage() {
                 ]}
               />
             ) : (
-              <Empty description={mrp.isLoading ? '加载中…' : '暂无数据'} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description={t(mrp.isLoading ? 'reports.loading' : 'reports.noData')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
             )}
           </Card>
         </Col>
