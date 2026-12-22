@@ -17,6 +17,14 @@ import { PERMISSIONS } from '@nexus/shared';
 import { authApi } from '../../services/api';
 import { Alert, Result } from 'antd';
 import { statusToneStyle } from '../../theme';
+import { useI18n } from '../../i18n';
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+const PARTNER_TYPES = ['ENTERPRISE', 'INDIVIDUAL'] as const;
+const MATERIAL_TYPES = ['RAW', 'SEMI_FINISHED', 'FINISHED', 'SERVICE'] as const;
+const TRACKING_TYPES = ['NONE', 'BATCH', 'SERIAL'] as const;
+const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH'] as const;
+const STATUS_CODES = ['ACTIVE', 'DISABLED'] as const;
 
 function decimalText(value: string) {
   const [whole, rest] = value.split('.');
@@ -30,52 +38,53 @@ function editable(row: CustomerItem | SupplierItem | MaterialItem) {
   return values;
 }
 
-function renderCustomInput(def: CustomFieldDefinition) {
+function renderCustomInput(def: CustomFieldDefinition, t: Translate) {
   if (def.fieldType === 'SELECT') {
     return <Select allowClear options={(def.options ?? []).map((o) => ({ value: o, label: o }))} />;
   }
   if (def.fieldType === 'BOOLEAN') {
-    return <Select allowClear options={[{ value: true, label: '是' }, { value: false, label: '否' }]} />;
+    return <Select allowClear options={[{ value: true, label: t('masterdata.yes') }, { value: false, label: t('masterdata.no') }]} />;
   }
   if (def.fieldType === 'DATE') return <Input type="date" />;
   return <Input maxLength={500} />;
 }
 
 function CustomFieldItems({ defs }: { defs: CustomFieldDefinition[] }) {
+  const { t } = useI18n();
   if (!defs.length) return null;
   return (
     <>
-      <div style={{ fontWeight: 600, margin: '4px 0 10px' }}>自定义字段</div>
+      <div style={{ fontWeight: 600, margin: '4px 0 10px' }}>{t('masterdata.customFields')}</div>
       {defs.map((def) => (
         <Form.Item
           key={def.id}
           name={['customValues', def.fieldCode]}
           label={def.fieldName}
-          rules={def.required ? [{ required: true, message: '必填' }] : undefined}
+          rules={def.required ? [{ required: true, message: t('masterdata.required') }] : undefined}
         >
-          {renderCustomInput(def)}
+          {renderCustomInput(def, t)}
         </Form.Item>
       ))}
     </>
   );
 }
 
-function formatCustomValue(value: unknown): string {
+function formatCustomValue(value: unknown, t: Translate): string {
   if (value === undefined || value === null || value === '') return '—';
-  if (typeof value === 'boolean') return value ? '是' : '否';
+  if (typeof value === 'boolean') return value ? t('masterdata.yes') : t('masterdata.no');
   return String(value);
 }
 
-function customFieldColumn(defs: CustomFieldDefinition[]) {
+function customFieldColumn(defs: CustomFieldDefinition[], t: Translate) {
   if (!defs.length) return null;
   return {
-    title: '自定义字段',
+    title: t('masterdata.customFields'),
     width: 220,
     render: (_: unknown, row: { customValues?: Record<string, unknown> }) => {
       const parts = defs
         .map((def) => ({ name: def.fieldName, value: row.customValues?.[def.fieldCode] }))
         .filter((x) => x.value !== undefined && x.value !== null && x.value !== '')
-        .map((x) => `${x.name}: ${formatCustomValue(x.value)}`);
+        .map((x) => `${x.name}: ${formatCustomValue(x.value, t)}`);
       return parts.length ? parts.join('；') : '—';
     },
   };
@@ -91,21 +100,12 @@ function useCustomFieldDefs(objectType: CustomFieldObjectType) {
 
 const { Title } = Typography;
 
-const STATUS_LABEL: Record<string, string> = { ACTIVE: '启用', DISABLED: '已停用' };
-const PARTNER_TYPE_LABEL: Record<string, string> = { ENTERPRISE: '企业', INDIVIDUAL: '个人' };
-const MATERIAL_TYPE_LABEL: Record<string, string> = {
-  RAW: '原材料',
-  SEMI_FINISHED: '半成品',
-  FINISHED: '成品',
-  SERVICE: '服务',
-};
-const TRACKING_LABEL: Record<string, string> = { NONE: '无', BATCH: '批次', SERIAL: '序列号' };
-const RISK_LABEL: Record<string, string> = { LOW: '低', MEDIUM: '中', HIGH: '高' };
 
 function StatusTag({ status }: { status: string }) {
+  const { t } = useI18n();
   return (
     <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[status === 'ACTIVE' ? 'success' : 'neutral'] }}>
-      {STATUS_LABEL[status] ?? status}
+      {t(`masterdata.status.${status}`)}
     </Tag>
   );
 }
@@ -121,58 +121,62 @@ function StatCard({ label, value }: { label: string; value: number | string }) {
   );
 }
 
-const IMPORT_TEMPLATES: Record<'customers' | 'suppliers' | 'materials', { hint: string; example: Record<string, unknown>[] }> = {
+function importTemplates(t: Translate): Record<'customers' | 'suppliers' | 'materials', { hint: string; example: Record<string, unknown>[] }> {
+  return {
   customers: {
-    hint: '粘贴 JSON 数组：每项必填 customerCode、customerName；可选 customerType(ENTERPRISE/INDIVIDUAL)、contactName、contactPhone、email、currency、creditLimit；重复编码将跳过并计入错误清单。',
+    hint: t('masterdata.import.hint.customers'),
     example: [
       { customerCode: 'C-IMPORT-001', customerName: '导入客户示例', customerType: 'ENTERPRISE', contactName: '张三', contactPhone: '13800000000', currency: 'CNY' },
     ],
   },
   suppliers: {
-    hint: '粘贴 JSON 数组：每项必填 supplierCode、supplierName；可选 supplierType、contactName、contactPhone、email、riskLevel(LOW/MEDIUM/HIGH)。',
+    hint: t('masterdata.import.hint.suppliers'),
     example: [{ supplierCode: 'S-IMPORT-001', supplierName: '导入供应商示例', supplierType: 'ENTERPRISE', riskLevel: 'LOW' }],
   },
   materials: {
-    hint: '粘贴 JSON 数组：每项必填 materialCode、materialName；可选 materialType(RAW/SEMI_FINISHED/FINISHED/SERVICE)、uomCode、trackingType(NONE/BATCH/SERIAL)、standardPrice、taxRate、shelfLifeDays。',
+    hint: t('masterdata.import.hint.materials'),
     example: [{ materialCode: 'M-IMPORT-001', materialName: '导入物料示例', materialType: 'RAW', uomCode: 'PCS', trackingType: 'NONE', standardPrice: '0', taxRate: '0' }],
   },
-};
+  };
+}
 
 function ImportModal({ kind, onClose }: { kind: 'customers' | 'suppliers' | 'materials'; onClose: () => void }) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [text, setText] = useState('');
-  const template = IMPORT_TEMPLATES[kind];
+  const template = importTemplates(t)[kind];
   const run = useMutation({
     mutationFn: () => {
       let parsed: unknown;
       try {
         parsed = JSON.parse(text);
       } catch {
-        throw new Error('请输入合法的 JSON 数组');
+        throw new Error(t('masterdata.import.badJson'));
       }
-      if (!Array.isArray(parsed)) throw new Error('JSON 根节点必须是数组');
+      if (!Array.isArray(parsed)) throw new Error(t('masterdata.import.notArray'));
       return masterdataApi.importItems(kind, parsed as Record<string, unknown>[]);
     },
     onSuccess: async (res) => {
-      message.success(`导入完成：成功 ${res.imported} 条，失败 ${res.failed} 条`);
+      message.success(t('masterdata.import.success', { imported: res.imported, failed: res.failed }));
       await qc.invalidateQueries({ queryKey: ['masterdata'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof Error ? err.message : '导入失败'),
+    onError: (err) => message.error(err instanceof Error ? err.message : t('masterdata.import.failed')),
   });
   return (
-    <Modal open title="批量导入（期初建账模板）" width={680} okText="开始导入" confirmLoading={run.isPending} onOk={() => run.mutate()} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('masterdata.import.title')} width={680} okText={t('masterdata.import.ok')} confirmLoading={run.isPending} onOk={() => run.mutate()} onCancel={onClose} destroyOnHidden>
       <Alert type="info" showIcon style={{ marginBottom: 10 }} message={template.hint} />
       <Button size="small" style={{ marginBottom: 8 }} onClick={() => setText(JSON.stringify(template.example, null, 2))}>
-        填入示例 JSON
+        {t('masterdata.import.fillExample')}
       </Button>
-      <Input.TextArea rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder="粘贴 JSON 数组" />
+      <Input.TextArea rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('masterdata.import.placeholder')} />
     </Modal>
   );
 }
 
 function CustomerTab() {
+  const { t } = useI18n();
   const manage = PERMISSIONS.MASTERDATA_CUSTOMER_MANAGE;
   const { message } = App.useApp();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
@@ -205,11 +209,11 @@ function CustomerTab() {
       return row;
     },
     onSuccess: async () => {
-      message.success(editing ? '客户已更新' : '客户已创建');
+      message.success(editing ? t('masterdata.customer.updated') : t('masterdata.customer.created'));
       setOpen(false);
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('masterdata.common.saveFailed')),
   });
 
   const openCreate = () => {
@@ -242,7 +246,7 @@ function CustomerTab() {
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input.Search
-          placeholder="搜索客户编码 / 名称"
+          placeholder={t('masterdata.customer.search')}
           allowClear
           style={{ width: 260 }}
           onSearch={(v) => {
@@ -252,10 +256,10 @@ function CustomerTab() {
         />
         <div style={{ flex: 1 }} />
         <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>
-          批量导入
+          {t('masterdata.common.import')}
         </Button>
         <Button hidden={!canEdit} type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          新建客户
+          {t('masterdata.customer.new')}
         </Button>
       </div>
       <Table<CustomerItem>
@@ -265,49 +269,49 @@ function CustomerTab() {
         dataSource={q.data?.items ?? []}
         pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, onChange: setPage }}
         columns={[
-          { title: '客户编码', dataIndex: 'customerCode', width: 120 },
-          { title: '客户名称', dataIndex: 'customerName' },
-          { title: '客户类型', dataIndex: 'customerType', width: 90, render: (v: string) => PARTNER_TYPE_LABEL[v] ?? v },
-          { title: '联系人', dataIndex: 'contactName', width: 90, render: (v: string | null) => v || '—' },
-          { title: '联系电话', dataIndex: 'contactPhone', width: 120, render: (v: string | null) => v || '—' },
-          { title: '信用额度', dataIndex: 'creditLimit', width: 110, align: 'right', className: 'num', render: decimalText },
-          { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
-          ...(customFieldColumn(customDefs) ? [customFieldColumn(customDefs)!] : []),
+          { title: t('masterdata.customer.code'), dataIndex: 'customerCode', width: 120 },
+          { title: t('masterdata.customer.name'), dataIndex: 'customerName' },
+          { title: t('masterdata.customer.type'), dataIndex: 'customerType', width: 90, render: (v: string) => t(`masterdata.partnerType.${v}`) },
+          { title: t('masterdata.common.contact'), dataIndex: 'contactName', width: 90, render: (v: string | null) => v || '—' },
+          { title: t('masterdata.common.phone'), dataIndex: 'contactPhone', width: 120, render: (v: string | null) => v || '—' },
+          { title: t('masterdata.customer.creditLimit'), dataIndex: 'creditLimit', width: 110, align: 'right', className: 'num', render: decimalText },
+          { title: t('masterdata.common.status'), dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
+          ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
           {
-            title: '操作',
+            title: t('masterdata.common.actions'),
             width: 110,
             render: (_: unknown, r: CustomerItem) => (
               <Space size={0}>
-                <Button size="small" type="link" onClick={() => setAttachRow(r)}>附件</Button>
-                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>}
+                <Button size="small" type="link" onClick={() => setAttachRow(r)}>{t('masterdata.common.attach')}</Button>
+                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>{t('masterdata.common.edit')}</Button>}
               </Space>
             ),
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑客户' : '新建客户'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
+      <Modal open={open} title={editing ? t('masterdata.customer.modalEdit') : t('masterdata.customer.modalNew')} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="customerCode" label="客户编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="customerName" label="客户名称" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="customerCode" label={t('masterdata.customer.code')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="customerName" label={t('masterdata.customer.name')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="customerType" label="客户类型"><Select options={Object.entries(PARTNER_TYPE_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
-            <Col span={12}><Form.Item name="creditLimit" label="信用额度"><Input placeholder="如 100000" /></Form.Item></Col>
+            <Col span={12}><Form.Item name="customerType" label={t('masterdata.customer.type')}><Select options={PARTNER_TYPES.map((value) => ({ value, label: t(`masterdata.partnerType.${value}`) }))} /></Form.Item></Col>
+            <Col span={12}><Form.Item name="creditLimit" label={t('masterdata.customer.creditLimit')}><Input placeholder={t('masterdata.customer.creditLimitPlaceholder')} /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="contactName" label="联系人"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="contactPhone" label="联系电话"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="contactName" label={t('masterdata.common.contact')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="contactPhone" label={t('masterdata.common.phone')}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="email" label="邮箱"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="taxNo" label="税号"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="email" label={t('masterdata.common.email')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="taxNo" label={t('masterdata.common.taxNo')}><Input /></Form.Item></Col>
           </Row>
-          <Form.Item name="address" label="地址"><Input /></Form.Item>
+          <Form.Item name="address" label={t('masterdata.common.address')}><Input /></Form.Item>
           <CustomFieldItems defs={customDefs} />
           {editing && (
-            <Form.Item name="status" label="状态">
-              <Select options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
+            <Form.Item name="status" label={t('masterdata.common.status')}>
+              <Select options={STATUS_CODES.map((value) => ({ value, label: t(`masterdata.status.${value}`) }))} />
             </Form.Item>
           )}
         </Form>
@@ -315,7 +319,7 @@ function CustomerTab() {
       {importOpen && <ImportModal kind="customers" onClose={() => setImportOpen(false)} />}
       {attachRow && (
         <AttachmentDrawer
-          title={`附件 · ${attachRow.customerCode} ${attachRow.customerName}`}
+          title={t('masterdata.attach.title', { code: attachRow.customerCode, name: attachRow.customerName })}
           entityType="customer"
           entityId={attachRow.id}
           onClose={() => setAttachRow(null)}
@@ -326,6 +330,7 @@ function CustomerTab() {
 }
 
 function SupplierTab() {
+  const { t } = useI18n();
   const manage = PERMISSIONS.MASTERDATA_SUPPLIER_MANAGE;
   const { message } = App.useApp();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
@@ -358,11 +363,11 @@ function SupplierTab() {
       return row;
     },
     onSuccess: async () => {
-      message.success(editing ? '供应商已更新' : '供应商已创建');
+      message.success(editing ? t('masterdata.supplier.updated') : t('masterdata.supplier.created'));
       setOpen(false);
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('masterdata.common.saveFailed')),
   });
 
   const openCreate = () => {
@@ -394,66 +399,66 @@ function SupplierTab() {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <Input.Search placeholder="搜索供应商编码 / 名称" allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
+        <Input.Search placeholder={t('masterdata.supplier.search')} allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
         <div style={{ flex: 1 }} />
-        <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>批量导入</Button>
-        <Button hidden={!canEdit} type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建供应商</Button>
+        <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>{t('masterdata.common.import')}</Button>
+        <Button hidden={!canEdit} type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('masterdata.supplier.new')}</Button>
       </div>
       <Table<SupplierItem>
         size="small" rowKey="id" loading={q.isLoading} dataSource={q.data?.items ?? []}
         pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, onChange: setPage }}
         columns={[
-          { title: '供应商编码', dataIndex: 'supplierCode', width: 120 },
-          { title: '供应商名称', dataIndex: 'supplierName' },
-          { title: '类型', dataIndex: 'supplierType', width: 80, render: (v: string) => PARTNER_TYPE_LABEL[v] ?? v },
-          { title: '联系人', dataIndex: 'contactName', width: 90, render: (v: string | null) => v || '—' },
-          { title: '联系电话', dataIndex: 'contactPhone', width: 120, render: (v: string | null) => v || '—' },
-          { title: '风险等级', dataIndex: 'riskLevel', width: 80, render: (v: string) => RISK_LABEL[v] ?? v },
-          { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
-          ...(customFieldColumn(customDefs) ? [customFieldColumn(customDefs)!] : []),
+          { title: t('masterdata.supplier.code'), dataIndex: 'supplierCode', width: 120 },
+          { title: t('masterdata.supplier.name'), dataIndex: 'supplierName' },
+          { title: t('masterdata.supplier.type'), dataIndex: 'supplierType', width: 80, render: (v: string) => t(`masterdata.partnerType.${v}`) },
+          { title: t('masterdata.common.contact'), dataIndex: 'contactName', width: 90, render: (v: string | null) => v || '—' },
+          { title: t('masterdata.common.phone'), dataIndex: 'contactPhone', width: 120, render: (v: string | null) => v || '—' },
+          { title: t('masterdata.supplier.risk'), dataIndex: 'riskLevel', width: 80, render: (v: string) => t(`masterdata.risk.${v}`) },
+          { title: t('masterdata.common.status'), dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
+          ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
           {
-            title: '操作',
+            title: t('masterdata.common.actions'),
             width: 110,
             render: (_: unknown, r: SupplierItem) => (
               <Space size={0}>
-                <Button size="small" type="link" onClick={() => setAttachRow(r)}>附件</Button>
-                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>}
+                <Button size="small" type="link" onClick={() => setAttachRow(r)}>{t('masterdata.common.attach')}</Button>
+                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>{t('masterdata.common.edit')}</Button>}
               </Space>
             ),
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑供应商' : '新建供应商'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
+      <Modal open={open} title={editing ? t('masterdata.supplier.modalEdit') : t('masterdata.supplier.modalNew')} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="supplierCode" label="供应商编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="supplierName" label="供应商名称" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="supplierCode" label={t('masterdata.supplier.code')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="supplierName" label={t('masterdata.supplier.name')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="supplierType" label="类型"><Select options={Object.entries(PARTNER_TYPE_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
-            <Col span={12}><Form.Item name="riskLevel" label="风险等级"><Select options={Object.entries(RISK_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
+            <Col span={12}><Form.Item name="supplierType" label={t('masterdata.supplier.type')}><Select options={PARTNER_TYPES.map((value) => ({ value, label: t(`masterdata.partnerType.${value}`) }))} /></Form.Item></Col>
+            <Col span={12}><Form.Item name="riskLevel" label={t('masterdata.supplier.risk')}><Select options={RISK_LEVELS.map((value) => ({ value, label: t(`masterdata.risk.${value}`) }))} /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="contactName" label="联系人"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="contactPhone" label="联系电话"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="contactName" label={t('masterdata.common.contact')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="contactPhone" label={t('masterdata.common.phone')}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="email" label="邮箱"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="taxNo" label="税号"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="email" label={t('masterdata.common.email')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="taxNo" label={t('masterdata.common.taxNo')}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="bankName" label="开户行"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="bankAccount" label="银行账号"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="bankName" label={t('masterdata.supplier.bankName')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="bankAccount" label={t('masterdata.supplier.bankAccount')}><Input /></Form.Item></Col>
           </Row>
-          <Form.Item name="address" label="地址"><Input /></Form.Item>
+          <Form.Item name="address" label={t('masterdata.common.address')}><Input /></Form.Item>
           <CustomFieldItems defs={customDefs} />
-          {editing && <Form.Item name="status" label="状态"><Select options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item>}
+          {editing && <Form.Item name="status" label={t('masterdata.common.status')}><Select options={STATUS_CODES.map((value) => ({ value, label: t(`masterdata.status.${value}`) }))} /></Form.Item>}
         </Form>
       </Modal>
       {importOpen && <ImportModal kind="suppliers" onClose={() => setImportOpen(false)} />}
       {attachRow && (
         <AttachmentDrawer
-          title={`附件 · ${attachRow.supplierCode} ${attachRow.supplierName}`}
+          title={t('masterdata.attach.title', { code: attachRow.supplierCode, name: attachRow.supplierName })}
           entityType="supplier"
           entityId={attachRow.id}
           onClose={() => setAttachRow(null)}
@@ -464,6 +469,7 @@ function SupplierTab() {
 }
 
 function MaterialTab() {
+  const { t } = useI18n();
   const manage = PERMISSIONS.MASTERDATA_MATERIAL_MANAGE;
   const { message } = App.useApp();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
@@ -496,11 +502,11 @@ function MaterialTab() {
       return row;
     },
     onSuccess: async () => {
-      message.success(editing ? '物料已更新' : '物料已创建');
+      message.success(editing ? t('masterdata.material.updated') : t('masterdata.material.created'));
       setOpen(false);
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('masterdata.common.saveFailed')),
   });
 
   const openCreate = () => {
@@ -532,64 +538,64 @@ function MaterialTab() {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <Input.Search placeholder="搜索物料编码 / 名称" allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
+        <Input.Search placeholder={t('masterdata.material.search')} allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
         <div style={{ flex: 1 }} />
-        <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>批量导入</Button>
-        <Button hidden={!canEdit} type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建物料</Button>
+        <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>{t('masterdata.common.import')}</Button>
+        <Button hidden={!canEdit} type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('masterdata.material.new')}</Button>
       </div>
       <Table<MaterialItem>
         size="small" rowKey="id" loading={q.isLoading} dataSource={q.data?.items ?? []}
         pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, onChange: setPage }}
         columns={[
-          { title: '物料编码', dataIndex: 'materialCode', width: 110 },
-          { title: '物料名称', dataIndex: 'materialName' },
-          { title: '类型', dataIndex: 'materialType', width: 90, render: (v: string) => MATERIAL_TYPE_LABEL[v] ?? v },
-          { title: '规格', dataIndex: 'spec', width: 120, render: (v: string | null) => v || '—' },
-          { title: '单位', dataIndex: 'uomCode', width: 60 },
-          { title: '标准价', dataIndex: 'standardPrice', width: 100, align: 'right', className: 'num', render: decimalText },
-          { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
-          ...(customFieldColumn(customDefs) ? [customFieldColumn(customDefs)!] : []),
+          { title: t('masterdata.material.code'), dataIndex: 'materialCode', width: 110 },
+          { title: t('masterdata.material.name'), dataIndex: 'materialName' },
+          { title: t('masterdata.material.type'), dataIndex: 'materialType', width: 90, render: (v: string) => t(`masterdata.materialType.${v}`) },
+          { title: t('masterdata.material.spec'), dataIndex: 'spec', width: 120, render: (v: string | null) => v || '—' },
+          { title: t('masterdata.material.unit'), dataIndex: 'uomCode', width: 60 },
+          { title: t('masterdata.material.price'), dataIndex: 'standardPrice', width: 100, align: 'right', className: 'num', render: decimalText },
+          { title: t('masterdata.common.status'), dataIndex: 'status', width: 80, render: (v: string) => <StatusTag status={v} /> },
+          ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
           {
-            title: '操作',
+            title: t('masterdata.common.actions'),
             width: 110,
             render: (_: unknown, r: MaterialItem) => (
               <Space size={0}>
-                <Button size="small" type="link" onClick={() => setAttachRow(r)}>附件</Button>
-                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>}
+                <Button size="small" type="link" onClick={() => setAttachRow(r)}>{t('masterdata.common.attach')}</Button>
+                {canEdit && <Button size="small" type="link" onClick={() => openEdit(r)}>{t('masterdata.common.edit')}</Button>}
               </Space>
             ),
           },
         ]}
       />
-      <Modal open={open} title={editing ? '编辑物料' : '新建物料'} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
+      <Modal open={open} title={editing ? t('masterdata.material.modalEdit') : t('masterdata.material.modalNew')} onOk={submit} confirmLoading={save.isPending} onCancel={() => setOpen(false)} destroyOnHidden width={640}>
         <Form form={form} layout="vertical">
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="materialCode" label="物料编码" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="materialName" label="物料名称" rules={[{ required: true, message: '必填' }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="materialCode" label={t('masterdata.material.code')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="materialName" label={t('masterdata.material.name')} rules={[{ required: true, message: t('masterdata.required') }]}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={8}><Form.Item name="materialType" label="物料类型"><Select options={Object.entries(MATERIAL_TYPE_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
-            <Col span={8}><Form.Item name="uomCode" label="单位"><Input /></Form.Item></Col>
-            <Col span={8}><Form.Item name="trackingType" label="追踪方式"><Select options={Object.entries(TRACKING_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="materialType" label={t('masterdata.material.materialType')}><Select options={MATERIAL_TYPES.map((value) => ({ value, label: t(`masterdata.materialType.${value}`) }))} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="uomCode" label={t('masterdata.material.unit')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="trackingType" label={t('masterdata.material.tracking')}><Select options={TRACKING_TYPES.map((value) => ({ value, label: t(`masterdata.tracking.${value}`) }))} /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={12}><Form.Item name="spec" label="规格"><Input /></Form.Item></Col>
-            <Col span={12}><Form.Item name="category" label="分类"><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="spec" label={t('masterdata.material.spec')}><Input /></Form.Item></Col>
+            <Col span={12}><Form.Item name="category" label={t('masterdata.material.category')}><Input /></Form.Item></Col>
           </Row>
           <Row gutter={12}>
-            <Col span={8}><Form.Item name="standardPrice" label="标准价"><Input /></Form.Item></Col>
-            <Col span={8}><Form.Item name="taxRate" label="税率"><Input /></Form.Item></Col>
-            <Col span={8}><Form.Item name="shelfLifeDays" label="保质期（天）"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="standardPrice" label={t('masterdata.material.price')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="taxRate" label={t('masterdata.material.taxRate')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="shelfLifeDays" label={t('masterdata.material.shelfLife')}><InputNumber style={{ width: '100%' }} min={0} /></Form.Item></Col>
           </Row>
-          <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>
+          <Form.Item name="remark" label={t('common.remark')}><Input.TextArea rows={2} /></Form.Item>
           <CustomFieldItems defs={customDefs} />
-          {editing && <Form.Item name="status" label="状态"><Select options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} /></Form.Item>}
+          {editing && <Form.Item name="status" label={t('masterdata.common.status')}><Select options={STATUS_CODES.map((value) => ({ value, label: t(`masterdata.status.${value}`) }))} /></Form.Item>}
         </Form>
       </Modal>
       {importOpen && <ImportModal kind="materials" onClose={() => setImportOpen(false)} />}
       {attachRow && (
         <AttachmentDrawer
-          title={`附件 · ${attachRow.materialCode} ${attachRow.materialName}`}
+          title={t('masterdata.attach.title', { code: attachRow.materialCode, name: attachRow.materialName })}
           entityType="material"
           entityId={attachRow.id}
           onClose={() => setAttachRow(null)}
@@ -600,6 +606,7 @@ function MaterialTab() {
 }
 
 export function MasterDataPage() {
+  const { t } = useI18n();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const rights = new Set(me.data?.user.permissions);
   const customer = rights.has(PERMISSIONS.MASTERDATA_CUSTOMER_VIEW);
@@ -609,15 +616,15 @@ export function MasterDataPage() {
   const s = useQuery({ queryKey: ['masterdata', 'suppliers', 'count'], queryFn: () => masterdataApi.suppliers({ size: 1 }), enabled: supplier });
   const m = useQuery({ queryKey: ['masterdata', 'materials', 'count'], queryFn: () => masterdataApi.materials({ size: 1 }), enabled: material });
   const tabs = [
-    { key: 'customers', label: '客户', children: <CustomerTab />, allowed: customer, total: c.data?.total },
-    { key: 'suppliers', label: '供应商', children: <SupplierTab />, allowed: supplier, total: s.data?.total },
-    { key: 'materials', label: '物料', children: <MaterialTab />, allowed: material, total: m.data?.total },
-  ].filter(t => t.allowed);
-  if (!tabs.length) return <Result status="403" title="没有主数据查看权限" />;
+    { key: 'customers', label: t('masterdata.tab.customers'), children: <CustomerTab />, allowed: customer, total: c.data?.total },
+    { key: 'suppliers', label: t('masterdata.tab.suppliers'), children: <SupplierTab />, allowed: supplier, total: s.data?.total },
+    { key: 'materials', label: t('masterdata.tab.materials'), children: <MaterialTab />, allowed: material, total: m.data?.total },
+  ].filter((tab) => tab.allowed);
+  if (!tabs.length) return <Result status="403" title={t('masterdata.noPermission')} />;
   return <div>
-    <div className="nx-heading"><Title level={4}>主数据中心</Title></div>
+    <div className="nx-heading"><Title level={4}>{t('masterdata.title')}</Title></div>
     <Row gutter={[16, 12]} style={{ marginBottom: 16 }}>
-      {tabs.map(t => <Col span={24 / tabs.length} key={t.key}><StatCard label={`${t.label}总数`} value={t.total ?? '—'} /></Col>)}
+      {tabs.map((tab) => <Col span={24 / tabs.length} key={tab.key}><StatCard label={t('masterdata.tabTotal', { label: tab.label })} value={tab.total ?? '—'} /></Col>)}
     </Row>
     <Card size="small" className="nx-table"><Tabs items={tabs.map(({ key, label, children }) => ({ key, label, children }))} /></Card>
   </div>;
