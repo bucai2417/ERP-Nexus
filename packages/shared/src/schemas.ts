@@ -604,6 +604,7 @@ export const journalEntryCreateSchema = z.object({
 export type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
 
 export const accountingPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/, '期间格式为 YYYY-MM');
+export const fiscalYearSchema = z.string().regex(/^[1-9]\d{3}$/, '年度格式为 YYYY');
 export const accountingPeriodQuerySchema = z.object({
   year: z.coerce.number().int().min(1000).max(9999),
 });

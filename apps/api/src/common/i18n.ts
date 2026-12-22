@@ -25,6 +25,15 @@ export function currentLocale(): Locale {
 }
 
 const zh: Record<string, string> = {
+  'err.year.invalid': '年度格式为 YYYY',
+  'err.year.alreadyClosed': '{year} 年度已完成年结，不能重复年结',
+  'err.year.draftEntries': '{year} 年度存在未过账凭证，请先审核过账或删除草稿',
+  'err.year.periodNotClosed': '期间 {period} 未关账，不能年结',
+  'err.year.periodNotCarried': '期间 {period} 未完成损益结转，不能年结',
+  'err.year.noProfit': '{year} 年度本年利润余额为零，无需年结',
+  'err.year.notClosed': '{year} 年度尚未年结',
+  'err.year.periodNotOpen': '期间 {period} 未开放，不能反年结；请先反结账',
+  'err.year.accountMissing': '会计科目 {code} 不存在',
   'perm.platform:tenant:manage': '租户管理',
   'perm.platform:org:view': '组织查看',
   'perm.platform:org:manage': '组织管理',
@@ -578,6 +587,15 @@ const zh: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  'err.year.invalid': 'The year format must be YYYY',
+  'err.year.alreadyClosed': 'Year {year} is already closed and cannot be closed again',
+  'err.year.draftEntries': 'Year {year} has unposted entries; post or delete the drafts first',
+  'err.year.periodNotClosed': 'Period {period} is not closed, so the year cannot be closed',
+  'err.year.periodNotCarried': 'Period {period} has not been carried forward, so the year cannot be closed',
+  'err.year.noProfit': 'The current year profit balance for {year} is zero, so no year-end closing is needed',
+  'err.year.notClosed': 'Year {year} has not been closed',
+  'err.year.periodNotOpen': 'Period {period} is not open, so the year-end closing cannot be reversed; reopen it first',
+  'err.year.accountMissing': 'Account {code} does not exist',
   'perm.platform:tenant:manage': 'Tenant management',
   'perm.platform:org:view': 'View organization',
   'perm.platform:org:manage': 'Manage organization',

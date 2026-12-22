@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { accountingPeriodActionSchema, accountingPeriodQuerySchema, accountingPeriodSchema, PERMISSIONS } from '@nexus/shared';
+import { accountingPeriodActionSchema, accountingPeriodQuerySchema, accountingPeriodSchema, fiscalYearSchema, PERMISSIONS } from '@nexus/shared';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
@@ -52,5 +52,33 @@ export class AccountingPeriodController {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.ledgerService.reverseCarryForward(req.session!.tenantId, req.session!.userId,
       parseOrThrow(accountingPeriodSchema, period), reason, { requestId: req.id, clientIp: req.ip });
+  }
+}
+
+@ApiTags('finance')
+@Controller('finance/years')
+export class FiscalYearController {
+  constructor(private readonly ledgerService: LedgerService) {}
+
+  @Get(':year')
+  @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_VIEW)
+  getYearClosing(@Req() req: AuthenticatedRequest, @Param('year') year: string) {
+    return this.ledgerService.getYearClosing(req.session!.tenantId, parseOrThrow(fiscalYearSchema, year));
+  }
+
+  @Post(':year/close')
+  @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_MANAGE)
+  closeYear(@Req() req: AuthenticatedRequest, @Param('year') year: string) {
+    return this.ledgerService.closeYear(req.session!.tenantId, req.session!.userId,
+      req.session!.legalEntityId ?? null, parseOrThrow(fiscalYearSchema, year),
+      { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Post(':year/close/reverse')
+  @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_REOPEN)
+  reverseYearClose(@Req() req: AuthenticatedRequest, @Param('year') year: string, @Body() body: unknown) {
+    const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
+    return this.ledgerService.reverseYearClose(req.session!.tenantId, req.session!.userId,
+      parseOrThrow(fiscalYearSchema, year), reason, { requestId: req.id, clientIp: req.ip });
   }
 }

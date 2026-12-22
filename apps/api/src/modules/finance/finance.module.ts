@@ -3,11 +3,11 @@ import { FinanceController } from './finance.controller';
 import { FinanceService } from './finance.service';
 import { LedgerController } from './ledger.controller';
 import { LedgerService } from './ledger.service';
-import { AccountingPeriodController } from './accounting-period.controller';
+import { AccountingPeriodController, FiscalYearController } from './accounting-period.controller';
 import { AccountingPeriodService } from './accounting-period.service';
 
 @Module({
-  controllers: [FinanceController, LedgerController, AccountingPeriodController],
+  controllers: [FinanceController, LedgerController, AccountingPeriodController, FiscalYearController],
   providers: [FinanceService, LedgerService, AccountingPeriodService],
   exports: [FinanceService, LedgerService],
 })

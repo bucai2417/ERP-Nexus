@@ -2,16 +2,16 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { JournalEntryCreateInput, LedgerAccountCreateInput, JournalReverseInput } from '@nexus/shared';
-import { ERROR_CODES, journalReverseSchema, accountingPeriodSchema } from '@nexus/shared';
+import { ERROR_CODES, journalReverseSchema, accountingPeriodSchema, fiscalYearSchema } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation, parseOrThrow } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { accountingPeriod, journalEntry, journalLine, ledgerAccount, periodClosing } from '../../db/schema';
+import { accountingPeriod, journalEntry, journalLine, ledgerAccount, periodClosing, yearClosing } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
-import { ensureDefaultAccounts, CARRY_FORWARD_SOURCE, PROFIT_ACCOUNT_CODE } from './ledger-posting';
+import { ensureDefaultAccounts, CARRY_FORWARD_SOURCE, PROFIT_ACCOUNT_CODE, RETAINED_EARNINGS_CODE, YEAR_CLOSE_SOURCE } from './ledger-posting';
 import { assertOpenPeriod } from './accounting-period.service';
 import { t } from '../../common/i18n';
 
@@ -460,6 +460,172 @@ export class LedgerService {
         ...meta,
       });
       return { period, reversalId: reversal.id, voucherNo: reversal.voucherNo };
+    });
+  }
+
+  /** 查询年度是否已年结。 */
+  async getYearClosing(tenantId: string, year: string) {
+    parseOrThrow(fiscalYearSchema, year);
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [closing] = await tx.select().from(yearClosing)
+        .where(and(eq(yearClosing.tenantId, tenantId), eq(yearClosing.fiscalYear, year)));
+      return closing
+        ? { year, closed: true, entryId: closing.entryId, netProfit: closing.netProfit }
+        : { year, closed: false, entryId: null, netProfit: null };
+    });
+  }
+
+  /** 年结：把全年已过账的本年利润余额结转至未分配利润，每个会计年度仅一次。 */
+  async closeYear(tenantId: string, actorId: string, legalEntityId: string | null, year: string, meta: LedgerRequestMeta) {
+    parseOrThrow(fiscalYearSchema, year);
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [existing] = await tx.select().from(yearClosing)
+        .where(and(eq(yearClosing.tenantId, tenantId), eq(yearClosing.fiscalYear, year)));
+      if (existing) throw new ConflictException({
+        code: ERROR_CODES.CONFLICT_DUPLICATE,
+        message: t('err.year.alreadyClosed', { year }),
+      });
+      const [draft] = await tx.select({ id: journalEntry.id }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.status, 'DRAFT'),
+          sql`to_char(${journalEntry.voucherDate}, 'YYYY') = ${year}`)).limit(1);
+      if (draft) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: t('err.year.draftEntries', { year }),
+      });
+      // 有已过账凭证的期间必须已关账且已完成损益结转，否则本年利润余额不完整。
+      const periods = await tx
+        .select({ period: sql<string>`to_char(${journalEntry.voucherDate}, 'YYYY-MM')` })
+        .from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.status, 'POSTED'),
+          sql`to_char(${journalEntry.voucherDate}, 'YYYY') = ${year}`))
+        .groupBy(sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM')`)
+        .orderBy(sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM')`);
+      for (const { period } of periods) {
+        const [periodRow] = await tx.select().from(accountingPeriod)
+          .where(and(eq(accountingPeriod.tenantId, tenantId), eq(accountingPeriod.period, period)));
+        if (!periodRow || periodRow.status !== 'CLOSED') throw new BadRequestException({
+          code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
+          message: t('err.year.periodNotClosed', { period }),
+        });
+        const [closing] = await tx.select().from(periodClosing)
+          .where(and(eq(periodClosing.tenantId, tenantId), eq(periodClosing.period, period)));
+        if (!closing) throw new BadRequestException({
+          code: ERROR_CODES.VALIDATION_FAILED,
+          message: t('err.year.periodNotCarried', { period }),
+        });
+      }
+      const accounts = await ensureDefaultAccounts(tx, tenantId);
+      const profitAccountId = accounts.get(PROFIT_ACCOUNT_CODE);
+      const retainedAccountId = accounts.get(RETAINED_EARNINGS_CODE);
+      if (!profitAccountId) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: t('err.year.accountMissing', { code: PROFIT_ACCOUNT_CODE }),
+      });
+      if (!retainedAccountId) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: t('err.year.accountMissing', { code: RETAINED_EARNINGS_CODE }),
+      });
+      const [balance] = await tx
+        .select({
+          debit: sql<string>`coalesce(sum(${journalLine.debit}), 0)::text`,
+          credit: sql<string>`coalesce(sum(${journalLine.credit}), 0)::text`,
+        })
+        .from(journalLine)
+        .innerJoin(journalEntry, and(
+          eq(journalEntry.id, journalLine.entryId),
+          eq(journalEntry.tenantId, tenantId),
+          eq(journalEntry.status, 'POSTED'),
+        ))
+        .where(and(
+          eq(journalLine.tenantId, tenantId),
+          eq(journalLine.accountId, profitAccountId),
+          sql`to_char(${journalEntry.voucherDate}, 'YYYY') = ${year}`,
+        ));
+      const net = new Dec(balance.credit).minus(new Dec(balance.debit));
+      if (net.isZero()) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: t('err.year.noProfit', { year }),
+      });
+      const amount = net.abs().toFixed(6);
+      const profit = net.gt(0);
+      const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
+      const [entry] = await tx.insert(journalEntry).values({
+        tenantId,
+        legalEntityId,
+        voucherNo,
+        voucherDate: `${year}-12-31`,
+        description: `${year} 年度年结`,
+        sourceType: YEAR_CLOSE_SOURCE,
+        sourceNo: year,
+        status: 'POSTED',
+        totalDebit: amount,
+        totalCredit: amount,
+        createdBy: actorId,
+        reviewedAt: new Date(),
+        reviewedBy: actorId,
+      }).returning({ id: journalEntry.id });
+      await tx.insert(journalLine).values([
+        {
+          tenantId, entryId: entry.id, lineNo: 1, accountId: profitAccountId, summary: `${year} 年结`,
+          debit: profit ? amount : '0.000000', credit: profit ? '0.000000' : amount,
+        },
+        {
+          tenantId, entryId: entry.id, lineNo: 2, accountId: retainedAccountId, summary: `${year} 年结`,
+          debit: profit ? '0.000000' : amount, credit: profit ? amount : '0.000000',
+        },
+      ]);
+      await tx.insert(yearClosing).values({
+        tenantId, fiscalYear: year, entryId: entry.id, netProfit: net.toFixed(6), createdBy: actorId,
+      });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.year.close',
+        resourceType: 'fiscal_year',
+        resourceId: entry.id,
+        payload: { year, voucherNo, netProfit: net.toFixed(6) },
+        ...meta,
+      });
+      return { year, entryId: entry.id, voucherNo, netProfit: net.toFixed(6) };
+    });
+  }
+
+  /** 反年结：删除年结记录并生成反向凭证，仅在 12 月期间开放时允许。 */
+  async reverseYearClose(tenantId: string, actorId: string, year: string, reason: string, meta: LedgerRequestMeta) {
+    parseOrThrow(fiscalYearSchema, year);
+    return withTenant(this.database, tenantId, async (tx) => {
+      const period = `${year}-12`;
+      await tx.insert(accountingPeriod).values({ tenantId, period })
+        .onConflictDoNothing({ target: [accountingPeriod.tenantId, accountingPeriod.period] });
+      const [periodRow] = await tx.select().from(accountingPeriod)
+        .where(and(eq(accountingPeriod.tenantId, tenantId), eq(accountingPeriod.period, period))).for('update');
+      if (!periodRow || periodRow.status !== 'OPEN') throw new BadRequestException({
+        code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
+        message: t('err.year.periodNotOpen', { period }),
+      });
+      const [closing] = await tx.select().from(yearClosing)
+        .where(and(eq(yearClosing.tenantId, tenantId), eq(yearClosing.fiscalYear, year))).for('update');
+      if (!closing) throw new NotFoundException({
+        code: ERROR_CODES.SYSTEM_NOT_FOUND,
+        message: t('err.year.notClosed', { year }),
+      });
+      const [entry] = await tx.select().from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, closing.entryId)));
+      await tx.delete(yearClosing).where(eq(yearClosing.id, closing.id));
+      const reversal = await this.reverseEntryInTx(tx, tenantId, actorId, closing.entryId, {
+        voucherDate: entry.voucherDate,
+        reason: `年结反结转：${reason}`,
+      }, meta);
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.year.close.reverse',
+        resourceType: 'fiscal_year',
+        resourceId: closing.entryId,
+        payload: { year, reversalId: reversal.id, voucherNo: reversal.voucherNo, reason },
+        ...meta,
+      });
+      return { year, reversalId: reversal.id, voucherNo: reversal.voucherNo };
     });
   }
 

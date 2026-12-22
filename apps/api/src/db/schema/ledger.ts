@@ -84,6 +84,21 @@ export const journalLine = pgTable(
 );
 
 // 期末损益结转记录：每个期间至多一次，唯一约束同时承担幂等键职责。
+// 年结记录：每个会计年度至多一次，唯一约束同时承担幂等键职责。
+export const yearClosing = pgTable(
+  'year_closing',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    fiscalYear: varchar('fiscal_year', { length: 4 }).notNull(),
+    entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
+    netProfit: numeric('net_profit', { precision: 20, scale: 6 }).notNull().default('0'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_year_closing').on(t.tenantId, t.fiscalYear)],
+);
+
 export const periodClosing = pgTable(
   'period_closing',
   {

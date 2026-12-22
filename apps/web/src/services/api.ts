@@ -1164,6 +1164,15 @@ export const financeApi = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
+  yearClosing: (year: number) =>
+    apiFetch<{ year: string; closed: boolean; entryId: string | null; netProfit: string | null }>(`/finance/years/${year}`),
+  closeYear: (year: number) =>
+    apiFetch<{ year: string; entryId: string; voucherNo: string; netProfit: string }>(`/finance/years/${year}/close`, { method: 'POST', body: '{}' }),
+  reverseYearClose: (year: number, reason: string) =>
+    apiFetch<{ year: string; reversalId: string; voucherNo: string }>(`/finance/years/${year}/close/reverse`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
   trialBalance: (period?: string) => apiFetch<TrialBalanceResult>(`/finance/trial-balance${qs({ period })}`),
   balanceSheet: (period?: string) => apiFetch<BalanceSheetResult>(`/finance/reports/balance-sheet${qs({ period })}`),
   incomeStatement: (period?: string) => apiFetch<IncomeStatementResult>(`/finance/reports/income-statement${qs({ period })}`),

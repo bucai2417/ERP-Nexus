@@ -21,12 +21,15 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '2221': { name: '应交税费', type: 'LIABILITY' },
   '2241': { name: '其他应付款', type: 'LIABILITY' },
   '4103': { name: '本年利润', type: 'EQUITY' },
+  '4104': { name: '未分配利润', type: 'EQUITY' },
   '6001': { name: '主营业务收入', type: 'REVENUE' },
   '6602': { name: '管理费用', type: 'EXPENSE' },
 };
 
 export const CARRY_FORWARD_SOURCE = 'CARRY_FORWARD';
 export const PROFIT_ACCOUNT_CODE = '4103';
+export const RETAINED_EARNINGS_CODE = '4104';
+export const YEAR_CLOSE_SOURCE = 'YEAR_CLOSE';
 export const DEPRECIATION_EXPENSE_CODE = '6602';
 export const ACCUMULATED_DEPRECIATION_CODE = '1602';
 export const RAW_MATERIAL_CODE = '1403';

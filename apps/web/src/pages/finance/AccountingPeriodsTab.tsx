@@ -14,12 +14,15 @@ export function AccountingPeriodsTab() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [action, setAction] = useState<{ period: string; close: boolean }>();
   const [reversePeriod, setReversePeriod] = useState<string>();
+  const [reverseYearOpen, setReverseYearOpen] = useState(false);
+  const [yearForm] = Form.useForm<{ reason: string }>();
   const [form] = Form.useForm<{ reason: string }>();
   const [reverseForm] = Form.useForm<{ reason: string }>();
   const allowed = can(PERMISSIONS.FINANCE_PERIOD_VIEW);
   const canManage = can(PERMISSIONS.FINANCE_PERIOD_MANAGE);
   const canReopen = can(PERMISSIONS.FINANCE_PERIOD_REOPEN);
   const query = useQuery({ queryKey: ['finance', 'periods', year], queryFn: () => financeApi.periods(year), enabled: allowed });
+  const yearQuery = useQuery({ queryKey: ['finance', 'year-closing', year], queryFn: () => financeApi.yearClosing(year), enabled: allowed });
   const save = useMutation({
     mutationFn: ({ reason }: { reason: string }) => action!.close
       ? financeApi.closePeriod(action!.period, reason) : financeApi.reopenPeriod(action!.period, reason),
@@ -49,6 +52,24 @@ export function AccountingPeriodsTab() {
     },
     onError: err => message.error(err instanceof ApiError ? err.message : t('periods.reverseCarry.failed')),
   });
+  const closeYear = useMutation({
+    mutationFn: () => financeApi.closeYear(year),
+    onSuccess: async (result) => {
+      message.success(t('periods.yearClose.success', { year: result.year, no: result.voucherNo, profit: result.netProfit }));
+      await qc.invalidateQueries({ queryKey: ['finance'] });
+    },
+    onError: err => message.error(err instanceof ApiError ? err.message : t('periods.yearClose.failed')),
+  });
+  const reverseYear = useMutation({
+    mutationFn: (reason: string) => financeApi.reverseYearClose(year, reason),
+    onSuccess: async (result) => {
+      message.success(t('periods.yearClose.reverseSuccess', { year: result.year, no: result.voucherNo }));
+      setReverseYearOpen(false);
+      yearForm.resetFields();
+      await qc.invalidateQueries({ queryKey: ['finance'] });
+    },
+    onError: err => message.error(err instanceof ApiError ? err.message : t('periods.yearClose.reverseFailed')),
+  });
   if (me.isLoading) return null;
   if (!allowed) return <Result status="403" title={t('periods.noPermission')} />;
   const dateText = (value: string) => (value ? new Date(value).toLocaleString(locale) : '—');
@@ -59,6 +80,36 @@ export function AccountingPeriodsTab() {
       <InputNumber aria-label={t('periods.year')} min={1000} max={9999} precision={0} value={year} onChange={value => { if (value) setYear(value); }} />
       {query.isError && <Button onClick={() => void query.refetch()}>{t('periods.retry')}</Button>}
     </Space>
+    <Alert
+      type="warning"
+      showIcon
+      style={{ marginBottom: 12 }}
+      message={t('periods.yearClose.title')}
+      description={t('periods.yearClose.hint')}
+      action={
+        <Space>
+          <Tag color={yearQuery.data?.closed ? 'blue' : 'default'}>
+            {yearQuery.data?.closed
+              ? t('periods.yearClose.status.closed', { amount: yearQuery.data.netProfit ?? '—' })
+              : t('periods.yearClose.status.open')}
+          </Tag>
+          {!yearQuery.data?.closed && canManage && (
+            <Popconfirm
+              title={t('periods.yearClose.confirm', { year })}
+              description={t('periods.yearClose.confirmDesc')}
+              okText={t('periods.yearClose.action')}
+              cancelText={t('common.cancel')}
+              onConfirm={() => closeYear.mutate()}
+            >
+              <Button type="primary" loading={closeYear.isPending}>{t('periods.yearClose.action')}</Button>
+            </Popconfirm>
+          )}
+          {yearQuery.data?.closed && canReopen && (
+            <Button onClick={() => { yearForm.resetFields(); setReverseYearOpen(true); }}>{t('periods.yearClose.reverse')}</Button>
+          )}
+        </Space>
+      }
+    />
     <Table<AccountingPeriodItem> rowKey="period" size="small" pagination={false} loading={query.isFetching} dataSource={query.data?.items ?? []} columns={[
       { title: t('periods.column.period'), dataIndex: 'period' },
       { title: t('periods.column.status'), dataIndex: 'status', render: value => <Tag color={value === 'OPEN' ? 'green' : 'orange'}>{t(`periods.status.${value}`)}</Tag> },
@@ -113,6 +164,15 @@ export function AccountingPeriodsTab() {
       maskClosable={!reverseCarry.isPending} cancelButtonProps={{ disabled: reverseCarry.isPending }} destroyOnHidden>
       <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('periods.reverseCarry.notice')} />
       <Form form={reverseForm} layout="vertical" disabled={reverseCarry.isPending}>
+        <Form.Item label={t('periods.reason')} name="reason" rules={[{ required: true, whitespace: true, message: t('periods.reasonRequired') }]}><Input.TextArea maxLength={500} rows={3} /></Form.Item>
+      </Form>
+    </Modal>
+    <Modal open={reverseYearOpen} title={t('periods.yearClose.reverseConfirm', { year })} okText={t('periods.yearClose.ok')} cancelText={t('common.cancel')}
+      onOk={() => yearForm.validateFields().then(values => reverseYear.mutate(values.reason))}
+      onCancel={() => setReverseYearOpen(false)} confirmLoading={reverseYear.isPending} closable={!reverseYear.isPending}
+      maskClosable={!reverseYear.isPending} cancelButtonProps={{ disabled: reverseYear.isPending }} destroyOnHidden>
+      <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('periods.yearClose.reverseDesc')} />
+      <Form form={yearForm} layout="vertical" disabled={reverseYear.isPending}>
         <Form.Item label={t('periods.reason')} name="reason" rules={[{ required: true, whitespace: true, message: t('periods.reasonRequired') }]}><Input.TextArea maxLength={500} rows={3} /></Form.Item>
       </Form>
     </Modal>

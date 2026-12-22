@@ -305,6 +305,9 @@ register('post finance/periods/{period}/close', periodOut, shared.accountingPeri
 register('post finance/periods/{period}/reopen', periodOut, shared.accountingPeriodActionSchema);
 register('post finance/periods/{period}/carry-forward', carryForwardOut);
 register('post finance/periods/{period}/carry-forward/reverse', z.object({ period: str, reversalId: id, voucherNo: str }), shared.accountingPeriodActionSchema);
+register('get finance/years/{year}', z.object({ year: str, closed: z.boolean(), entryId: nullable, netProfit: nullable }));
+register('post finance/years/{year}/close', z.object({ year: str, entryId: id, voucherNo: str, netProfit: str }));
+register('post finance/years/{year}/close/reverse', z.object({ year: str, reversalId: id, voucherNo: str }), shared.accountingPeriodActionSchema);
 register('get finance/accounts', z.array(ledgerAccountOut));
 register('post finance/accounts', ledgerAccountOut, shared.ledgerAccountCreateSchema);
 register('get finance/journal-entries', page(journalEntryOut), undefined, [...list, 'sourceType', 'status']);
