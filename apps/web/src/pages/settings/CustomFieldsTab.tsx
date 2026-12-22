@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +24,7 @@ function DefinitionModal({
   onClose: () => void;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const fieldType = Form.useWatch('fieldType', form) ?? row?.fieldType ?? 'TEXT';
@@ -44,19 +46,19 @@ function DefinitionModal({
         : customFieldApi.createDefinition({ objectType, fieldCode: values.fieldCode, ...body });
     },
     onSuccess: async () => {
-      message.success(row ? '自定义字段已更新' : '自定义字段已创建');
+      message.success(row ? t('cf.updated') : t('cf.created'));
       await qc.invalidateQueries({ queryKey: ['customfields'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('cf.saveFailed')),
   });
 
   return (
     <Modal
       open
-      title={row ? `编辑自定义字段 · ${row.fieldCode}` : `新建自定义字段（${CUSTOM_FIELD_OBJECT_LABEL[objectType]}）`}
+      title={row ? t('cf.modalEdit', { code: row.fieldCode }) : t('cf.modalNew', { object: CUSTOM_FIELD_OBJECT_LABEL[objectType] })}
       width={560}
-      okText="保存"
+      okText={t('cf.ok')}
       confirmLoading={save.isPending}
       onOk={form.submit}
       onCancel={onClose}
@@ -83,40 +85,40 @@ function DefinitionModal({
         <Space style={{ width: '100%' }} size={12} align="start">
           <Form.Item
             name="fieldCode"
-            label="字段编码"
+            label={t('cf.code')}
             style={{ width: 200 }}
             rules={[
-              { required: true, message: '必填' },
-              { pattern: /^[A-Za-z][A-Za-z0-9_]{0,29}$/, message: '字母开头，可含字母数字下划线' },
+              { required: true, message: t('cf.required') },
+              { pattern: /^[A-Za-z][A-Za-z0-9_]{0,29}$/, message: t('cf.codePattern') },
             ]}
-            extra={row ? '编码不可修改' : '用于接口与存储，创建后不可改'}
+            extra={row ? t('cf.codeExtraEdit') : t('cf.codeExtraNew')}
           >
-            <Input disabled={Boolean(row)} maxLength={30} placeholder="如 industry" />
+            <Input disabled={Boolean(row)} maxLength={30} placeholder={t('cf.codePlaceholder')} />
           </Form.Item>
-          <Form.Item name="fieldName" label="字段名称" style={{ flex: 1 }} rules={[{ required: true, whitespace: true, message: '必填' }]}>
-            <Input maxLength={50} placeholder="如 所属行业" />
+          <Form.Item name="fieldName" label={t('cf.name')} style={{ flex: 1 }} rules={[{ required: true, whitespace: true, message: t('cf.required') }]}>
+            <Input maxLength={50} placeholder={t('cf.namePlaceholder')} />
           </Form.Item>
         </Space>
         <Space style={{ width: '100%' }} size={12} align="start">
-          <Form.Item name="fieldType" label="字段类型" style={{ width: 160 }}>
+          <Form.Item name="fieldType" label={t('cf.type')} style={{ width: 160 }}>
             <Select options={FIELD_TYPES.map((t) => ({ value: t, label: CUSTOM_FIELD_TYPE_LABEL[t] }))} />
           </Form.Item>
-          <Form.Item name="sortOrder" label="排序" style={{ width: 100 }}>
+          <Form.Item name="sortOrder" label={t('cf.sort')} style={{ width: 100 }}>
             <InputNumber min={0} max={9999} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="required" label="必填" valuePropName="checked">
+          <Form.Item name="required" label={t('cf.requiredLabel')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="enabled" label="启用" valuePropName="checked">
+          <Form.Item name="enabled" label={t('cf.enabled')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Space>
         {fieldType === 'SELECT' && (
           <Form.Item
             name="options"
-            label="下拉选项"
-            rules={[{ required: true, message: '请填写至少 2 个选项' }]}
-            extra="每行或逗号分隔一项，至少 2 项"
+            label={t('cf.options')}
+            rules={[{ required: true, message: t('cf.optionsRequired') }]}
+            extra={t('cf.optionsExtra')}
           >
             <Input.TextArea rows={4} placeholder={'A\nB\nC'} />
           </Form.Item>
@@ -128,6 +130,7 @@ function DefinitionModal({
 
 export function CustomFieldsTab() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [objectType, setObjectType] = useState<CustomFieldObjectType>('customer');
   const [editor, setEditor] = useState<CustomFieldDefinition | null | undefined>(undefined);
@@ -138,10 +141,10 @@ export function CustomFieldsTab() {
   const remove = useMutation({
     mutationFn: (id: string) => customFieldApi.deleteDefinition(id),
     onSuccess: async () => {
-      message.success('自定义字段已删除');
+      message.success(t('cf.deleted'));
       await qc.invalidateQueries({ queryKey: ['customfields'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('cf.deleteFailed')),
   });
 
   return (
@@ -154,11 +157,11 @@ export function CustomFieldsTab() {
           options={OBJECT_TYPES.map((t) => ({ value: t, label: CUSTOM_FIELD_OBJECT_LABEL[t] }))}
         />
         <Typography.Text type="secondary">
-          为对象扩展自定义字段：定义后在主数据的编辑表单中动态出现，值随对象保存并记入变更历史。
+          {t('cf.hint')}
         </Typography.Text>
         <div style={{ flex: 1 }} />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditor(null)}>
-          新建字段
+          {t('cf.newField')}
         </Button>
       </div>
       <Table<CustomFieldDefinition>
@@ -167,44 +170,44 @@ export function CustomFieldsTab() {
         loading={defs.isLoading}
         dataSource={defs.data?.items ?? []}
         pagination={false}
-        locale={{ emptyText: '该对象暂无自定义字段' }}
+        locale={{ emptyText: t('cf.empty') }}
         columns={[
-          { title: '字段编码', dataIndex: 'fieldCode', width: 140 },
-          { title: '字段名称', dataIndex: 'fieldName' },
-          { title: '类型', dataIndex: 'fieldType', width: 90, render: (v: CustomFieldValueType) => CUSTOM_FIELD_TYPE_LABEL[v] ?? v },
+          { title: t('cf.column.code'), dataIndex: 'fieldCode', width: 140 },
+          { title: t('cf.column.name'), dataIndex: 'fieldName' },
+          { title: t('cf.column.type'), dataIndex: 'fieldType', width: 90, render: (v: CustomFieldValueType) => CUSTOM_FIELD_TYPE_LABEL[v] ?? v },
           {
-            title: '必填',
+            title: t('cf.column.required'),
             dataIndex: 'required',
             width: 70,
-            render: (v: boolean) => (v ? <Tag color="orange">必填</Tag> : '—'),
+            render: (v: boolean) => (v ? <Tag color="orange">{t('cf.required')}</Tag> : '—'),
           },
           {
-            title: '选项',
+            title: t('cf.column.options'),
             dataIndex: 'options',
             render: (v: string[] | null) => (v && v.length ? v.join(' / ') : '—'),
           },
-          { title: '排序', dataIndex: 'sortOrder', width: 64, align: 'right' },
+          { title: t('cf.column.sort'), dataIndex: 'sortOrder', width: 64, align: 'right' },
           {
-            title: '状态',
+            title: t('cf.column.status'),
             dataIndex: 'enabled',
             width: 80,
             render: (v: boolean) => (
               <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[v ? 'success' : 'neutral'] }}>
-                {v ? '启用' : '停用'}
+                {t(v ? 'cf.statusActive' : 'cf.statusDisabled')}
               </Tag>
             ),
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 130,
             render: (_, r) => (
               <Space size={0}>
                 <Button size="small" type="link" onClick={() => setEditor(r)}>
-                  编辑
+                  {t('cf.edit')}
                 </Button>
-                <Popconfirm title={`确认删除字段 ${r.fieldName}？`} okText="删除" onConfirm={() => remove.mutate(r.id)}>
+                <Popconfirm title={t('cf.deleteConfirm', { name: r.fieldName })} okText={t('cf.delete')} onConfirm={() => remove.mutate(r.id)}>
                   <Button size="small" type="link" danger>
-                    删除
+                    {t('cf.delete')}
                   </Button>
                 </Popconfirm>
               </Space>

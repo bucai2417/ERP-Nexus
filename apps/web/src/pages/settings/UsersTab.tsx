@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Input, Modal, Select, Table, Tag } from 'antd';
@@ -23,6 +24,7 @@ interface EditForm {
 
 export function UsersTab() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -52,23 +54,23 @@ export function UsersTab() {
   const createMutation = useMutation({
     mutationFn: identityApi.createUser,
     onSuccess: async () => {
-      message.success('用户已创建');
+      message.success(t('users.created'));
       setCreateOpen(false);
       createForm.resetFields();
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('users.createFailed')),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
       identityApi.updateUser(id, body),
     onSuccess: async () => {
-      message.success('用户已更新');
+      message.success(t('users.updated'));
       setEditing(null);
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '更新失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('users.updateFailed')),
   });
 
   const roleOptions = (roles.data ?? []).map((r) => ({
@@ -90,7 +92,7 @@ export function UsersTab() {
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input.Search
-          placeholder="搜索登录名 / 姓名"
+          placeholder={t('users.search')}
           allowClear
           style={{ width: 260 }}
           onSearch={(v) => {
@@ -107,7 +109,7 @@ export function UsersTab() {
             setCreateOpen(true);
           }}
         >
-          新建用户
+          {t('users.new')}
         </Button>
       </div>
 
@@ -120,23 +122,23 @@ export function UsersTab() {
           current: page,
           pageSize: 20,
           total: users.data?.total ?? 0,
-          showTotal: (t) => `共 ${t} 条`,
+          showTotal: (n) => t('common.total', { n }),
           onChange: setPage,
         }}
         columns={[
-          { title: '登录名', dataIndex: 'loginName', width: 140 },
-          { title: '姓名', dataIndex: 'displayName', width: 140 },
-          { title: '部门', dataIndex: 'orgUnitName', width: 140, render: (v: string | null) => v ?? '—' },
-          { title: '邮箱', dataIndex: 'email', render: (v: string | null) => v ?? '—' },
+          { title: t('users.column.loginName'), dataIndex: 'loginName', width: 140 },
+          { title: t('users.column.displayName'), dataIndex: 'displayName', width: 140 },
+          { title: t('users.column.department'), dataIndex: 'orgUnitName', width: 140, render: (v: string | null) => v ?? '—' },
+          { title: t('users.column.email'), dataIndex: 'email', render: (v: string | null) => v ?? '—' },
           {
-            title: '角色',
+            title: t('users.column.roles'),
             dataIndex: 'roles',
             width: 200,
             render: (rs: UserItem['roles']) =>
               rs.length > 0 ? rs.map((r) => <Tag key={r.id}>{r.name}</Tag>) : '—',
           },
           {
-            title: '状态',
+            title: t('users.column.status'),
             dataIndex: 'accountStatus',
             width: 90,
             render: (s: string) => (
@@ -146,17 +148,17 @@ export function UsersTab() {
             ),
           },
           {
-            title: '最后登录',
+            title: t('users.column.lastLogin'),
             dataIndex: 'lastLoginAt',
             width: 170,
             render: (v: string | null) => (v ? new Date(v).toLocaleString('zh-CN') : '—'),
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 90,
             render: (_, record) => (
               <Button type="link" size="small" onClick={() => openEdit(record)}>
-                编辑
+                {t('users.edit')}
               </Button>
             ),
           },
@@ -164,7 +166,7 @@ export function UsersTab() {
       />
 
       <Modal
-        title="新建用户"
+        title={t('users.modalNew')}
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => createForm.submit()}
@@ -186,33 +188,33 @@ export function UsersTab() {
             })
           }
         >
-          <Form.Item label="登录名" name="loginName" rules={[{ required: true, message: '请输入登录名' }]}>
+          <Form.Item label={t('users.column.loginName')} name="loginName" rules={[{ required: true, message: t('users.loginNameRequired') }]}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item label="姓名" name="displayName" rules={[{ required: true, message: '请输入姓名' }]}>
+          <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true, message: t('users.displayNameRequired') }]}>
             <Input maxLength={100} />
           </Form.Item>
-          <Form.Item label="邮箱" name="email" rules={[{ type: 'email', message: '邮箱格式不正确' }]}>
+          <Form.Item label={t('users.column.email')} name="email" rules={[{ type: 'email', message: t('users.emailInvalid') }]}>
             <Input maxLength={200} />
           </Form.Item>
           <Form.Item
-            label="初始密码"
+            label={t('users.initialPassword')}
             name="password"
-            rules={[{ required: true, min: 8, message: '至少 8 位' }]}
+            rules={[{ required: true, min: 8, message: t('users.passwordMin') }]}
           >
             <Input.Password />
           </Form.Item>
-          <Form.Item label="角色" name="roleIds">
-            <Select mode="multiple" options={roleOptions} placeholder="选择角色" />
+          <Form.Item label={t('users.roles')} name="roleIds">
+            <Select mode="multiple" options={roleOptions} placeholder={t('users.rolesPlaceholder')} />
           </Form.Item>
-          <Form.Item label="部门" name="orgUnitId" extra="用于部门数据范围（角色数据范围设为“本部门/本部门及下级”时生效）">
-            <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder="选择所属部门" loading={orgUnits.isLoading} />
+          <Form.Item label={t('users.department')} name="orgUnitId" extra={t('users.departmentExtra')}>
+            <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder={t('users.departmentPlaceholder')} loading={orgUnits.isLoading} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`编辑用户：${editing?.loginName ?? ''}`}
+        title={t('users.modalEdit', { name: editing?.loginName ?? '' })}
         open={!!editing}
         onCancel={() => setEditing(null)}
         onOk={() => editForm.submit()}
@@ -235,22 +237,22 @@ export function UsersTab() {
             })
           }
         >
-          <Form.Item label="姓名" name="displayName" rules={[{ required: true }]}>
+          <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true }]}>
             <Input maxLength={100} />
           </Form.Item>
-          <Form.Item label="账号状态" name="accountStatus" rules={[{ required: true }]}>
+          <Form.Item label={t('users.accountStatus')} name="accountStatus" rules={[{ required: true }]}>
             <Select
               options={[
-                { value: 'ACTIVE', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ACTIVE', label: t('users.statusActive') },
+                { value: 'DISABLED', label: t('users.statusDisabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item label="角色" name="roleIds">
-            <Select mode="multiple" options={roleOptions} placeholder="选择角色" />
+          <Form.Item label={t('users.roles')} name="roleIds">
+            <Select mode="multiple" options={roleOptions} placeholder={t('users.rolesPlaceholder')} />
           </Form.Item>
-          <Form.Item label="部门" name="orgUnitId">
-            <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder="选择所属部门" loading={orgUnits.isLoading} />
+          <Form.Item label={t('users.department')} name="orgUnitId">
+            <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder={t('users.departmentPlaceholder')} loading={orgUnits.isLoading} />
           </Form.Item>
         </Form>
       </Modal>

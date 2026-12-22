@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Input, Modal, Select, Space, Table, Tag } from 'antd';
@@ -15,6 +16,7 @@ interface UnitForm {
 
 export function OrgTab() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -31,22 +33,22 @@ export function OrgTab() {
   const createMutation = useMutation({
     mutationFn: orgApi.createUnit,
     onSuccess: async () => {
-      message.success('组织已创建');
+      message.success(t('org.created'));
       setModalOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['org-units'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.createFailed')),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
       orgApi.updateUnit(id, body),
     onSuccess: async () => {
-      message.success('组织已更新');
+      message.success(t('org.updated'));
       setModalOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['org-units'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '更新失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.updateFailed')),
   });
 
   const openCreate = () => {
@@ -96,7 +98,7 @@ export function OrgTab() {
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input.Search
-          placeholder="搜索组织编码 / 名称"
+          placeholder={t('org.search')}
           allowClear
           style={{ width: 260 }}
           onSearch={(v) => {
@@ -106,7 +108,7 @@ export function OrgTab() {
         />
         <div style={{ flex: 1 }} />
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          新建组织
+          {t('org.new')}
         </Button>
       </div>
 
@@ -119,36 +121,36 @@ export function OrgTab() {
           current: page,
           pageSize: 20,
           total: units.data?.total ?? 0,
-          showTotal: (t) => `共 ${t} 条`,
+          showTotal: (n) => t('common.total', { n }),
           onChange: setPage,
         }}
         columns={[
-          { title: '组织编码', dataIndex: 'orgCode', width: 140 },
-          { title: '组织名称', dataIndex: 'orgName' },
+          { title: t('org.column.code'), dataIndex: 'orgCode', width: 140 },
+          { title: t('org.column.name'), dataIndex: 'orgName' },
           {
-            title: '类型',
+            title: t('org.column.type'),
             dataIndex: 'orgType',
             width: 100,
             render: (t: OrgType) => <Tag>{ORG_TYPE_LABEL[t] ?? t}</Tag>,
           },
           {
-            title: '法人',
+            title: t('org.column.legalEntity'),
             dataIndex: 'legalEntityId',
             width: 200,
             render: (id: string | null) => (id ? (entityNameById.get(id) ?? id) : '—'),
           },
           {
-            title: '状态',
+            title: t('org.column.status'),
             dataIndex: 'status',
             width: 90,
-            render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{s === 'ACTIVE' ? '启用' : '停用'}</Tag>,
+            render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{t(s === 'ACTIVE' ? 'org.statusActive' : 'org.statusDisabled')}</Tag>,
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 90,
             render: (_, record) => (
               <Button type="link" size="small" onClick={() => openEdit(record)}>
-                编辑
+                {t('org.edit')}
               </Button>
             ),
           },
@@ -159,26 +161,26 @@ export function OrgTab() {
         <Table
           size="small"
           rowKey="id"
-          title={() => <span style={{ fontWeight: 500 }}>法人主体</span>}
+          title={() => <span style={{ fontWeight: 500 }}>{t('org.legalEntities')}</span>}
           loading={legalEntities.isLoading}
           dataSource={legalEntities.data ?? []}
           pagination={false}
           columns={[
-            { title: '编码', dataIndex: 'entityCode', width: 140 },
-            { title: '名称', dataIndex: 'entityName' },
-            { title: '本位币', dataIndex: 'baseCurrency', width: 100 },
+            { title: t('org.entity.code'), dataIndex: 'entityCode', width: 140 },
+            { title: t('org.entity.name'), dataIndex: 'entityName' },
+            { title: t('org.entity.baseCurrency'), dataIndex: 'baseCurrency', width: 100 },
             {
-              title: '状态',
+              title: t('org.column.status'),
               dataIndex: 'status',
               width: 90,
-              render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{s === 'ACTIVE' ? '启用' : '停用'}</Tag>,
+              render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{t(s === 'ACTIVE' ? 'org.statusActive' : 'org.statusDisabled')}</Tag>,
             },
           ]}
         />
       </div>
 
       <Modal
-        title={editing ? '编辑组织' : '新建组织'}
+        title={editing ? t('org.modalEdit') : t('org.modalNew')}
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={submit}
@@ -186,30 +188,30 @@ export function OrgTab() {
         destroyOnHidden
       >
         <Form<UnitForm> form={form} layout="vertical" initialValues={{ orgType: ORG_TYPES.DEPARTMENT }}>
-          <Form.Item label="组织编码" name="orgCode" rules={[{ required: true, message: '请输入组织编码' }]}>
+          <Form.Item label={t('org.column.code')} name="orgCode" rules={[{ required: true, message: t('org.codeRequired') }]}>
             <Input maxLength={50} disabled={!!editing} />
           </Form.Item>
-          <Form.Item label="组织名称" name="orgName" rules={[{ required: true, message: '请输入组织名称' }]}>
+          <Form.Item label={t('org.column.name')} name="orgName" rules={[{ required: true, message: t('org.nameRequired') }]}>
             <Input maxLength={200} />
           </Form.Item>
-          <Form.Item label="类型" name="orgType" rules={[{ required: true }]}>
+          <Form.Item label={t('org.column.type')} name="orgType" rules={[{ required: true }]}>
             <Select
               options={Object.values(ORG_TYPES).map((t) => ({ value: t, label: ORG_TYPE_LABEL[t] }))}
             />
           </Form.Item>
-          <Form.Item label="上级组织" name="parentId">
+          <Form.Item label={t('org.parent')} name="parentId">
             <Select
               allowClear
-              placeholder="（无）"
+              placeholder={t('org.parentNone')}
               options={(units.data?.items ?? [])
                 .filter((u) => u.id !== editing?.id)
                 .map((u) => ({ value: u.id, label: `${u.orgCode} ${u.orgName}` }))}
             />
           </Form.Item>
-          <Form.Item label="所属法人" name="legalEntityId">
+          <Form.Item label={t('org.legalEntity')} name="legalEntityId">
             <Select
               allowClear
-              placeholder="（集团共享）"
+              placeholder={t('org.legalEntityShared')}
               options={(legalEntities.data ?? []).map((e) => ({
                 value: e.id,
                 label: `${e.entityCode} ${e.entityName}`,
