@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import {
   ArrowRightOutlined,
   AuditOutlined,
@@ -53,6 +54,7 @@ interface QuickLink {
 }
 
 function ProgressRing({ percent }: { percent: number }) {
+  const { t } = useI18n();
   const size = 148;
   const stroke = 11;
   const radius = (size - stroke) / 2;
@@ -77,23 +79,25 @@ function ProgressRing({ percent }: { percent: number }) {
       </svg>
       <div className="nx-onboarding-ring-center">
         <span className="nx-onboarding-ring-value">{clamped}%</span>
-        <span className="nx-onboarding-ring-label">已完成</span>
+        <span className="nx-onboarding-ring-label">{t('onb.done')}</span>
       </div>
     </div>
   );
 }
 
 function StateTag({ state }: { state: 'done' | 'current' | 'pending' }) {
+  const { t } = useI18n();
   if (state === 'done') {
-    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.success }}>已完成</Tag>;
+    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.success }}>{t('onb.done')}</Tag>;
   }
   if (state === 'current') {
-    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.info }}>进行中</Tag>;
+    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.info }}>{t('onb.inProgress')}</Tag>;
   }
-  return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>待完成</Tag>;
+  return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>{t('onb.pending')}</Tag>;
 }
 
 export function OnboardingPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { me, can, canAny } = usePermissions();
@@ -213,16 +217,16 @@ export function OnboardingPage() {
     const checks: OnboardingCheck[] = [];
     if (canOrgView) {
       const count = legalEntities.data?.length ?? 0;
-      checks.push({ key: 'legal-entity', label: `法人主体 ${count}`, done: count > 0 });
+      checks.push({ key: 'legal-entity', label: t('onb.check.legalEntity', { n: count }), done: count > 0 });
     }
     const unitCount = orgUnits.data?.total ?? 0;
-    checks.push({ key: 'org-unit', label: `组织单元 ${unitCount}`, done: unitCount > 0 });
+    checks.push({ key: 'org-unit', label: t('onb.check.orgUnit', { n: unitCount }), done: unitCount > 0 });
     steps.push({
       key: 'org',
-      title: '完善企业设置',
-      description: '维护法人主体与组织单元，作为单据归属与数据范围的基础。',
+      title: t('onb.step.org.title'),
+      description: t('onb.step.org.desc'),
       route: '/settings',
-      actionLabel: '前往设置',
+      actionLabel: t('onb.step.org.action'),
       checks,
     });
   }
@@ -231,23 +235,23 @@ export function OnboardingPage() {
     const checks: OnboardingCheck[] = [];
     if (canCustomer) {
       const count = customers.data?.total ?? 0;
-      checks.push({ key: 'customers', label: `客户 ${count}`, done: count > 0 });
+      checks.push({ key: 'customers', label: t('onb.check.customers', { n: count }), done: count > 0 });
     }
     if (canSupplier) {
       const count = suppliers.data?.total ?? 0;
-      checks.push({ key: 'suppliers', label: `供应商 ${count}`, done: count > 0 });
+      checks.push({ key: 'suppliers', label: t('onb.check.suppliers', { n: count }), done: count > 0 });
     }
     if (canMaterial) {
       const count = materials.data?.total ?? 0;
-      checks.push({ key: 'materials', label: `物料 ${count}`, done: count > 0 });
+      checks.push({ key: 'materials', label: t('onb.check.materials', { n: count }), done: count > 0 });
     }
     if (checks.length > 0) {
       steps.push({
         key: 'masterdata',
-        title: '维护主数据',
-        description: '录入客户、供应商与物料档案，支持批量导入。',
+        title: t('onb.step.masterdata.title'),
+        description: t('onb.step.masterdata.desc'),
         route: '/masterdata',
-        actionLabel: '前往维护',
+        actionLabel: t('onb.step.masterdata.action'),
         checks,
       });
     }
@@ -258,13 +262,13 @@ export function OnboardingPage() {
     const balanceCount = inventorySummary.data?.balanceCount ?? 0;
     steps.push({
       key: 'inventory',
-      title: '仓库与期初库存',
-      description: '建立仓库并录入期初库存或库存流水，开启库存台账。',
+      title: t('onb.step.inventory.title'),
+      description: t('onb.step.inventory.desc'),
       route: '/inventory',
-      actionLabel: '前往库存',
+      actionLabel: t('onb.step.inventory.action'),
       checks: [
-        { key: 'warehouses', label: `仓库 ${warehouseCount}`, done: warehouseCount > 0 },
-        { key: 'balances', label: `库存余额 ${balanceCount}`, done: balanceCount > 0 },
+        { key: 'warehouses', label: t('onb.check.warehouses', { n: warehouseCount }), done: warehouseCount > 0 },
+        { key: 'balances', label: t('onb.check.balances', { n: balanceCount }), done: balanceCount > 0 },
       ],
     });
   }
@@ -274,13 +278,13 @@ export function OnboardingPage() {
     const entryCount = journalEntries.data?.total ?? 0;
     steps.push({
       key: 'finance',
-      title: '会计科目与期间',
-      description: '确认会计科目表，并生成首张总账凭证（业务自动记账或手工录入）。',
+      title: t('onb.step.finance.title'),
+      description: t('onb.step.finance.desc'),
       route: '/finance',
-      actionLabel: '前往财务',
+      actionLabel: t('onb.step.finance.action'),
       checks: [
-        { key: 'accounts', label: `会计科目 ${accountCount}`, done: accountCount > 0 },
-        { key: 'journal-entries', label: `总账凭证 ${entryCount}`, done: entryCount > 0 },
+        { key: 'accounts', label: t('onb.check.accounts', { n: accountCount }), done: accountCount > 0 },
+        { key: 'journal-entries', label: t('onb.check.journalEntries', { n: entryCount }), done: entryCount > 0 },
       ],
     });
   }
@@ -291,14 +295,14 @@ export function OnboardingPage() {
       defs.some((d) => d.businessType === type && d.publishedVersionNo != null);
     steps.push({
       key: 'workflow',
-      title: '发布审批流程',
-      description: '发布销售订单、采购订单与费用报销审批流程，让大额与异常单据自动流转。',
+      title: t('onb.step.workflow.title'),
+      description: t('onb.step.workflow.desc'),
       route: '/workflow',
-      actionLabel: '前往审批中心',
+      actionLabel: t('onb.step.workflow.action'),
       checks: [
-        { key: 'sales-flow', label: '销售订单审批流程', done: published('SALES_ORDER') },
-        { key: 'purchase-flow', label: '采购订单审批流程', done: published('PURCHASE_ORDER') },
-        { key: 'expense-flow', label: '费用报销审批流程', done: published('EXPENSE_CLAIM') },
+        { key: 'sales-flow', label: t('onb.check.salesFlow'), done: published('SALES_ORDER') },
+        { key: 'purchase-flow', label: t('onb.check.purchaseFlow'), done: published('PURCHASE_ORDER') },
+        { key: 'expense-flow', label: t('onb.check.expenseFlow'), done: published('EXPENSE_CLAIM') },
       ],
     });
   }
@@ -307,18 +311,18 @@ export function OnboardingPage() {
     const checks: OnboardingCheck[] = [];
     if (canUserManage) {
       const count = users.data?.total ?? 0;
-      checks.push({ key: 'users', label: `成员账号 ${count}`, done: count >= 2 });
+      checks.push({ key: 'users', label: t('onb.check.users', { n: count }), done: count >= 2 });
     }
     if (canRoleManage) {
       const count = roles.data?.length ?? 0;
-      checks.push({ key: 'roles', label: `角色 ${count}`, done: count > 0 });
+      checks.push({ key: 'roles', label: t('onb.check.roles', { n: count }), done: count > 0 });
     }
     steps.push({
       key: 'members',
-      title: '成员与角色',
-      description: '至少建立 2 个账号并配置角色，满足审批自审拦截与职责分离要求。',
+      title: t('onb.step.identity.title'),
+      description: t('onb.step.identity.desc'),
       route: '/settings',
-      actionLabel: '前往成员管理',
+      actionLabel: t('onb.step.identity.action'),
       checks,
     });
   }
@@ -327,18 +331,18 @@ export function OnboardingPage() {
     const checks: OnboardingCheck[] = [];
     if (canSales) {
       const count = salesOrders.data?.total ?? 0;
-      checks.push({ key: 'sales-orders', label: `销售订单 ${count}`, done: count > 0 });
+      checks.push({ key: 'sales-orders', label: t('onb.check.salesOrders', { n: count }), done: count > 0 });
     }
     if (canPurchase) {
       const count = purchaseOrders.data?.total ?? 0;
-      checks.push({ key: 'purchase-orders', label: `采购订单 ${count}`, done: count > 0 });
+      checks.push({ key: 'purchase-orders', label: t('onb.check.purchaseOrders', { n: count }), done: count > 0 });
     }
     steps.push({
       key: 'business',
-      title: '开始第一笔业务',
-      description: '创建销售或采购订单，跑通制单、审批、收发货与收付款的完整闭环。',
+      title: t('onb.step.business.title'),
+      description: t('onb.step.business.desc'),
       route: canSales ? '/sales/orders' : '/purchase/orders',
-      actionLabel: '创建订单',
+      actionLabel: t('onb.step.business.action'),
       checks,
     });
   }
@@ -356,36 +360,36 @@ export function OnboardingPage() {
   const quickLinks: QuickLink[] = [
     {
       key: 'masterdata',
-      label: '主数据维护',
-      hint: '客户 / 供应商 / 物料',
+      label: t('onb.link.masterdata'),
+      hint: t('onb.link.masterdataHint'),
       icon: <ProfileOutlined />,
       route: '/masterdata',
     },
     {
       key: 'inventory',
-      label: '仓库与库存',
-      hint: '仓库 / 期初 / 库存流水',
+      label: t('onb.link.inventory'),
+      hint: t('onb.link.inventoryHint'),
       icon: <InboxOutlined />,
       route: '/inventory',
     },
     {
       key: 'finance',
-      label: '财务与总账',
-      hint: '科目 / 凭证 / 会计期间',
+      label: t('onb.link.finance'),
+      hint: t('onb.link.financeHint'),
       icon: <DollarOutlined />,
       route: '/finance',
     },
     {
       key: 'workflow',
-      label: '审批流程',
-      hint: '流程定义 / 发布 / 待办',
+      label: t('onb.link.workflow'),
+      hint: t('onb.link.workflowHint'),
       icon: <AuditOutlined />,
       route: '/workflow',
     },
     {
       key: 'settings',
-      label: '系统设置',
-      hint: '组织 / 成员 / 角色权限',
+      label: t('onb.link.settings'),
+      hint: t('onb.link.settingsHint'),
       icon: <SettingOutlined />,
       route: '/settings',
     },
@@ -415,14 +419,14 @@ export function OnboardingPage() {
       <div className="nx-heading" style={{ alignItems: 'flex-end' }}>
         <div>
           <Title level={3} style={{ margin: 0, fontWeight: 700, letterSpacing: -0.5 }}>
-            新租户初始化向导
+            {t('onb.title')}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            按步骤完成基础配置，快速启用企业 ERP；完成情况实时来自当前租户数据。
+            {t('onb.subtitle')}
           </Text>
         </div>
         <Button icon={<ReloadOutlined />} loading={fetching} onClick={refresh}>
-          刷新进度
+          {t('onb.refresh')}
         </Button>
       </div>
 
@@ -432,7 +436,7 @@ export function OnboardingPage() {
         </Card>
       ) : steps.length === 0 ? (
         <Card size="small">
-          <Empty description="当前账号没有可检查的初始化模块权限，请联系管理员分配角色权限。" />
+          <Empty description={t('onb.noPermission')} />
         </Card>
       ) : (
         <>
@@ -440,16 +444,16 @@ export function OnboardingPage() {
             <Alert
               type="warning"
               showIcon
-              message="部分初始化数据加载失败，请点击「刷新进度」重试。"
+              message={t('onb.loadFailed')}
               style={{ marginBottom: 14 }}
             />
           )}
 
           <Card size="small" className="nx-onboarding-progress" style={{ marginBottom: 16 }}>
             <div className="nx-onboarding-progress-head">
-              <span className="nx-onboarding-progress-title">整体进度</span>
+              <span className="nx-onboarding-progress-title">{t('onb.overall')}</span>
               <span className="nx-onboarding-progress-meta">
-                {doneChecks} / {totalChecks} 项已完成 · {completedSteps} / {steps.length} 步已完成
+                {t('onb.progressMeta', { done: doneChecks, total: totalChecks, steps: completedSteps, stepTotal: steps.length })}
               </span>
             </div>
             <div className="nx-onboarding-progress-row">
@@ -464,10 +468,10 @@ export function OnboardingPage() {
             <Col xs={24} lg={16}>
               <Card
                 size="small"
-                title={<span style={{ fontWeight: 600 }}>初始化步骤</span>}
+                title={<span style={{ fontWeight: 600 }}>{t('onb.stepsTitle')}</span>}
                 extra={
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    按顺序完成，完成后自动打勾
+                    {t('onb.stepsHint')}
                   </Text>
                 }
               >
@@ -520,13 +524,13 @@ export function OnboardingPage() {
             </Col>
 
             <Col xs={24} lg={8}>
-              <Card size="small" title={<span style={{ fontWeight: 600 }}>初始化摘要</span>}>
+              <Card size="small" title={<span style={{ fontWeight: 600 }}>{t('onb.summaryTitle')}</span>}>
                 <ProgressRing percent={percent} />
                 <div className="nx-onboarding-summary">
-                  {completedSteps} / {steps.length} 步已完成 · {doneChecks} / {totalChecks} 项检查通过
+                  {t('onb.summaryMeta', { steps: completedSteps, stepTotal: steps.length, done: doneChecks, total: totalChecks })}
                 </div>
 
-                <div className="nx-onboarding-section-label">下一步建议</div>
+                <div className="nx-onboarding-section-label">{t('onb.nextStep')}</div>
                 {nextStep ? (
                   <div className="nx-onboarding-next">
                     <div className="nx-onboarding-next-title">{nextStep.title}</div>
@@ -544,10 +548,10 @@ export function OnboardingPage() {
                   <div className="nx-onboarding-next is-done">
                     <div className="nx-onboarding-next-title">
                       <CheckCircleFilled style={{ color: '#15803D', marginRight: 6 }} />
-                      全部步骤已完成
+                      {t('onb.allDone')}
                     </div>
                     <div className="nx-onboarding-next-desc">
-                      初始化清单已全部就绪，可以开始日常经营；后续新增模块可随时回来检查。
+                      {t('onb.allDoneDesc')}
                     </div>
                   </div>
                 )}
@@ -555,7 +559,7 @@ export function OnboardingPage() {
                 {quickLinks.length > 0 && (
                   <>
                     <div className="nx-onboarding-section-label" style={{ marginTop: 18 }}>
-                      快捷入口
+                      {t('onb.quickLinks')}
                     </div>
                     <div className="nx-onboarding-links">
                       {quickLinks.map((link) => (
