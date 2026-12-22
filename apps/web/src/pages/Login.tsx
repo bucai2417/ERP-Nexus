@@ -42,10 +42,10 @@ export function Login() {
   });
 
   const featureItems = [
-    { icon: <DatabaseOutlined />, title: t('login.tag1'), desc: '客户、供应商、物料与部门主数据统一治理' },
-    { icon: <AuditOutlined />, title: t('login.tag2'), desc: '工作流审批与单据变更全链路审计追踪' },
-    { icon: <InboxOutlined />, title: t('login.tag3'), desc: '采购、销售、仓储与总账自动联动记账' },
-    { icon: <RobotOutlined />, title: t('login.tag4'), desc: '基于真实经营数据的智能问答与风险简报' },
+    { icon: <DatabaseOutlined />, title: t('login.tag1'), desc: t('login.tag1Desc') },
+    { icon: <AuditOutlined />, title: t('login.tag2'), desc: t('login.tag2Desc') },
+    { icon: <InboxOutlined />, title: t('login.tag3'), desc: t('login.tag3Desc') },
+    { icon: <RobotOutlined />, title: t('login.tag4'), desc: t('login.tag4Desc') },
   ];
 
   return (
@@ -131,7 +131,7 @@ export function Login() {
           <span>NEXUS ERP · {t('brand.sub')} v1.1</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <SafetyCertificateOutlined style={{ color: '#10B981' }} />
-            RBAC · 租户隔离 · 全链路审计
+            {t('login.footer')}
           </span>
         </div>
       </div>
@@ -152,7 +152,7 @@ export function Login() {
               login.mutate(values);
             }}
           >
-            <Form.Item label={t('login.username')} name="loginName" rules={[{ required: true, message: '请输入用户名' }]}>
+            <Form.Item label={t('login.username')} name="loginName" rules={[{ required: true, message: t('login.usernameRequired') }]}>
               <Input
                 prefix={<UserOutlined style={{ color: '#94A3B8' }} />}
                 placeholder="admin"
@@ -160,7 +160,7 @@ export function Login() {
                 size="large"
               />
             </Form.Item>
-            <Form.Item label={t('login.password')} name="password" rules={[{ required: true, min: 8, message: '密码至少 8 位' }]}>
+            <Form.Item label={t('login.password')} name="password" rules={[{ required: true, min: 8, message: t('login.passwordMin') }]}>
               <Input.Password
                 prefix={<LockOutlined style={{ color: '#94A3B8' }} />}
                 placeholder={t('login.passwordPlaceholder')}
@@ -172,7 +172,7 @@ export function Login() {
               <Form.Item
                 label={t('login.totp')}
                 name="totp"
-                rules={[{ required: true, message: '请输入动态验证码' }, { pattern: /^\d{6}$/, message: '验证码为 6 位数字' }]}
+                rules={[{ required: true, message: t('login.totpRequired') }, { pattern: /^\d{6}$/, message: t('login.totpPattern') }]}
               >
                 <Input
                   prefix={<SafetyCertificateOutlined style={{ color: '#4F46E5' }} />}

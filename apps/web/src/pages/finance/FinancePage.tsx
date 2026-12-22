@@ -41,6 +41,7 @@ import {
   type FinancePaymentItem,
 } from '../../services/api';
 import { statusToneStyle } from '../../theme';
+import { useI18n } from '../../i18n';
 import { InvoiceTab, JournalTab, TrialBalanceTab } from './LedgerPanels';
 import { AccountingPeriodsTab } from './AccountingPeriodsTab';
 import { FinancialStatementsTab } from './FinancialStatementsTab';
@@ -57,22 +58,9 @@ function today() {
   return new Intl.DateTimeFormat('sv-SE').format(new Date());
 }
 
-const PAY_STATUS: Record<string, { label: string; tone: string }> = {
-  UNPAID: { label: '未结清', tone: 'warning' },
-  PARTIAL: { label: '部分结算', tone: 'info' },
-  PAID: { label: '已结清', tone: 'success' },
-};
-const METHOD_LABEL: Record<string, string> = {
-  TRANSFER: '银行转账',
-  CASH: '现金',
-  CHECK: '支票',
-  OTHER: '其他',
-};
-const PAYMENT_STATUS: Record<string, { label: string; tone: string }> = {
-  PENDING_APPROVAL: { label: '待审批', tone: 'warning' },
-  APPROVED: { label: '已通过', tone: 'success' },
-  REJECTED: { label: '已驳回', tone: 'danger' },
-};
+const PAY_STATUS_TONE: Record<string, string> = { UNPAID: 'warning', PARTIAL: 'info', PAID: 'success' };
+const PAYMENT_STATUS_TONE: Record<string, string> = { PENDING_APPROVAL: 'warning', APPROVED: 'success', REJECTED: 'danger' };
+const METHOD_CODES = ['TRANSFER', 'CASH', 'CHECK', 'OTHER'];
 
 function FinanceStat({
   icon,
@@ -110,10 +98,12 @@ type ModalState = { direction: 'RECEIPT' | 'PAYMENT'; item?: FinanceLedgerItem }
 
 function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm<{ sourceId: string; amount: string; paymentDate: string; method: string; accountId?: string; remark?: string }>();
   const isReceipt = state.direction === 'RECEIPT';
-  const label = isReceipt ? '收款' : '付款';
+  const label = t(`finance.direction.${state.direction}`);
+  const sourceLabel = t(`finance.modal.source.${state.direction}`);
 
   const list = useQuery({
     queryKey: ['finance', isReceipt ? 'receivables' : 'payables', 'options'],
@@ -142,24 +132,24 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
       }),
     onSuccess: async (p) => {
       if (p.status === 'PENDING_APPROVAL') {
-        message.success(`付款申请 ${p.paymentNo} 已提交，等待审批`);
+        message.success(t('finance.modal.pendingSuccess', { no: p.paymentNo }));
       } else {
-        message.success(`${label}登记成功：${p.paymentNo}，剩余未结 ${decimalText(p.outstandingAfter)}`);
+        message.success(t('finance.modal.success', { label, no: p.paymentNo, amount: decimalText(p.outstandingAfter) }));
       }
       await qc.invalidateQueries({ queryKey: ['finance'] });
       await qc.invalidateQueries({ queryKey: ['funds'] });
       await qc.invalidateQueries({ queryKey: ['overview'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '登记失败，请稍后重试'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('finance.modal.failed')),
   });
 
   return (
     <Modal
       open
-      title={`登记${label}`}
+      title={t('finance.modal.title', { label })}
       onOk={form.submit}
-      okText={isReceipt ? '确认收款' : '提交付款申请'}
+      okText={t(`finance.modal.ok.${state.direction}`)}
       confirmLoading={create.isPending}
       onCancel={onClose}
       destroyOnHidden
@@ -170,7 +160,7 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="付款提交后需由其他有权限成员审批通过，审批通过后才计入已付并生成记账凭证。"
+          message={t('finance.modal.approvalNotice')}
         />
       )}
       <Form
@@ -186,18 +176,18 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
       >
         <Form.Item
           name="sourceId"
-          label={isReceipt ? '销售订单' : '采购订单'}
-          rules={[{ required: true, message: `请选择${isReceipt ? '销售' : '采购'}订单` }]}
+          label={sourceLabel}
+          rules={[{ required: true, message: t('finance.modal.sourceRequired', { label: sourceLabel }) }]}
         >
           <Select
             disabled={Boolean(state.item)}
             loading={list.isLoading}
             showSearch
             optionFilterProp="label"
-            placeholder="选择已批准或有未结余额的单据"
+            placeholder={t('finance.modal.sourcePlaceholder')}
             options={options.map((x) => ({
               value: x.id,
-              label: `${x.documentNo} · ${x.partyName ?? ''} · 未结 ${decimalText(x.outstandingAmount)}`,
+              label: t('finance.modal.optionLabel', { no: x.documentNo, party: x.partyName ?? '', amount: decimalText(x.outstandingAmount) }),
             }))}
             onChange={(id: string) => {
               const row = options.find((o) => o.id === id);
@@ -209,38 +199,38 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
           <Col span={12}>
             <Form.Item
               name="amount"
-              label="金额"
+              label={t('common.amount')}
               rules={[
-                { required: true, message: '请输入金额' },
-                { pattern: /^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/, message: '金额须大于 0，最多 6 位小数' },
+                { required: true, message: t('finance.modal.amountRequired') },
+                { pattern: /^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/, message: t('finance.modal.amountPattern') },
               ]}
             >
               <Input className="num" inputMode="decimal" />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="paymentDate" label="日期" rules={[{ required: true, message: '必填' }]}>
+            <Form.Item name="paymentDate" label={t('finance.payment.date')} rules={[{ required: true, message: t('finance.modal.dateRequired') }]}>
               <Input type="date" />
             </Form.Item>
           </Col>
         </Row>
-        <Form.Item name="method" label="结算方式">
-          <Select options={Object.entries(METHOD_LABEL).map(([value, text]) => ({ value, label: text }))} />
+        <Form.Item name="method" label={t('finance.modal.method')}>
+          <Select options={METHOD_CODES.map((value) => ({ value, label: t(`finance.method.${value}`) }))} />
         </Form.Item>
-        <Form.Item name="accountId" label="资金账户（可选）">
+        <Form.Item name="accountId" label={t('finance.modal.account')}>
           <Select
             allowClear
             loading={accounts.isLoading}
-            placeholder="选择收付款资金账户，用于账户余额与流水匹配"
+            placeholder={t('finance.modal.accountPlaceholder')}
             options={accountOptions}
           />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input maxLength={1000} placeholder="可选" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input maxLength={1000} placeholder={t('finance.modal.remarkPlaceholder')} />
         </Form.Item>
         {selected && (
           <div style={{ fontSize: 13, background: '#F8FAFC', borderRadius: 10, padding: '8px 12px' }}>
-            <Text type="secondary">当前单据未结余额：</Text>
+            <Text type="secondary">{t('finance.modal.outstanding')}</Text>
             <span className="num" style={{ fontWeight: 600 }}>{decimalText(selected.outstandingAmount)}</span>{' '}
             {selected.currency}
             {selected.partyName ? <Text type="secondary"> · {selected.partyName}</Text> : null}
@@ -252,6 +242,7 @@ function PaymentModal({ state, onClose }: { state: ModalState; onClose: () => vo
 }
 
 export function FinancePage() {
+  const { t } = useI18n();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
   const isAdmin = (me.data?.user.roles ?? []).includes('ADMIN');
@@ -271,20 +262,20 @@ export function FinancePage() {
   const tabItems = [
     ...(canPayment
       ? [
-          { key: 'receivables', label: '应收台账' },
-          { key: 'payables', label: '应付台账' },
-          { key: 'payments', label: '收付款记录' },
+          { key: 'receivables', label: t('finance.tab.receivables') },
+          { key: 'payables', label: t('finance.tab.payables') },
+          { key: 'payments', label: t('finance.tab.payments') },
         ]
       : []),
     ...(canLedger
       ? [
-          { key: 'journal', label: '记账凭证' },
-          { key: 'trial', label: '科目余额' },
-          { key: 'statements', label: '财务报表' },
+          { key: 'journal', label: t('finance.tab.journal') },
+          { key: 'trial', label: t('finance.tab.trial') },
+          { key: 'statements', label: t('finance.tab.statements') },
         ]
       : []),
-    ...(canInvoice ? [{ key: 'invoices', label: '发票' }] : []),
-    ...(canPeriod ? [{ key: 'periods', label: '会计期间' }] : []),
+    ...(canInvoice ? [{ key: 'invoices', label: t('finance.tab.invoices') }] : []),
+    ...(canPeriod ? [{ key: 'periods', label: t('finance.tab.periods') }] : []),
   ];
   const activeTab = tabItems.some((item) => item.key === tabParam) ? tabParam! : (tabItems[0]?.key ?? 'receivables');
   const [page, setPage] = useState(1);
@@ -314,7 +305,7 @@ export function FinancePage() {
     mutationFn: ({ id, action, reason }: { id: string; action: 'approve' | 'reject'; reason?: string }) =>
       action === 'approve' ? financeApi.approvePayment(id, reason ?? '') : financeApi.rejectPayment(id, reason ?? ''),
     onSuccess: async (_, { action }) => {
-      message.success(action === 'approve' ? '付款已审批通过' : '付款已驳回');
+      message.success(action === 'approve' ? t('finance.approve.success') : t('finance.approve.rejected'));
       setRejectPayment(null);
       setRejectReason('');
       await Promise.all([
@@ -323,43 +314,44 @@ export function FinancePage() {
         qc.invalidateQueries({ queryKey: ['overview'] }),
       ]);
     },
-    onError: (error) => message.error(error instanceof ApiError ? error.message : '付款审批失败'),
+    onError: (error) => message.error(error instanceof ApiError ? error.message : t('finance.approve.failed')),
   });
 
   if (me.isLoading) return null;
-  if (!canView) return <Result status="403" title="没有财务相关查看权限" />;
+  if (!canView) return <Result status="403" title={t('finance.noPermission')} />;
 
   const s = summary.data;
   const ledger = activeTab === 'receivables' ? receivables : payables;
-  const ledgerLabel = activeTab === 'receivables' ? '客户' : '供应商';
+  const isReceivable = activeTab === 'receivables';
+  const ledgerLabel = isReceivable ? t('finance.ledger.customer') : t('finance.ledger.supplier');
+  const directionLabel = isReceivable ? t('finance.direction.RECEIPT') : t('finance.direction.PAYMENT');
 
   const ledgerColumns = [
-    { title: '单据号', dataIndex: 'documentNo', width: 155 },
+    { title: t('finance.ledger.documentNo'), dataIndex: 'documentNo', width: 155 },
     { title: ledgerLabel, dataIndex: 'partyName', width: 200, ellipsis: true, render: (v: string | null) => v ?? '—' },
-    { title: '业务日期', dataIndex: 'businessDate', width: 112 },
-    { title: '单据金额', dataIndex: 'totalAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
-    { title: activeTab === 'receivables' ? '已收' : '已付', dataIndex: 'paidAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
-    { title: '未结', dataIndex: 'outstandingAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
+    { title: t('finance.ledger.businessDate'), dataIndex: 'businessDate', width: 112 },
+    { title: t('finance.ledger.totalAmount'), dataIndex: 'totalAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
+    { title: isReceivable ? t('finance.ledger.paid') : t('finance.ledger.paidOut'), dataIndex: 'paidAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
+    { title: t('finance.ledger.outstanding'), dataIndex: 'outstandingAmount', width: 120, align: 'right' as const, className: 'num', render: decimalText },
     {
-      title: '结算状态',
+      title: t('finance.ledger.settleStatus'),
       dataIndex: 'paymentStatus',
       width: 104,
-      render: (v: string) => {
-        const meta = PAY_STATUS[v] ?? { label: v, tone: 'neutral' };
-        return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
-      },
+      render: (v: string) => (
+        <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[PAY_STATUS_TONE[v] ?? 'neutral'] }}>{t(`finance.payStatus.${v}`)}</Tag>
+      ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 110,
       render: (_: unknown, r: FinanceLedgerItem) =>
         r.paymentStatus !== 'PAID' && canManage ? (
           <Button
             size="small"
             type="link"
-            onClick={() => setModal({ direction: activeTab === 'receivables' ? 'RECEIPT' : 'PAYMENT', item: r })}
+            onClick={() => setModal({ direction: isReceivable ? 'RECEIPT' : 'PAYMENT', item: r })}
           >
-            登记{activeTab === 'receivables' ? '收款' : '付款'}
+            {t('finance.ledger.register', { label: directionLabel })}
           </Button>
         ) : (
           <span style={{ color: '#CBD5E1' }}>—</span>
@@ -371,16 +363,16 @@ export function FinancePage() {
     <div>
       <div className="nx-heading">
         <div>
-          <Title level={4}>财务管理</Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>应收应付台账、收付款核销、记账凭证、财务报表与月度会计期间统一管控</Text>
+          <Title level={4}>{t('finance.title')}</Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>{t('finance.subtitle')}</Text>
         </div>
         {canManage && (
           <Space>
             <Button icon={<PlusOutlined />} onClick={() => setModal({ direction: 'PAYMENT' })}>
-              登记付款
+              {t('finance.action.payment')}
             </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ direction: 'RECEIPT' })}>
-              登记收款
+              {t('finance.action.receipt')}
             </Button>
           </Space>
         )}
@@ -392,40 +384,40 @@ export function FinancePage() {
         <FinanceStat
           icon={<WalletOutlined />}
           tint={{ background: '#EEF2FF', color: '#4F46E5' }}
-          label="应收总额"
+          label={t('finance.stat.receivable')}
           value={s ? decimalText(s.receivableTotal) : '—'}
           currency="CNY"
-          sub={s ? `已收 ${decimalText(s.receivedTotal)} · 回款率 ${s.collectionRate}%` : undefined}
+          sub={s ? t('finance.stat.receivableSub', { received: decimalText(s.receivedTotal), rate: s.collectionRate }) : undefined}
         />
         <FinanceStat
           icon={<ClockCircleOutlined />}
           tint={{ background: '#FFF6E6', color: '#D97706' }}
-          label="未收金额"
+          label={t('finance.stat.receivableOutstanding')}
           value={s ? decimalText(s.receivableOutstanding) : '—'}
           currency="CNY"
-          sub="已批准/完成销售订单未结"
+          sub={t('finance.stat.receivableOutstandingSub')}
         />
         <FinanceStat
           icon={<AccountBookOutlined />}
           tint={{ background: '#F1EBFF', color: '#7C3AED' }}
-          label="应付总额"
+          label={t('finance.stat.payable')}
           value={s ? decimalText(s.payableTotal) : '—'}
           currency="CNY"
-          sub={s ? `已付 ${decimalText(s.paidTotal)}` : undefined}
+          sub={s ? t('finance.stat.payableSub', { paid: decimalText(s.paidTotal) }) : undefined}
         />
         <FinanceStat
           icon={<ArrowDownOutlined />}
           tint={{ background: '#E7F7EE', color: '#16A34A' }}
-          label="未付金额"
+          label={t('finance.stat.payableOutstanding')}
           value={s ? decimalText(s.payableOutstanding) : '—'}
           currency="CNY"
-          sub="已批准/完成采购订单未结"
+          sub={t('finance.stat.payableOutstandingSub')}
         />
       </div>
 
       {s?.mixedCurrency && (
         <div style={{ fontSize: 12, color: '#D97706', marginBottom: 12 }}>
-          当前法人存在多币种单据，以上合计未做汇率折算，仅供参考（按原始金额直接相加）。
+          {t('finance.mixedCurrency')}
         </div>
       )}
         </>
@@ -451,7 +443,7 @@ export function FinancePage() {
               <Input.Search
                 key={activeTab}
                 allowClear
-                placeholder="搜索单据号 / 往来单位"
+                placeholder={t('finance.search.placeholder')}
                 style={{ width: 240 }}
                 onSearch={(v) => {
                   setPage(1);
@@ -474,10 +466,10 @@ export function FinancePage() {
               pageSize: 20,
               showSizeChanger: false,
               total: ledger.data?.total,
-              showTotal: (n) => `共 ${n} 条`,
+              showTotal: (n) => t('common.total', { n }),
               onChange: setPage,
             }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无已批准的业务单据" /> }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('finance.ledger.empty')} /> }}
           />
         ) : activeTab === 'payments' ? (
           <Table<FinancePaymentItem>
@@ -491,42 +483,43 @@ export function FinancePage() {
               pageSize: 20,
               showSizeChanger: false,
               total: payments.data?.total,
-              showTotal: (n) => `共 ${n} 条`,
+              showTotal: (n) => t('common.total', { n }),
               onChange: setPaymentPage,
             }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无收付款记录" /> }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('finance.payment.empty')} /> }}
             columns={[
-              { title: '单号', dataIndex: 'paymentNo', width: 140 },
+              { title: t('finance.payment.no'), dataIndex: 'paymentNo', width: 140 },
               {
-                title: '类型',
+                title: t('finance.payment.type'),
                 dataIndex: 'direction',
                 width: 70,
                 render: (v: string) => (
                   <Tag
                     style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'RECEIPT' ? 'success' : 'special'] }}
                   >
-                    {v === 'RECEIPT' ? '收款' : '付款'}
+                    {t(`finance.direction.${v}`)}
                   </Tag>
                 ),
               },
               {
-                title: '状态',
+                title: t('finance.payment.status'),
                 dataIndex: 'status',
                 width: 90,
-                render: (v: string) => {
-                  const meta = PAYMENT_STATUS[v] ?? { label: v, tone: 'neutral' };
-                  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
-                },
+                render: (v: string) => (
+                  <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[PAYMENT_STATUS_TONE[v] ?? 'neutral'] }}>
+                    {t(`finance.paymentStatus.${v}`)}
+                  </Tag>
+                ),
               },
-              { title: '来源单据', dataIndex: 'sourceNo', width: 145 },
-              { title: '往来单位', dataIndex: 'counterpartyName', width: 190, ellipsis: true, render: (v: string | null) => v ?? '—' },
-              { title: '金额', dataIndex: 'amount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
-              { title: '日期', dataIndex: 'paymentDate', width: 100 },
-              { title: '方式', dataIndex: 'method', width: 90, render: (v: string) => METHOD_LABEL[v] ?? v },
-              { title: '备注', dataIndex: 'remark', ellipsis: true, render: (v: string | null) => v || '—' },
+              { title: t('finance.payment.sourceNo'), dataIndex: 'sourceNo', width: 145 },
+              { title: t('finance.payment.counterparty'), dataIndex: 'counterpartyName', width: 190, ellipsis: true, render: (v: string | null) => v ?? '—' },
+              { title: t('common.amount'), dataIndex: 'amount', width: 110, align: 'right' as const, className: 'num', render: decimalText },
+              { title: t('finance.payment.date'), dataIndex: 'paymentDate', width: 100 },
+              { title: t('finance.payment.method'), dataIndex: 'method', width: 90, render: (v: string) => t(`finance.method.${v}`) },
+              { title: t('common.remark'), dataIndex: 'remark', ellipsis: true, render: (v: string | null) => v || '—' },
               ...(canManage
                 ? [{
-                    title: '操作',
+                    title: t('common.actions'),
                     width: 130,
                     render: (_: unknown, r: FinancePaymentItem) => {
                       if (r.direction !== 'PAYMENT' || r.status !== 'PENDING_APPROVAL') {
@@ -535,20 +528,20 @@ export function FinancePage() {
                       const self = r.createdBy === myId;
                       const busy = paymentAction.isPending && paymentAction.variables?.id === r.id;
                       return (
-                        <Tooltip title={self ? '不能审批自己提交的付款' : undefined}>
+                        <Tooltip title={self ? t('finance.approve.self') : undefined}>
                           <Space size={0}>
                             <Popconfirm
-                              title="确认审批通过该付款？"
-                              okText="审批通过"
-                              cancelText="返回"
+                              title={t('finance.approve.title')}
+                              okText={t('finance.approve.ok')}
+                              cancelText={t('finance.approve.cancel')}
                               disabled={self || busy}
                               onConfirm={() => paymentAction.mutate({ id: r.id, action: 'approve' })}
                             >
                               <Button size="small" type="link" disabled={self || busy}
-                                loading={busy && paymentAction.variables?.action === 'approve'}>通过</Button>
+                                loading={busy && paymentAction.variables?.action === 'approve'}>{t('finance.approve.pass')}</Button>
                             </Popconfirm>
                             <Button size="small" type="link" danger disabled={self || busy}
-                              onClick={() => { setRejectPayment(r); setRejectReason(''); }}>驳回</Button>
+                              onClick={() => { setRejectPayment(r); setRejectReason(''); }}>{t('finance.approve.reject')}</Button>
                           </Space>
                         </Tooltip>
                       );
@@ -574,8 +567,8 @@ export function FinancePage() {
       {rejectPayment && (
         <Modal
           open
-          title={`驳回付款 ${rejectPayment.paymentNo}`}
-          okText="确认驳回"
+          title={t('finance.reject.title', { no: rejectPayment.paymentNo })}
+          okText={t('finance.reject.ok')}
           okButtonProps={{ danger: true, disabled: !rejectReason.trim() }}
           confirmLoading={paymentAction.isPending}
           onOk={() => paymentAction.mutate({ id: rejectPayment.id, action: 'reject', reason: rejectReason.trim() })}
@@ -587,7 +580,7 @@ export function FinancePage() {
             maxLength={500}
             value={rejectReason}
             onChange={(event) => setRejectReason(event.target.value)}
-            placeholder="请填写驳回原因（必填）"
+            placeholder={t('finance.reject.placeholder')}
           />
         </Modal>
       )}

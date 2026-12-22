@@ -31,6 +31,7 @@ import {
   type SalesOrderListItem,
 } from '../services/api';
 import { statusToneStyle } from '../theme';
+import { useI18n } from '../i18n';
 
 function decimalText(value: string) {
   const [whole, rest] = value.split('.');
@@ -52,38 +53,39 @@ function monthSum(amounts: OrderMetricData['amounts'], month: string): number {
   return amounts.filter((a) => a.month === month).reduce((sum, a) => sum + Number(a.total), 0);
 }
 
-function shortValue(n: number): string {
+function shortValue(n: number, locale: string): string {
   if (n === 0) return '0';
-  if (Math.abs(n) >= 10000) return `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}万`;
-  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+  if (locale === 'zh-CN' && Math.abs(n) >= 10000) return `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}万`;
+  return n.toLocaleString(locale, { maximumFractionDigits: 2 });
 }
 
-const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
-  DRAFT: { label: '草稿', tone: 'neutral' },
-  PENDING_APPROVAL: { label: '审批中', tone: 'info' },
-  APPROVED: { label: '已批准', tone: 'success' },
-  REJECTED: { label: '已驳回', tone: 'danger' },
-  COMPLETED: { label: '已完成', tone: 'success' },
-  CANCELLED: { label: '已取消', tone: 'neutral' },
+const ORDER_STATUS_TONE: Record<string, string> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'info',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  COMPLETED: 'success',
+  CANCELLED: 'neutral',
 };
 
 function MiniBars({ metric }: { metric: OrderMetricData }) {
+  const { t, locale } = useI18n();
   const months = lastMonths(metric.month, 6);
   const values = months.map((m) => monthSum(metric.amounts, m));
   const max = Math.max(...values, 1);
   if (!values.some((v) => v > 0)) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="近 6 个月暂无已批准/完成销售订单" />;
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dashboard.salesTrend.empty')} />;
   }
   return (
     <div className="nx-bars">
       {months.map((m, i) => (
         <div className="nx-bars-col" key={m}>
-          <span className="nx-bars-value">{values[i] > 0 ? shortValue(values[i]) : ''}</span>
+          <span className="nx-bars-value">{values[i] > 0 ? shortValue(values[i], locale) : ''}</span>
           <div
             className={`nx-bars-bar${values[i] === 0 ? ' muted' : ''}`}
             style={{ height: `${values[i] > 0 ? Math.max((values[i] / max) * 100, 6) : 2}%` }}
           />
-          <span className="nx-bars-label">{Number(m.slice(5))}月</span>
+          <span className="nx-bars-label">{t('dashboard.month', { m: Number(m.slice(5)) })}</span>
         </div>
       ))}
     </div>
@@ -169,6 +171,7 @@ function BriefingPointList({
 
 function BriefingCard({ data }: { data: BriefingData }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const fmt = (v: string) => decimalText(Number(v).toFixed(2));
   const tone = (rate: string | null) => (rate === null ? '#94A3B8' : Number(rate) >= 0 ? '#15803D' : '#B91C1C');
   const pointColor = (p: BriefingPoint) => ({ CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#4F46E5' })[p.severity];
@@ -180,10 +183,10 @@ function BriefingCard({ data }: { data: BriefingData }) {
       title={
         <span style={{ fontWeight: 650, color: '#0F172A' }}>
           <ThunderboltOutlined style={{ color: '#4F46E5', marginRight: 7 }} />
-          {data.period} 经营简报
+          {t('dashboard.briefing.title', { period: data.period })}
         </span>
       }
-      extra={<a className="nx-link" onClick={() => navigate('/reports')}>查看报表 →</a>}
+      extra={<a className="nx-link" onClick={() => navigate('/reports')}>{t('dashboard.briefing.viewReports')}</a>}
     >
       <Row gutter={[12, 12]}>
         {data.metrics.map((m) => (
@@ -195,8 +198,8 @@ function BriefingCard({ data }: { data: BriefingData }) {
               </div>
               <div className="num" style={{ fontSize: 12, color: tone(m.changeRate), marginTop: 3, fontWeight: 500 }}>
                 {m.changeRate === null
-                  ? m.previous === null ? '上月无数据' : '上月为 0'
-                  : `环比 ${Number(m.changeRate) >= 0 ? '↑' : '↓'} ${Math.abs(Number(m.changeRate))}%`}
+                  ? m.previous === null ? t('dashboard.briefing.noPrevData') : t('dashboard.briefing.prevZero')
+                  : t('dashboard.briefing.mom', { arrow: Number(m.changeRate) >= 0 ? '↑' : '↓', rate: Math.abs(Number(m.changeRate)) })}
               </div>
             </div>
           </Col>
@@ -204,13 +207,13 @@ function BriefingCard({ data }: { data: BriefingData }) {
       </Row>
       <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
         <Col xs={24} md={8}>
-          <BriefingPointList title="经营亮点" variant="is-highlight" points={data.highlights} empty="暂无明显亮点" colorOf={() => '#15803D'} />
+          <BriefingPointList title={t('dashboard.briefing.highlights')} variant="is-highlight" points={data.highlights} empty={t('dashboard.briefing.noHighlights')} colorOf={() => '#15803D'} />
         </Col>
         <Col xs={24} md={8}>
-          <BriefingPointList title="风险提示" variant="is-risk" points={data.risks} empty="暂无风险预警" colorOf={pointColor} />
+          <BriefingPointList title={t('dashboard.briefing.risks')} variant="is-risk" points={data.risks} empty={t('dashboard.briefing.noRisks')} colorOf={pointColor} />
         </Col>
         <Col xs={24} md={8}>
-          <BriefingPointList title="优先待办" variant="is-action" points={data.todos} empty="暂无待办" colorOf={() => '#4F46E5'} />
+     <BriefingPointList title={t('dashboard.briefing.todos')} variant="is-action" points={data.todos} empty={t('dashboard.briefing.noTodos')} colorOf={() => '#4F46E5'} />
         </Col>
       </Row>
     </Card>
@@ -219,6 +222,7 @@ function BriefingCard({ data }: { data: BriefingData }) {
 
 export function Dashboard() {
   const navigate = useNavigate();
+  const { t, locale } = useI18n();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
   const isAdmin = (me.data?.user.roles ?? []).includes('ADMIN');
@@ -248,8 +252,12 @@ export function Dashboard() {
 
   const displayName = me.data?.user.displayName ?? '';
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
-  const todayText = new Date().toLocaleDateString('zh-CN', {
+  const greeting = hour < 12
+    ? t('dashboard.greeting.morning')
+    : hour < 18
+      ? t('dashboard.greeting.afternoon')
+      : t('dashboard.greeting.evening');
+  const todayText = new Date().toLocaleDateString(locale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -275,26 +283,26 @@ export function Dashboard() {
 
   const quickTiles = [
     ...(canSales
-      ? [{ label: '销售订单', sub: '新建与履约跟踪', path: '/sales/orders', icon: <ShoppingCartOutlined />, bg: '#EEF2FF', color: '#4F46E5' }]
+      ? [{ label: t('dashboard.quick.sales'), sub: t('dashboard.quick.salesSub'), path: '/sales/orders', icon: <ShoppingCartOutlined />, bg: '#EEF2FF', color: '#4F46E5' }]
       : []),
     ...(canPurchase
-      ? [{ label: '采购订单', sub: '采购与收货入库', path: '/purchase/orders', icon: <InboxOutlined />, bg: '#ECFEFF', color: '#0891B2' }]
+      ? [{ label: t('dashboard.quick.purchase'), sub: t('dashboard.quick.purchaseSub'), path: '/purchase/orders', icon: <InboxOutlined />, bg: '#ECFEFF', color: '#0891B2' }]
       : []),
     ...(canInventory
-      ? [{ label: '库存中心', sub: '结存、流水与盘点', path: '/inventory', icon: <InboxOutlined />, bg: '#ECFDF5', color: '#059669' }]
+      ? [{ label: t('dashboard.quick.inventory'), sub: t('dashboard.quick.inventorySub'), path: '/inventory', icon: <InboxOutlined />, bg: '#ECFDF5', color: '#059669' }]
       : []),
     ...(canFinanceAny
-      ? [{ label: '财务总账', sub: '应收付、凭证与期间', path: '/finance', icon: <DollarOutlined />, bg: '#F5F3FF', color: '#7C3AED' }]
+      ? [{ label: t('dashboard.quick.finance'), sub: t('dashboard.quick.financeSub'), path: '/finance', icon: <DollarOutlined />, bg: '#F5F3FF', color: '#7C3AED' }]
       : []),
-    { label: '审批中心', sub: '待办与流程流转', path: '/workflow', icon: <AuditOutlined />, bg: '#FFFBEB', color: '#D97706' },
+    { label: t('dashboard.quick.workflow'), sub: t('dashboard.quick.workflowSub'), path: '/workflow', icon: <AuditOutlined />, bg: '#FFFBEB', color: '#D97706' },
     ...(canMasterdata
-      ? [{ label: '主数据', sub: '客户、供应商与物料', path: '/masterdata', icon: <ProfileOutlined />, bg: '#F0F9FF', color: '#0284C7' }]
+      ? [{ label: t('dashboard.quick.masterdata'), sub: t('dashboard.quick.masterdataSub'), path: '/masterdata', icon: <ProfileOutlined />, bg: '#F0F9FF', color: '#0284C7' }]
       : []),
     ...(canReports
-      ? [{ label: 'BI 看板', sub: '12 个月多维分析', path: '/bi', icon: <LineChartOutlined />, bg: '#EEF2FF', color: '#4338CA' }]
+      ? [{ label: t('dashboard.quick.bi'), sub: t('dashboard.quick.biSub'), path: '/bi', icon: <LineChartOutlined />, bg: '#EEF2FF', color: '#4338CA' }]
       : []),
     ...(canAlerts
-      ? [{ label: '预警中心', sub: '跨模块风险巡检', path: '/alerts', icon: <WarningOutlined />, bg: '#FEF2F2', color: '#DC2626' }]
+      ? [{ label: t('dashboard.quick.alerts'), sub: t('dashboard.quick.alertsSub'), path: '/alerts', icon: <WarningOutlined />, bg: '#FEF2F2', color: '#DC2626' }]
       : []),
   ].slice(0, 8);
 
@@ -303,23 +311,23 @@ export function Dashboard() {
       <div className="nx-hero">
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <div>
-            <div className="nx-hero-eyebrow">INTELLIGENT OPERATIONS COCKPIT</div>
+            <div className="nx-hero-eyebrow">{t('dashboard.eyebrow')}</div>
             <h1 className="nx-hero-title">
-              {greeting}，{displayName || '欢迎回来'}
+              {greeting}，{displayName || t('dashboard.welcomeBack')}
             </h1>
             <div className="nx-hero-desc">
-              {todayText} · 实时聚合您权限范围内的业务指标、审批待办与经营风险
+              {todayText} · {t('dashboard.heroDesc')}
             </div>
           </div>
           <Space wrap>
             {canReports && (
               <Button className="nx-hero-btn" icon={<LineChartOutlined />} onClick={() => navigate('/bi')}>
-                BI 分析中心
+                {t('dashboard.bi')}
               </Button>
             )}
             {canAi && (
               <Button className="nx-hero-btn-primary" icon={<RobotOutlined />} onClick={() => navigate('/ai')}>
-                问 AI 助手
+                {t('dashboard.askAi')}
               </Button>
             )}
           </Space>
@@ -327,10 +335,10 @@ export function Dashboard() {
         <div className="nx-hero-chips">
           <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/workflow')}>
             <span style={{ width: 6, height: 6, borderRadius: 999, background: '#4F46E5' }} />
-            待我审批 <strong className="num">{summary.data?.pendingTaskCount ?? 0}</strong> 项
+            {t('dashboard.chip.pending')} <strong className="num">{summary.data?.pendingTaskCount ?? 0}</strong> {t('dashboard.chip.pendingUnit')}
           </span>
           {canAlerts && (
-            <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/alerts')}>
+      <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/alerts')}>
               <span
                 style={{
                   width: 6,
@@ -339,13 +347,13 @@ export function Dashboard() {
                   background: (alerts.data?.counts.critical ?? 0) > 0 ? '#DC2626' : '#10B981',
                 }}
               />
-              实时预警 <strong className="num">{alerts.data?.total ?? 0}</strong> 条
+              {t('dashboard.chip.alerts')} <strong className="num">{alerts.data?.total ?? 0}</strong> {t('dashboard.chip.alertsUnit')}
             </span>
           )}
           {canFinance && finance.data && (
             <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/finance')}>
               <span style={{ width: 6, height: 6, borderRadius: 999, background: '#06B6D4' }} />
-              销售回款率 <strong className="num">{finance.data.collectionRate}%</strong>
+              {t('dashboard.chip.collectionRate')} <strong className="num">{finance.data.collectionRate}%</strong>
             </span>
           )}
         </div>
@@ -356,41 +364,41 @@ export function Dashboard() {
           <StatCard
             icon={<RiseOutlined />}
             tint={{ background: '#EEF2FF', color: '#4F46E5' }}
-            label="本月销售额"
+            label={t('dashboard.stat.sales')}
             value={salesMonth === null ? '—' : decimalText(salesMonth.toFixed(2))}
             suffix="CNY"
-            sub="已批准/完成订单（未税）"
+            sub={t('dashboard.stat.salesSub')}
           />
         )}
         {canFinance && (
           <StatCard
             icon={<CheckCircleOutlined />}
             tint={{ background: '#ECFDF5', color: '#059669' }}
-            label="回款率"
+            label={t('dashboard.stat.collection')}
             value={finance.data ? `${finance.data.collectionRate}%` : '—'}
-            sub={finance.data ? `已收 ${decimalText(finance.data.receivedTotal)} CNY` : undefined}
+            sub={finance.data ? t('dashboard.stat.collectionSub', { amount: decimalText(finance.data.receivedTotal) }) : undefined}
           />
         )}
         <StatCard
           icon={<AuditOutlined />}
           tint={{ background: '#F5F3FF', color: '#7C3AED' }}
-          label="待审批单据"
+          label={t('dashboard.stat.pending')}
           value={summary.data?.pendingTaskCount ?? '—'}
-          sub="待我处理的审批任务"
+          sub={t('dashboard.stat.pendingSub')}
         />
         {canInventory && (
           <StatCard
             icon={<WarningOutlined />}
             tint={{ background: '#FFFBEB', color: '#D97706' }}
-            label="库存预警"
+            label={t('dashboard.stat.lowStock')}
             value={lowStockCount}
-            sub="可用量不大于预留的物料"
+            sub={t('dashboard.stat.lowStockSub')}
           />
         )}
       </div>
 
       {quickTiles.length > 0 && (
-        <Card size="small" style={{ marginBottom: 16 }} title={<span style={{ fontWeight: 650 }}>高频业务直达</span>}>
+        <Card size="small" style={{ marginBottom: 16 }} title={<span style={{ fontWeight: 650 }}>{t('dashboard.quick.title')}</span>}>
           <div className="nx-quick-grid">
             {quickTiles.map((item) => (
               <div key={item.path} className="nx-quick-tile" onClick={() => navigate(item.path)}>
@@ -417,14 +425,14 @@ export function Dashboard() {
         <Col xs={24} lg={16}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 650 }}>近 6 个月销售趋势</span>}
+            title={<span style={{ fontWeight: 650 }}>{t('dashboard.salesTrend')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/reports')}>
-                查看报表 →
+                {t('dashboard.briefing.viewReports')}
               </a>
             }
           >
-            {sales ? <MiniBars metric={sales} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="加载中…" />}
+            {sales ? <MiniBars metric={sales} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('common.loading')} />}
           </Card>
         </Col>
         )}
@@ -432,18 +440,18 @@ export function Dashboard() {
           <Card
             size="small"
             style={{ height: '100%' }}
-            title={<span style={{ fontWeight: 650 }}>待我审批</span>}
+            title={<span style={{ fontWeight: 650 }}>{t('dashboard.myApprovals')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/workflow')}>
-                全部 →
+                {t('common.viewAll')}
               </a>
             }
           >
             {myTasks.data && myTasks.data.total > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {myTasks.data.items.map((t) => (
+                {myTasks.data.items.map((task) => (
                   <div
-                    key={t.id}
+                    key={task.id}
                     className="nx-list-row"
                     onClick={() => navigate('/workflow')}
                   >
@@ -451,24 +459,24 @@ export function Dashboard() {
                       <span style={{ width: 8, height: 8, borderRadius: 999, background: '#6366F1', flexShrink: 0 }} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 13, fontWeight: 550, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {t.instance.title}
+                          {task.instance.title}
                         </div>
                         <div style={{ fontSize: 12, color: '#94A3B8' }}>
-                          {t.nodeName} · {t.instance.initiatorName ?? ''}
+                          {task.nodeName} · {task.instance.initiatorName ?? ''}
                         </div>
                       </div>
                     </div>
-                    <Tag style={{ margin: 0, border: 'none', background: '#EEF2FF', color: '#4338CA' }}>待处理</Tag>
+                    <Tag style={{ margin: 0, border: 'none', background: '#EEF2FF', color: '#4338CA' }}>{t('dashboard.myApprovals.pending')}</Tag>
                   </div>
                 ))}
                 <div style={{ fontSize: 12, marginTop: 8, paddingLeft: 10 }}>
                   <a className="nx-link" onClick={() => navigate('/workflow')}>
-                    查看全部 {myTasks.data.total} 条待办 →
+                    {t('dashboard.myApprovals.viewAll', { n: myTasks.data.total })}
                   </a>
                 </div>
               </div>
             ) : (
-              <Empty description={myTasks.isLoading ? '加载中…' : '暂无待办'} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description={myTasks.isLoading ? t('common.loading') : t('dashboard.myApprovals.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
             )}
           </Card>
         </Col>
@@ -481,10 +489,10 @@ export function Dashboard() {
           <Card
             size="small"
             className="nx-table"
-            title={<span style={{ fontWeight: 650 }}>最近销售订单</span>}
+            title={<span style={{ fontWeight: 650 }}>{t('dashboard.recentOrders')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/sales/orders')}>
-                全部 →
+                {t('common.viewAll')}
               </a>
             }
           >
@@ -495,26 +503,26 @@ export function Dashboard() {
               pagination={false}
               columns={[
                 {
-                  title: '订单号',
+                  title: t('dashboard.recentOrders.orderNo'),
                   dataIndex: 'documentNo',
                   width: 150,
                   render: (v: string) => <a onClick={() => navigate('/sales/orders')}>{v}</a>,
                 },
-                { title: '客户', dataIndex: 'customerName', ellipsis: true, render: (v: string | null) => v ?? '—' },
-                { title: '金额', dataIndex: 'totalAmount', width: 120, align: 'right', className: 'num', render: decimalText },
+                { title: t('dashboard.recentOrders.customer'), dataIndex: 'customerName', ellipsis: true, render: (v: string | null) => v ?? '—' },
+                { title: t('common.amount'), dataIndex: 'totalAmount', width: 120, align: 'right', className: 'num', render: decimalText },
                 {
-                  title: '状态',
+                  title: t('common.status'),
                   dataIndex: 'status',
                   width: 96,
                   render: (v: string) => {
-                    const m = ORDER_STATUS[v] ?? { label: v, tone: 'neutral' };
-                    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[m.tone] }}>{m.label}</Tag>;
+                    const tone = ORDER_STATUS_TONE[v] ?? 'neutral';
+                    return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[tone] }}>{t(`orderStatus.${v}`)}</Tag>;
                   },
                 },
-                { title: '业务日期', dataIndex: 'businessDate', width: 110 },
+                { title: t('dashboard.recentOrders.businessDate'), dataIndex: 'businessDate', width: 110 },
               ]}
               dataSource={recentOrders.data?.items ?? []}
-              locale={{ emptyText: <Empty description="暂无销售订单" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+              locale={{ emptyText: <Empty description={t('dashboard.recentOrders.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
             />
           </Card>
         </Col>
@@ -523,10 +531,10 @@ export function Dashboard() {
         <Col xs={24} lg={canSales ? 8 : 24}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 650 }}>风险预警</span>}
+            title={<span style={{ fontWeight: 650 }}>{t('dashboard.riskAlerts')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/alerts')}>
-                全部 →
+                {t('common.viewAll')}
               </a>
             }
             style={{ height: '100%' }}
@@ -572,19 +580,19 @@ export function Dashboard() {
                 ))}
                 <div style={{ fontSize: 12, marginTop: 8, padding: '0 10px', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <a className="nx-link" onClick={() => navigate('/alerts')}>
-                    查看全部 {alerts.data?.total ?? 0} 条预警 →
+                    {t('dashboard.riskAlerts.viewAll', { n: alerts.data?.total ?? 0 })}
                   </a>
                   <span className="num" style={{ color: '#94A3B8' }}>
-                    严重 {alerts.data?.counts.critical ?? 0} · 警告 {alerts.data?.counts.warning ?? 0}
+                    {t('dashboard.riskAlerts.critical')} {alerts.data?.counts.critical ?? 0} · {t('dashboard.riskAlerts.warning')} {alerts.data?.counts.warning ?? 0}
                   </span>
                 </div>
               </div>
             ) : (
               <div style={{ textAlign: 'center', padding: '22px 0', color: '#64748B' }}>
                 <CheckCircleOutlined style={{ fontSize: 26, color: '#16A34A' }} />
-                <div style={{ marginTop: 8, fontSize: 13 }}>经营健康，暂无预警</div>
+                <div style={{ marginTop: 8, fontSize: 13 }}>{t('dashboard.riskAlerts.healthy')}</div>
                 <div style={{ marginTop: 4, fontSize: 12, color: '#94A3B8' }}>
-                  当前结存：
+                  {t('dashboard.riskAlerts.currentStock')}
                   {canInventory && inventory.data?.quantityByUnit.length
                     ? inventory.data.quantityByUnit.map((u) => `${decimalText(u.quantity)} ${u.unit}`).join(' / ')
                     : '—'}
