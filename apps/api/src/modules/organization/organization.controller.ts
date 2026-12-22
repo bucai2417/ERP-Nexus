@@ -6,6 +6,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { OrganizationService } from './organization.service';
+import { t } from '../../common/i18n';
 
 @ApiTags('organization')
 @Controller('org')
@@ -22,7 +23,7 @@ export class OrganizationController {
   listUnits(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     const perms = req.session!.permissions;
     if (!perms.includes(PERMISSIONS.PLATFORM_ORG_VIEW) && !perms.includes(PERMISSIONS.IDENTITY_USER_MANAGE)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '权限不足' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.insufficient-permission') });
     }
     return this.organizationService.listOrgUnits(req.session!.tenantId, parsePageQuery(query));
   }

@@ -18,6 +18,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import type { RequestMeta } from '../organization/organization.service';
+import { t } from '../../common/i18n';
 
 export interface UserListItem {
   id: string;
@@ -124,7 +125,7 @@ export class IdentityAdminService {
       .where(eq(userAccount.loginName, input.loginName))
       .limit(1);
     if (existing.length > 0) {
-      throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '登录名已存在' });
+      throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-login-name-already-exists') });
     }
 
     await this.assertRolesInTenant(tenantId, input.roleIds);
@@ -164,7 +165,7 @@ export class IdentityAdminService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '登录名已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-login-name-already-exists') });
       }
       throw err;
     }
@@ -180,10 +181,10 @@ export class IdentityAdminService {
     await this.assertUserInTenant(tenantId, targetId);
 
     if (input.accountStatus === 'DISABLED' && targetId === actorId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不能停用当前登录账号' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.you-cannot-disable-the-account-you-are-signed-') });
     }
     if (input.roleIds && targetId === actorId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不能修改当前登录账号的角色' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.you-cannot-change-the-role-of-the-account-you-') });
     }
     if (input.roleIds) {
       await this.assertRolesInTenant(tenantId, input.roleIds);
@@ -275,7 +276,7 @@ export class IdentityAdminService {
         .from(role)
         .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
         .limit(1);
-      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
       const rows = await tx
         .select({ permissionId: rolePermission.permissionId })
         .from(rolePermission)
@@ -297,15 +298,15 @@ export class IdentityAdminService {
         .from(role)
         .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
         .limit(1);
-      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
       if (roleRow.isSystem) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色权限不可修改' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.permissions-of-a-built-in-role-cannot-be-chang') });
       }
       const ids = [...new Set(input.permissionIds)];
       if (ids.length > 0) {
         const valid = await tx.select({ id: permission.id }).from(permission).where(inArray(permission.id, ids));
         if (valid.length !== ids.length) {
-          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '包含不存在的权限点' });
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-request-contains-a-permission-that-does-no') });
         }
       }
       await tx.delete(rolePermission).where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)));
@@ -345,7 +346,7 @@ export class IdentityAdminService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '角色编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-role-code-already-exists') });
       }
       throw err;
     }
@@ -358,9 +359,9 @@ export class IdentityAdminService {
         .from(role)
         .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
         .for('update');
-      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
       if (roleRow.isSystem) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色不可修改' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.a-built-in-role-cannot-be-modified') });
       }
       const [updated] = await tx
         .update(role)
@@ -394,16 +395,16 @@ export class IdentityAdminService {
         .from(role)
         .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
         .for('update');
-      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '角色不存在' });
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
       if (roleRow.isSystem) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '系统内置角色不可删除' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.a-built-in-role-cannot-be-deleted') });
       }
       const [assigned] = await tx
         .select({ count: sql<number>`count(distinct ${userRole.userId})::int` })
         .from(userRole)
         .where(and(eq(userRole.tenantId, tenantId), eq(userRole.roleId, roleId)));
       if ((assigned?.count ?? 0) > 0) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该角色已分配给用户，请先解除分配后再删除' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.this-role-is-assigned-to-users-remove-the-assi') });
       }
       await tx.delete(rolePermission).where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)));
       await tx.delete(role).where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)));
@@ -473,7 +474,7 @@ export class IdentityAdminService {
         .limit(1),
     );
     if (!row) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '用户不存在' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-user-does-not-exist') });
     }
   }
 
@@ -486,7 +487,7 @@ export class IdentityAdminService {
         .where(and(eq(role.tenantId, tenantId), inArray(role.id, roleIds))),
     );
     if (rows.length !== new Set(roleIds).size) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '角色不存在或不属于当前租户' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-role-does-not-exist-or-belongs-to-another-') });
     }
   }
 
@@ -498,7 +499,7 @@ export class IdentityAdminService {
         .where(and(eq(orgUnit.tenantId, tenantId), eq(orgUnit.id, orgUnitId))),
     );
     if (rows.length === 0) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '部门不存在或不属于当前租户' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-department-does-not-exist-or-belongs-to-an') });
     }
   }
 }

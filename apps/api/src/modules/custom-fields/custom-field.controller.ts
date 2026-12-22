@@ -27,6 +27,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { CustomFieldService } from './custom-field.service';
+import { t } from '../../common/i18n';
 
 function meta(req: AuthenticatedRequest) {
   return { requestId: req.id, clientIp: req.ip };
@@ -80,10 +81,10 @@ export class CustomFieldController {
     const objectId = typeof query.objectId === 'string' ? query.objectId : '';
     const required = CUSTOM_FIELD_OBJECT_VIEW_PERMISSION[objectType];
     if (!required || !objectId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请提供有效的 objectType 与 objectId' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.provide-a-valid-objecttype-and-objectid') });
     }
     if (!req.session!.permissions.includes(required)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有该对象的查看权限' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-view-this-object') });
     }
     return this.customFieldService.getValues(req.session!.tenantId, objectType, objectId);
   }
@@ -93,7 +94,7 @@ export class CustomFieldController {
     const input = parseOrThrow(customFieldValuesSetSchema, body);
     const required = CUSTOM_FIELD_OBJECT_MANAGE_PERMISSION[input.objectType];
     if (!req.session!.permissions.includes(required)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有该对象的管理权限' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-manage-this-object') });
     }
     return this.customFieldService.setValues(req.session!.tenantId, req.session!.userId, input, meta(req));
   }

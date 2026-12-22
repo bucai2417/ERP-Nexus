@@ -9,6 +9,7 @@ import { dataBackup, userAccount } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface BackupRequestMeta {
   requestId?: string | null;
@@ -237,7 +238,7 @@ export class BackupService {
     const row = await this.getRow(tenantId, id);
     const filePath = path.join(backupRoot(), row.fileName);
     if (!fs.existsSync(filePath)) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '备份文件不存在或已丢失' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-backup-file-is-missing-or-lost') });
     }
     return { fileName: path.basename(row.fileName), buffer: fs.readFileSync(filePath) };
   }
@@ -248,7 +249,7 @@ export class BackupService {
         .delete(dataBackup)
         .where(sql`${dataBackup.tenantId} = ${tenantId} and ${dataBackup.id} = ${id}`)
         .returning();
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '备份记录不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-backup-record-does-not-exist') });
       fs.rmSync(path.join(backupRoot(), row.fileName), { force: true });
       await this.audit.record(tx, {
         tenantId,
@@ -268,16 +269,16 @@ export class BackupService {
     const row = await this.getRow(tenantId, id);
     const filePath = path.join(backupRoot(), row.fileName);
     if (!fs.existsSync(filePath)) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '备份文件不存在或已丢失' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-backup-file-is-missing-or-lost') });
     }
     let manifest: { version: number; tenantId: string; tables: Record<string, Record<string, unknown>[]> };
     try {
       manifest = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     } catch {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '备份文件损坏，无法解析' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-backup-file-is-corrupted-and-cannot-be-par') });
     }
     if (manifest.version !== 1 || manifest.tenantId !== tenantId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '备份文件与当前租户不匹配' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-backup-file-does-not-match-the-current-ten') });
     }
     return withTenant(this.database, tenantId, async (tx) => {
       const { tables, edges, jsonCols } = await introspect(tx);
@@ -339,7 +340,7 @@ export class BackupService {
         .from(dataBackup)
         .where(sql`${dataBackup.tenantId} = ${tenantId} and ${dataBackup.id} = ${id}`)
         .limit(1);
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '备份记录不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-backup-record-does-not-exist') });
       return row;
     });
   }

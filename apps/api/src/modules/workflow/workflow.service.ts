@@ -51,6 +51,7 @@ import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { pushNotification } from '../platform/notification-sink';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface WorkflowRequestMeta {
   requestId?: string | null;
@@ -80,7 +81,7 @@ function invalid(message: string): never {
 }
 
 function conflict(): never {
-  throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '单据关联或审批状态已变化' });
+  throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-document-link-or-approval-status-has-chang') });
 }
 
 function orderPermission(businessType: string) {
@@ -182,7 +183,7 @@ export class WorkflowService {
     const query = tx.select().from(workflowDefinition)
       .where(and(eq(workflowDefinition.tenantId, tenantId), eq(workflowDefinition.id, id)));
     const [def] = await (lock ? query.for(lock) : query);
-    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '流程定义不存在' });
+    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-workflow-definition-does-not-exist') });
     return def;
   }
 
@@ -238,7 +239,7 @@ export class WorkflowService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '流程编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-workflow-code-already-exists') });
       }
       throw err;
     }
@@ -329,7 +330,7 @@ export class WorkflowService {
       // 必须以库中定义为准，不接受请求体或 variables 声明的业务类型、内部提交标记。
       const normalizedType = def.businessType.trim().toUpperCase();
       if (orderPermission(normalizedType) || normalizedType === 'EXPENSE_CLAIM') {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '请从对应业务单据提交审批' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.submit-the-approval-from-the-corresponding-bus') });
       }
       const id = await this.startInstance(tx, def, initiatorId, input, meta);
       return this.loadDetail(tx, tenantId, id);
@@ -461,7 +462,7 @@ export class WorkflowService {
     return withTenant(this.database, tenantId, async (tx) => {
       const instance = await this.lockRunningInstance(tx, tenantId, instanceId);
       if (instance.initiatorId !== actorId) {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '只有发起人可以撤回' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.only-the-initiator-can-withdraw') });
       }
       await this.requireMembers(tx, tenantId, actorId);
       await this.finish(tx, instance, 'WITHDRAWN', actorId);
@@ -498,7 +499,7 @@ export class WorkflowService {
         detail.tasks.some((t) => t.assigneeId === actor.userId || delegatorIds.includes(t.assigneeId)) ||
         detail.ccRecords.some((c) => c.userId === actor.userId) ||
         actor.permissions.includes(PERMISSIONS.WORKFLOW_INSTANCE_VIEW);
-      if (!allowed) throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '无权查看该审批实例' });
+      if (!allowed) throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-view-this-approval-instance') });
       return detail;
     });
   }
@@ -598,7 +599,7 @@ export class WorkflowService {
           ),
         )
         .limit(1);
-      if (overlap) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该时间段已存在生效的委托' });
+      if (overlap) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.an-active-delegation-already-exists-for-this-p') });
       const [row] = await tx
         .insert(workflowDelegation)
         .values({ tenantId, delegatorId: actorId, delegateId: input.delegateId, startAt, endAt, status: 'ACTIVE' })
@@ -631,7 +632,7 @@ export class WorkflowService {
         .where(and(eq(workflowDelegation.tenantId, tenantId), eq(workflowDelegation.id, id)))
         .for('update');
       if (!row || (row.delegatorId !== actorId && row.delegateId !== actorId)) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '委托记录不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-delegation-record-does-not-exist') });
       }
       if (row.status !== 'ACTIVE') invalid('该委托已撤销');
       const [updated] = await tx
@@ -1002,11 +1003,11 @@ export class WorkflowService {
       // 只读定位实例。审批、驳回、撤回统一先锁实例，避免或签互锁和会签丢失推进。
       const [task] = await tx.select().from(workflowTask)
         .where(and(eq(workflowTask.tenantId, tenantId), eq(workflowTask.id, taskId)));
-      if (!task) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '审批任务不存在' });
+      if (!task) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-approval-task-does-not-exist') });
       const effectiveAssigneeId = task.assigneeId;
       const actingAsDelegate = task.assigneeId !== actorId;
       if (actingAsDelegate && !(await this.hasActiveDelegation(tx, tenantId, task.assigneeId, actorId))) {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '只有任务处理人或有效受托人才能操作' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.only-the-task-assignee-or-a-valid-delegate-can') });
       }
       if (task.status !== 'PENDING') invalid('该审批任务已处理');
       const instance = await this.lockRunningInstance(tx, tenantId, task.instanceId);
@@ -1034,7 +1035,7 @@ export class WorkflowService {
       await this.requireMembers(tx, tenantId, actorId);
       const eligible = await this.eligibleApprovers(tx, instance, [effectiveAssigneeId]);
       if (!eligible.length) {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '订单发起人或无对应审批权限的成员不可处理' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.the-order-initiator-or-a-member-without-approv') });
       }
 
       const step = and(
@@ -1154,7 +1155,7 @@ export class WorkflowService {
       ))
       .for('share');
     if (actorId && !members.some((member) => member.id === actorId)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '操作人不是本租户活跃成员' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.the-operator-is-not-an-active-member-of-this-t') });
     }
     if (members.length !== ids.size) invalid('审批人和抄送人必须是本租户活跃成员');
   }
@@ -1187,7 +1188,7 @@ export class WorkflowService {
     const [instance] = await tx.select().from(workflowInstance)
       .where(and(eq(workflowInstance.tenantId, tenantId), eq(workflowInstance.id, id)))
       .for('update');
-    if (!instance) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '审批实例不存在' });
+    if (!instance) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-approval-instance-does-not-exist') });
     if (instance.status !== 'RUNNING') invalid('审批实例已结束');
     return instance;
   }
@@ -1377,7 +1378,7 @@ export class WorkflowService {
   private async loadDetail(tx: Database, tenantId: string, instanceId: string) {
     const [instance] = await tx.select().from(workflowInstance)
       .where(and(eq(workflowInstance.tenantId, tenantId), eq(workflowInstance.id, instanceId)));
-    if (!instance) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '审批实例不存在' });
+    if (!instance) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-approval-instance-does-not-exist') });
     const version = await this.instanceVersion(tx, instance);
     const tasks = await tx.select().from(workflowTask)
       .where(and(eq(workflowTask.tenantId, tenantId), eq(workflowTask.instanceId, instanceId)))

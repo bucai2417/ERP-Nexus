@@ -7,6 +7,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { AuditService } from './audit.service';
 import { ChangeLogService } from './change-log.service';
+import { t } from '../../common/i18n';
 
 @ApiTags('audit')
 @Controller('audit')
@@ -29,11 +30,11 @@ export class AuditController {
     const entityId = typeof query.entityId === 'string' ? query.entityId : '';
     const required = CHANGE_LOG_ENTITY_VIEW_PERMISSION[entityType];
     if (!required || !entityId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请提供有效的 entityType 与 entityId' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.provide-a-valid-entitytype-and-entityid') });
     }
     const perms = req.session!.permissions;
     if (!perms.includes(PERMISSIONS.SYSTEM_AUDIT_VIEW) && !perms.includes(required)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有查看该实体变更历史的权限' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-view-the-change-history-of-th') });
     }
     const page = typeof query.page === 'string' ? Number(query.page) : undefined;
     const size = typeof query.size === 'string' ? Number(query.size) : undefined;

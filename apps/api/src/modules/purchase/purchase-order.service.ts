@@ -13,6 +13,7 @@ import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
+import { t } from '../../common/i18n';
 
 export interface PurchaseRequestMeta {
   requestId?: string | null;
@@ -93,7 +94,7 @@ export class PurchaseOrderService {
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购订单不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
         }
       }
       return detail;
@@ -116,7 +117,7 @@ export class PurchaseOrderService {
         .from(supplier)
         .where(and(eq(supplier.tenantId, tenantId), eq(supplier.id, input.supplierId), eq(supplier.status, 'ACTIVE')))
         .for('share');
-      if (!sup) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '供应商不存在或已停用' });
+      if (!sup) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-supplier-does-not-exist-or-is-disabled') });
 
       const { items, totalAmount, taxAmount } = await prepareOrderLines(tx, tenantId, input.lines);
       const documentNo = await nextDocumentNo(tx, tenantId, 'PURCHASE_ORDER', 'PO');
@@ -157,18 +158,18 @@ export class PurchaseOrderService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
       if (!(await canAccessOwner(tx, tenantId, scope, header.createdBy))) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购订单不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
       }
       if (header.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿订单可以编辑' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-order-can-be-edited') });
       }
       if (header.version !== input.version) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '订单已被修改，请重新打开详情后编辑' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-order-was-modified-reopen-the-detail-page-') });
       }
       const [partner] = await tx.select({ id: supplier.id }).from(supplier).where(and(
         eq(supplier.tenantId, tenantId), eq(supplier.id, input.supplierId), eq(supplier.status, 'ACTIVE'),
       )).for('share');
-      if (!partner) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '供应商不存在或已停用' });
+      if (!partner) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-supplier-does-not-exist-or-is-disabled') });
       const { items, totalAmount, taxAmount } = await prepareOrderLines(tx, tenantId, input.lines);
       const before = await this.loadDetail(tx, tenantId, id);
       await tx.update(purchaseOrder).set({
@@ -237,7 +238,7 @@ export class PurchaseOrderService {
     return withTenant(this.database, tenantId, async (tx) => {
       const order = await this.loadHeader(tx, tenantId, id, true);
       if (order.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿状态的采购订单可以提交或取消' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-purchase-order-can-be-submitted-o') });
       }
       const status = action === 'submit' ? 'PENDING_APPROVAL' : 'CANCELLED';
       const binding: { workflowInstanceId?: string } = {};
@@ -251,7 +252,7 @@ export class PurchaseOrderService {
         .set({ status, ...binding, version: sql`${purchaseOrder.version} + 1`, updatedAt: new Date() })
         .where(and(eq(purchaseOrder.tenantId, tenantId), eq(purchaseOrder.id, id), eq(purchaseOrder.status, 'DRAFT')))
         .returning({ id: purchaseOrder.id });
-      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '采购订单状态已变化' });
+      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-purchase-order-status-has-changed') });
       await this.changeLog?.recordChanges(tx, {
         tenantId,
         entityType: 'purchase-order',
@@ -287,7 +288,7 @@ export class PurchaseOrderService {
       .leftJoin(supplier, supplierJoin)
       .where(and(eq(purchaseOrder.tenantId, tenantId), eq(purchaseOrder.id, id)));
     const [order] = await (lock ? query.for('update', { of: purchaseOrder }) : query);
-    if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购订单不存在' });
+    if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
     return order;
   }
 

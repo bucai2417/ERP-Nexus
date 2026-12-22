@@ -26,6 +26,7 @@ import { assertOpenPeriod } from '../finance/accounting-period.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface ReturnRequestMeta {
   requestId?: string | null;
@@ -60,22 +61,22 @@ export class ReturnsService {
     doneMap: Map<string, string>,
     returnedMap: Map<string, string>,
   ) {
-    if (!inputLines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请至少录入一行数量' });
+    if (!inputLines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.enter-at-least-one-line-with-a-quantity') });
     const qtyByLine = new Map<string, Decimal>();
     for (const item of inputLines) {
       if (!lineMap.has(item.lineId)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '明细行不属于该订单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-line-does-not-belong-to-this-order') });
       }
       const qty = new Decimal(item.quantity);
       if (qty.lte(0) || qty.decimalPlaces() > 6) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '数量必须大于 0 且最多 6 位小数' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quantity-must-be-greater-than-0-with-up-to') });
       }
       qtyByLine.set(item.lineId, (qtyByLine.get(item.lineId) ?? ZERO).plus(qty));
     }
     for (const [lineId, qty] of qtyByLine) {
       const available = new Decimal(doneMap.get(lineId) ?? '0').minus(returnedMap.get(lineId) ?? '0');
       if (qty.gt(available)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '退货数量超过可退数量' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-return-quantity-exceeds-the-returnable-qua') });
       }
     }
     return qtyByLine;
@@ -96,9 +97,9 @@ export class ReturnsService {
         .from(salesOrder)
         .where(and(eq(salesOrder.tenantId, tenantId), eq(salesOrder.id, orderId), this.legalCond(salesOrder, tenantId, legalEntityId)))
         .for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '销售订单不存在' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的销售订单可以退货' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-or-completed-sales-order-can-') });
       }
       const lines = await tx
         .select()
@@ -253,9 +254,9 @@ export class ReturnsService {
         .from(purchaseOrder)
         .where(and(eq(purchaseOrder.tenantId, tenantId), eq(purchaseOrder.id, orderId), this.legalCond(purchaseOrder, tenantId, legalEntityId)))
         .for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购订单不存在' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的采购订单可以退货' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-or-completed-purchase-order-c') });
       }
       const lines = await tx
         .select()

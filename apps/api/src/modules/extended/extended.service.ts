@@ -39,6 +39,7 @@ import {
 } from '../finance/ledger-posting';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface ExtendedRequestMeta {
   requestId?: string | null;
@@ -238,7 +239,7 @@ export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
 
 export function extendedPermission(entity: string, action: 'view' | 'manage'): string {
   const def = EXTENDED_ENTITIES[entity];
-  if (!def) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '未知业务实体' });
+  if (!def) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.unknown-business-entity') });
   return `${def.permission}:${action}`;
 }
 
@@ -377,7 +378,7 @@ export class ExtendedService {
 
   private def(entity: string): EntityDef {
     const d = EXTENDED_ENTITIES[entity];
-    if (!d) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '未知业务实体' });
+    if (!d) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.unknown-business-entity') });
     return d;
   }
 
@@ -388,48 +389,48 @@ export class ExtendedService {
       const raw = input[f.name];
       if (!present || raw === undefined || raw === null || raw === '') {
         if (!partial && f.required) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 不能为空` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.required', { name: f.name }) });
         }
         continue;
       }
       if (f.type === 'string') {
         const text = String(raw).trim();
         if (!text) {
-          if (f.required) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 不能为空` });
+          if (f.required) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.required', { name: f.name }) });
           continue;
         }
         if (text.length > (f.max ?? 255)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 长度超出限制` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.tooLong', { name: f.name }) });
         }
         out[f.name] = text;
       } else if (f.type === 'uuid') {
         const text = String(raw).trim();
         if (!UUID_RE.test(text)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 应为有效 ID` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.invalidId', { name: f.name }) });
         }
         out[f.name] = text;
       } else if (f.type === 'decimal') {
         const text = typeof raw === 'number' ? String(raw) : String(raw).trim();
         if (!DECIMAL_RE.test(text)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 应为非负数字，最多 6 位小数` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.decimal', { name: f.name }) });
         }
         out[f.name] = new Decimal(text).toFixed(6);
       } else if (f.type === 'int') {
         const text = String(raw).trim();
         if (!INT_RE.test(text)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 应为整数` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.integer', { name: f.name }) });
         }
         out[f.name] = Number.parseInt(text, 10);
       } else if (f.type === 'date') {
         const text = String(raw).trim();
         if (!DATE_RE.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00Z`))) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 应为有效日期 YYYY-MM-DD` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.date', { name: f.name }) });
         }
         out[f.name] = text;
       } else if (f.type === 'enum') {
         const text = String(raw).trim();
         if (!f.enumValues!.includes(text)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `${f.name} 取值不合法` });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.field.invalid', { name: f.name }) });
         }
         out[f.name] = text;
       }
@@ -519,7 +520,7 @@ export class ExtendedService {
       if (values[f.name] === undefined && f.default !== undefined) values[f.name] = f.default;
     }
     if (def.key === 'production-orders' && values.status !== 'PLANNED') {
-      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '新建生产工单状态只能为已计划' });
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.a-new-production-order-can-only-be-in-planned-') });
     }
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
@@ -539,7 +540,7 @@ export class ExtendedService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: '编码已存在' });
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.the-code-already-exists') });
       }
       throw err;
     }
@@ -555,7 +556,7 @@ export class ExtendedService {
           .from(productionOrder)
           .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
           .for('update');
-        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '记录不存在' });
+        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
         if (values.status !== undefined && values.status !== current.status) {
           const allowedCancel = current.status === 'PLANNED' && values.status === 'CANCELLED';
           if (!allowedCancel) {
@@ -584,7 +585,7 @@ export class ExtendedService {
         .where(and(eq(def.table.tenantId, tenantId), eq(def.table.id, id)))
         .returning()) as Record<string, any>[];
       const row = updated[0];
-      if (!row) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '记录不存在' });
+      if (!row) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -605,10 +606,10 @@ export class ExtendedService {
         .from(material)
         .where(and(eq(material.tenantId, tenantId), eq(material.id, String(values.materialId))));
       if (!mat || mat.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '产成品物料不存在或已停用' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-finished-material-does-not-exist-or-is-dis') });
       }
       if (mat.materialType === 'SERVICE') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '服务类物料不能作为产成品' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.a-service-item-cannot-be-a-finished-product') });
       }
     }
     if (values.warehouseId !== undefined) {
@@ -617,7 +618,7 @@ export class ExtendedService {
         .from(warehouse)
         .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, String(values.warehouseId))));
       if (!wh || wh.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '生产仓库不存在或已停用' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-production-warehouse-does-not-exist-or-is-') });
       }
     }
   }
@@ -646,7 +647,7 @@ export class ExtendedService {
   async listBomLines(tenantId: string, bomId: string) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.id, bomId)));
-      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: 'BOM 不存在' });
+      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-bom-does-not-exist') });
       const items = await this.loadBomLines(tx, tenantId, bomId);
       return {
         bom: { id: bomRow.id, bomCode: bomRow.bomCode, productName: bomRow.productName, version: bomRow.version, status: bomRow.status },
@@ -662,11 +663,11 @@ export class ExtendedService {
         .from(bom)
         .where(and(eq(bom.tenantId, tenantId), eq(bom.id, bomId)))
         .for('update');
-      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: 'BOM 不存在' });
+      if (!bomRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-bom-does-not-exist') });
       const seen = new Set<string>();
       for (const line of input.lines) {
         if (seen.has(line.materialId)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '同一物料不能重复出现在 BOM 明细中' });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.a-material-cannot-appear-twice-in-the-bom-line') });
         }
         seen.add(line.materialId);
       }
@@ -678,12 +679,12 @@ export class ExtendedService {
         const matMap = new Map(mats.map((m) => [m.id, m]));
         for (const line of input.lines) {
           const mat = matMap.get(line.materialId);
-          if (!mat) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 明细物料不存在' });
+          if (!mat) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.a-bom-line-material-does-not-exist') });
           if (mat.status !== 'ACTIVE') {
-            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `物料 ${mat.materialCode} 已停用` });
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.bom.materialDisabled', { code: mat.materialCode }) });
           }
           if (mat.materialType === 'SERVICE') {
-            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `服务类物料 ${mat.materialCode} 不能作为 BOM 组成物料` });
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.bom.serviceMaterial', { code: mat.materialCode }) });
           }
         }
       }
@@ -723,12 +724,12 @@ export class ExtendedService {
         .select()
         .from(productionOrder)
         .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)));
-      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
       if (!order.bomCode) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未关联 BOM，无法生成领料清单' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-order-has-no-bom-so-the-issue-list-cannot-') });
       }
       const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.bomCode, order.bomCode)));
-      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `BOM ${order.bomCode} 不存在` });
+      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.bom.notFound', { code: order.bomCode }) });
       const lines = await tx
         .select({
           lineId: bomLine.id,
@@ -805,22 +806,22 @@ export class ExtendedService {
         .from(productionOrder)
         .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
         .for('update');
-      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
       if (order.status !== 'PLANNED') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '只有已计划的生产工单可以领料' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.only-a-planned-production-order-can-issue-mate') });
       }
-      if (!order.bomCode) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未关联 BOM，无法领料' });
+      if (!order.bomCode) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-order-has-no-bom-so-materials-cannot-be-is') });
       if (!order.warehouseId) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定生产仓库，无法领料' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-order-has-no-production-warehouse-so-mater') });
       }
       const orderQty = new Decimal(order.quantity);
       if (orderQty.lte(0)) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单计划数量必须大于 0' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-planned-quantity-must-be-greater-than-0') });
       }
       const [bomRow] = await tx.select().from(bom).where(and(eq(bom.tenantId, tenantId), eq(bom.bomCode, order.bomCode)));
-      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: `BOM ${order.bomCode} 不存在` });
+      if (!bomRow) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.bom.notFound', { code: order.bomCode }) });
       if (bomRow.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 未生效或已停用，无法领料' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-bom-is-not-active-or-is-disabled-so-materi') });
       }
       const lines = await tx
         .select()
@@ -828,7 +829,7 @@ export class ExtendedService {
         .where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomRow.id)))
         .orderBy(bomLine.lineNo);
       if (lines.length === 0) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 未配置物料明细，请先维护 BOM 物料清单' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-bom-has-no-material-lines-maintain-the-bom') });
       }
       const batchByMaterial = new Map<string, string>();
       for (const batch of input.batches ?? []) {
@@ -847,7 +848,7 @@ export class ExtendedService {
       for (const line of lines) {
         const requiredQty = new Decimal(line.quantity).mul(orderQty).toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
         if (requiredQty.lte(0)) {
-          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 物料用量必须大于 0' });
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-bom-material-usage-must-be-greater-than-0') });
         }
         const unitCost = avgCosts.get(line.materialId) ?? new Decimal(0);
         materialCost = materialCost.plus(requiredQty.mul(unitCost).toDecimalPlaces(6, Decimal.ROUND_HALF_UP));
@@ -922,18 +923,18 @@ export class ExtendedService {
         .from(productionOrder)
         .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
         .for('update');
-      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '生产工单不存在' });
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
       if (order.status === 'COMPLETED') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '生产工单已完工入库，不能重复入库' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-production-order-was-already-completed-and') });
       }
       if (order.status !== 'IN_PROGRESS') {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '只有已领料（生产中）的生产工单可以完工入库' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.only-a-production-order-in-production-can-be-c') });
       }
       if (!order.materialId) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定产成品物料，无法完工入库' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-order-has-no-finished-material-so-completi') });
       }
       if (!order.warehouseId) {
-        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '工单未指定生产仓库，无法完工入库' });
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.the-order-has-no-production-warehouse-so-compl') });
       }
       const qty = new Decimal(input.quantity).toFixed(6);
       const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);

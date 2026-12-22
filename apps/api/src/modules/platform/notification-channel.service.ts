@@ -7,6 +7,7 @@ import { notificationChannel, notificationDispatch, tenant } from '../../db/sche
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from './audit.service';
 import { DATABASE } from './database.token';
+import { t } from '../../common/i18n';
 
 export interface ChannelRequestMeta {
   requestId?: string | null;
@@ -115,7 +116,7 @@ export class NotificationChannelService {
       const [row] = await tx.select().from(notificationChannel).where(eq(notificationChannel.tenantId, tenantId)).limit(1);
       return row ?? null;
     });
-    if (!raw) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: '请先配置消息通道' });
+    if (!raw) throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.configure-a-message-channel-first') });
     try {
       await this.deliver(raw, {
         title: 'NEXUS ERP 消息通道测试',

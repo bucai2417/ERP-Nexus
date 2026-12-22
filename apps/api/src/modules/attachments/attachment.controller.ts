@@ -20,6 +20,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { AttachmentService } from './attachment.service';
+import { t } from '../../common/i18n';
 
 function meta(req: AuthenticatedRequest) {
   return { requestId: req.id, clientIp: req.ip };
@@ -27,10 +28,10 @@ function meta(req: AuthenticatedRequest) {
 
 function assertEntityView(req: AuthenticatedRequest, entityType: string) {
   const required = ATTACHMENT_ENTITY_VIEW_PERMISSION[entityType];
-  if (!required) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的附件实体类型' });
+  if (!required) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-attachment-entity-type') });
   if (req.session!.permissions.includes(PERMISSIONS.ATTACHMENT_MANAGE)) return;
   if (!req.session!.permissions.includes(required)) {
-    throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有该单据的查看权限' });
+    throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-view-this-document') });
   }
 }
 
@@ -62,7 +63,7 @@ export class AttachmentController {
     const entityType = typeof query.entityType === 'string' ? query.entityType : '';
     const entityId = typeof query.entityId === 'string' ? query.entityId : '';
     if (!entityType || !entityId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请提供 entityType 与 entityId' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.provide-entitytype-and-entityid') });
     }
     assertEntityView(req, entityType);
     return this.attachmentService.list(req.session!.tenantId, entityType, entityId);

@@ -8,6 +8,7 @@ import { ERROR_CODES, SESSION_COOKIE } from '@nexus/shared';
 import type { FastifyRequest } from 'fastify';
 import { IS_PUBLIC } from '../../common/public.decorator';
 import { sessionStore, type SessionData } from '../../common/session-store';
+import { t } from '../../common/i18n';
 
 export interface AuthenticatedRequest extends FastifyRequest {
   session?: SessionData;
@@ -27,21 +28,21 @@ export class SessionGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const sid = req.cookies?.[SESSION_COOKIE];
     if (!sid) {
-      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '未登录或会话已过期' });
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
     }
     const session = await sessionStore.get(sid);
     if (!session) {
-      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '未登录或会话已过期' });
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
     }
     const access = await withTenant(this.database, session.tenantId, tx => resolvePermissions(tx, session.tenantId, session.userId));
     if (!access || access.legalEntityId !== session.legalEntityId) {
       await sessionStore.del(sid);
-      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '成员状态已更改，请重新登录' });
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.your-membership-status-changed-please-sign-in-') });
     }
     const { credentialVersion, ...publicAccess } = access;
     if (session.credentialVersion !== credentialVersion) {
       await sessionStore.del(sid);
-      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: '密码已修改，请重新登录' });
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.the-password-changed-please-sign-in-again') });
     }
     req.session = { ...session, ...publicAccess };
     delete req.session.credentialVersion;
@@ -50,7 +51,7 @@ export class SessionGuard implements CanActivate {
       const urlPath = (req.url ?? '').split('?')[0];
       const allowed = ['/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/change-password'];
       if (!allowed.includes(urlPath)) {
-        throw new ForbiddenException({ code: ERROR_CODES.AUTH_PASSWORD_CHANGE_REQUIRED, message: '请先修改初始密码后再继续操作' });
+        throw new ForbiddenException({ code: ERROR_CODES.AUTH_PASSWORD_CHANGE_REQUIRED, message: t('err.change-the-initial-password-before-continuing') });
       }
     }
     return true;

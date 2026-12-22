@@ -5,6 +5,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { DataService, EXPORT_ENTITIES } from './data.service';
+import { t } from '../../common/i18n';
 
 function meta(req: AuthenticatedRequest) {
   return { requestId: req.id, clientIp: req.ip };
@@ -29,10 +30,10 @@ export class DataController {
     @Res({ passthrough: true }) res: { header: (name: string, value: string) => void },
   ) {
     const def = EXPORT_ENTITIES[entity];
-    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的导出实体' });
+    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-export-entity') });
     const perms = req.session!.permissions;
     if (!perms.includes(PERMISSIONS.DATA_EXPORT) || !perms.includes(def.permission)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有该实体的导出权限' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-export-this-entity') });
     }
     const result = await this.dataService.exportCsv(
       req.session!.tenantId,

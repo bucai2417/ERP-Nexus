@@ -19,6 +19,7 @@ import {
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 function invalidCredentials(): UnauthorizedException {
   return new UnauthorizedException({ code: ERROR_CODES.AUTH_INVALID_CREDENTIALS, message: '用户名或密码错误' });
@@ -120,12 +121,12 @@ export class AuthService {
     if (user.mfaEnabled) {
       const code = (totp ?? '').trim();
       if (!code) {
-        throw new UnauthorizedException({ code: ERROR_CODES.AUTH_MFA_REQUIRED, message: '请输入动态验证码' });
+        throw new UnauthorizedException({ code: ERROR_CODES.AUTH_MFA_REQUIRED, message: t('err.enter-the-one-time-code') });
       }
       if (!user.mfaSecret || !verifyTotp(user.mfaSecret, code)) {
         const failure = await this.registerFailure(user);
         if (failure.locked) throw this.lockError(lockMinutes);
-        throw new UnauthorizedException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: '动态验证码错误或已过期' });
+        throw new UnauthorizedException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: t('err.the-one-time-code-is-wrong-or-has-expired') });
       }
     }
 
@@ -196,7 +197,7 @@ export class AuthService {
     if (!ok) {
       const failure = await this.registerFailure(user);
       if (failure.locked) throw this.lockError(Math.ceil(this.lockMs / 60000));
-      throw new BadRequestException({ code: ERROR_CODES.AUTH_INVALID_CREDENTIALS, message: '当前密码不正确' });
+      throw new BadRequestException({ code: ERROR_CODES.AUTH_INVALID_CREDENTIALS, message: t('err.the-current-password-is-incorrect') });
     }
     if (currentPassword === newPassword) throw invalid('新密码不能与当前密码相同');
     if (newPassword.length < 8 || newPassword.length > 128) throw invalid('新密码长度须为 8–128 位');
@@ -268,7 +269,7 @@ export class AuthService {
     if (user.mfaEnabled) throw invalid('两步验证已启用');
     if (!user.mfaSecret) throw invalid('请先获取绑定密钥');
     if (!verifyTotp(user.mfaSecret, code)) {
-      throw new BadRequestException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: '验证码不正确或已过期' });
+      throw new BadRequestException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: t('err.the-verification-code-is-wrong-or-has-expired') });
     }
     await this.database
       .update(userAccount)
@@ -283,7 +284,7 @@ export class AuthService {
     if (!user) throw invalidCredentials();
     if (!user.mfaEnabled) throw invalid('两步验证未启用');
     if (!user.mfaSecret || !verifyTotp(user.mfaSecret, code)) {
-      throw new BadRequestException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: '验证码不正确或已过期' });
+      throw new BadRequestException({ code: ERROR_CODES.AUTH_MFA_INVALID, message: t('err.the-verification-code-is-wrong-or-has-expired') });
     }
     await this.database
       .update(userAccount)

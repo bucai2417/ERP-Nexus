@@ -14,6 +14,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface CustomFieldRequestMeta {
   requestId?: string | null;
@@ -114,7 +115,7 @@ export class CustomFieldService {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该对象类型下字段编码已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-field-code-already-exists-for-this-object-') });
           }
           throw error;
         });
@@ -138,7 +139,7 @@ export class CustomFieldService {
         .from(customFieldDefinition)
         .where(and(eq(customFieldDefinition.tenantId, tenantId), eq(customFieldDefinition.id, id)))
         .limit(1);
-      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '自定义字段不存在' });
+      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-custom-field-does-not-exist') });
       const fieldType = input.fieldType ?? existing.fieldType;
       const options = fieldType === 'SELECT' ? (input.options ?? existing.options ?? []) : null;
       if (fieldType === 'SELECT' && options!.length < 2) invalid('下拉选项至少需要 2 项');
@@ -174,7 +175,7 @@ export class CustomFieldService {
         .delete(customFieldDefinition)
         .where(and(eq(customFieldDefinition.tenantId, tenantId), eq(customFieldDefinition.id, id)))
         .returning();
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '自定义字段不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-custom-field-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -191,7 +192,7 @@ export class CustomFieldService {
   async getValues(tenantId: string, objectType: string, objectId: string) {
     return withTenant(this.database, tenantId, async (tx) => {
       if (!(await this.objectExists(tx, tenantId, objectType, objectId))) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '对象不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-object-does-not-exist') });
       }
       const [row] = await tx
         .select({ values: customFieldValue.values })
@@ -212,7 +213,7 @@ export class CustomFieldService {
   async setValues(tenantId: string, actorId: string, input: CustomFieldValuesSetInput, meta: CustomFieldRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       if (!(await this.objectExists(tx, tenantId, input.objectType, input.objectId))) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '对象不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-object-does-not-exist') });
       }
       const defs = await tx
         .select()

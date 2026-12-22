@@ -24,6 +24,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { pushNotification } from '../platform/notification-sink';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface SubscriptionRequestMeta {
   requestId?: string | null;
@@ -33,7 +34,7 @@ export interface SubscriptionRequestMeta {
 type Subscription = typeof reportSubscription.$inferSelect;
 
 function invalid(): never {
-  throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报表订阅不存在' });
+  throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-report-subscription-does-not-exist') });
 }
 
 @Injectable()
@@ -82,7 +83,7 @@ export class SubscriptionService {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名报表订阅已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.a-report-subscription-with-the-same-name-alrea') });
           }
           throw error;
         });
@@ -113,7 +114,7 @@ export class SubscriptionService {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名报表订阅已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.a-report-subscription-with-the-same-name-alrea') });
           }
           throw error;
         });

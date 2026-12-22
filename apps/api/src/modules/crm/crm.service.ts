@@ -5,6 +5,7 @@ import { crmLead, customer } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface CrmRequestMeta {
   requestId?: string | null;
@@ -26,9 +27,9 @@ export class CrmService {
         .from(crmLead)
         .where(and(eq(crmLead.tenantId, tenantId), eq(crmLead.id, leadId)))
         .for('update');
-      if (!lead) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: '线索不存在' });
+      if (!lead) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-lead-does-not-exist') });
       if (lead.convertedCustomerId) {
-        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: '该线索已转化为客户' });
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.this-lead-was-already-converted-to-a-customer') });
       }
       const [existing] = await tx
         .select({ id: customer.id })
@@ -36,7 +37,7 @@ export class CrmService {
         .where(and(eq(customer.tenantId, tenantId), eq(customer.customerCode, lead.leadCode)))
         .limit(1);
       if (existing) {
-        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: '客户编码已存在，无法自动转化，请修改线索编码后重试' });
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.the-customer-code-already-exists-so-automatic-') });
       }
       const [created] = await tx
         .insert(customer)

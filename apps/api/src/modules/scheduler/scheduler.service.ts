@@ -10,6 +10,7 @@ import { AutomationService } from '../automation/automation.service';
 import { BriefingService } from '../insights/briefing.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { WorkflowService } from '../workflow/workflow.service';
+import { t } from '../../common/i18n';
 
 interface BuiltinJob {
   jobCode: string;
@@ -140,7 +141,7 @@ export class SchedulerService {
 
   private async findJob(jobId: string) {
     const [job] = await this.database.select().from(scheduledJob).where(eq(scheduledJob.id, jobId)).limit(1);
-    if (!job) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '调度任务不存在' });
+    if (!job) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-scheduled-job-does-not-exist') });
     return job;
   }
 

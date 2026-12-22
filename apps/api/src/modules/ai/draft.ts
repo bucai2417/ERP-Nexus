@@ -5,6 +5,7 @@ import { prepareOrderLines } from '../../common/order-lines';
 import type { Database } from '../../db/client';
 import { customer, material, supplier, tenant } from '../../db/schema';
 import { businessDate, type Principal } from './metrics';
+import { t } from '../../common/i18n';
 
 const syntax = /^\s*(?:请|帮我|请帮我)?\s*(?:起草|新建|创建|生成)\s*(销售|采购)(?:订单|单)(?:草稿)?[\s:：]+(?:客户|供应商)?\s*([\w.-]{1,50})[，,\s]+(?:物料)?\s*([\w.-]{1,50})[，,\s]+(?:数量)?\s*(\d{1,14}(?:\.\d{1,6})?)(?:[，,\s]+(?:单价)?\s*(\d{1,14}(?:\.\d{1,6})?))?\s*$/;
 export function parseDraft(question: string): { type: AgentDraft['type']; partyCode: string; materialCode: string; quantity: string; price?: string } | null {
@@ -24,9 +25,9 @@ export async function preview(tx: Database, actor: Principal, request: NonNullab
     : await tx.select({ id: supplier.id, name: supplier.supplierName }).from(supplier)
       .where(and(eq(supplier.tenantId, tenantId), eq(supplier.supplierCode, request.partyCode), eq(supplier.status, 'ACTIVE'))).for('share');
   const [item] = await tx.select().from(material).where(and(eq(material.tenantId, tenantId), eq(material.materialCode, request.materialCode), eq(material.status, 'ACTIVE'))).for('share');
-  if (!party || !item) throw new BadRequestException('请核对往来单位与物料编码，且两者均应已启用');
+  if (!party || !item) throw new BadRequestException(t('err.check-the-counterparty-and-material-codes-both'));
   const currency = 'currency' in party && typeof party.currency === 'string' ? party.currency : company.currency;
-  if (!request.price && currency !== company.currency) throw new BadRequestException('客户币种与本位币不同，请明确输入对应币种的单价');
+  if (!request.price && currency !== company.currency) throw new BadRequestException(t('err.the-customer-currency-differs-from-the-base-cu'));
   const { items: [line] } = await prepareOrderLines(tx, tenantId, [{ materialId: item.id, quantity: request.quantity, unitPrice: request.price ?? item.standardPrice, taxRate: item.taxRate }]);
   return { type: request.type, partyCode: request.partyCode, partyId: party.id, partyName: party.name,
     materialCode: request.materialCode, materialId: item.id, materialName: item.materialName, unit: item.uomCode,
@@ -37,6 +38,6 @@ export async function preview(tx: Database, actor: Principal, request: NonNullab
 
 export function validateSnapshot(before: AgentDraft, after: AgentDraft) {
   if (Object.keys(after).some(key => before[key as keyof AgentDraft] !== after[key as keyof AgentDraft])) {
-    throw new ConflictException('主数据、金额或业务日期已变化，请重新生成预览');
+    throw new ConflictException(t('err.master-data-amount-or-business-date-changed-pl'));
   }
 }

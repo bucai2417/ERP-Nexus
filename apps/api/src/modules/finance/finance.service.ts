@@ -13,6 +13,7 @@ import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { postAutoJournal } from './ledger-posting';
 import { assertOpenPeriod } from './accounting-period.service';
+import { t } from '../../common/i18n';
 
 export interface FinanceRequestMeta {
   requestId?: string | null;
@@ -102,9 +103,9 @@ export class FinanceService {
           ),
         )
         .for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源订单不存在' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-source-order-does-not-exist') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的订单可以开具发票' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-or-completed-order-can-be-inv') });
       }
       const [existing] = await tx
         .select({ id: invoice.id })
@@ -118,7 +119,7 @@ export class FinanceService {
           ),
         )
         .limit(1);
-      if (existing) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该订单已开具未作废的发票' });
+      if (existing) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.this-order-already-has-an-invoice-that-is-not-') });
 
       let partyName: string | null = null;
       if (isSales) {
@@ -176,9 +177,9 @@ export class FinanceService {
         .from(invoice)
         .where(and(eq(invoice.tenantId, tenantId), eq(invoice.id, id), this.legalScope(invoice, tenantId, legalEntityId)!))
         .for('update');
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '发票不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-invoice-does-not-exist') });
       if (row.status !== 'ISSUED') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已开具的发票可以作废' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-issued-invoice-can-be-voided') });
       }
       const [updated] = await tx
         .update(invoice)
@@ -343,11 +344,11 @@ export class FinanceService {
     const matches = (input.direction === 'RECEIPT' && input.sourceType === 'SALES_ORDER') ||
       (input.direction === 'PAYMENT' && input.sourceType === 'PURCHASE_ORDER');
     if (!matches) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '收付款方向与来源单据类型不一致' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-payment-direction-does-not-match-the-sourc') });
     }
     const amount = new Dec(input.amount);
     if (amount.lte(0) || amount.decimalPlaces() > 6) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额必须大于 0 且最多 6 位小数' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-amount-must-be-greater-than-0-with-up-to-6') });
     }
     const requiresApproval = input.direction === 'PAYMENT';
     const result = await withTenant(this.database, tenantId, async (tx) => {
@@ -365,9 +366,9 @@ export class FinanceService {
           ),
         )
         .for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源单据不存在' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-source-document-does-not-exist') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准或已完成的单据可以登记收付款' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-or-completed-document-can-reg') });
       }
 
       const [paidRow] = await tx
@@ -423,7 +424,7 @@ export class FinanceService {
           .where(and(eq(bankAccount.tenantId, tenantId), eq(bankAccount.id, input.accountId)))
           .limit(1);
         if (!account || account.status !== 'ACTIVE') {
-          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '资金账户不存在或已停用' });
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-fund-account-does-not-exist-or-is-disabled') });
         }
         accountId = account.id;
       }
@@ -490,24 +491,24 @@ export class FinanceService {
     const result = await withTenant(this.database, tenantId, async (tx) => {
       const [payment] = await tx.select().from(financePayment)
         .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).for('update');
-      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-payment-record-does-not-exist') });
       if (payment.direction !== 'PAYMENT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有付款登记需要审批' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-payment-registration-requires-approval') });
       }
       if (payment.status !== 'PENDING_APPROVAL') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的付款可以审批' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-payment-pending-approval-can-be-approve') });
       }
       if (payment.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款申请人不能审批自己的付款' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-payment-applicant-cannot-approve-their-own') });
       }
       if (payment.sourceType !== 'PURCHASE_ORDER') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款来源单据类型无效' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-payment-source-document-type-is-invalid') });
       }
       const [order] = await tx.select().from(purchaseOrder)
         .where(and(eq(purchaseOrder.tenantId, tenantId), eq(purchaseOrder.id, payment.sourceId))).for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '来源单据不存在' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-source-document-does-not-exist') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '来源单据状态不允许付款' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-source-document-status-does-not-allow-paym') });
       }
       const [paidRow] = await tx
         .select({ total: sql<string>`coalesce(sum(${financePayment.amount}), 0)::text` })
@@ -522,7 +523,7 @@ export class FinanceService {
       const amount = new Dec(payment.amount);
       const outstanding = new Dec(order.totalAmount).minus(paid);
       if (amount.gt(outstanding)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '金额超过未结余额' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-amount-exceeds-the-outstanding-balance') });
       }
       await this.postPaymentJournal(tx, tenantId, payment.legalEntityId, payment, actorId);
       const [updated] = await tx.update(financePayment).set({
@@ -561,18 +562,18 @@ export class FinanceService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [payment] = await tx.select().from(financePayment)
         .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, id))).for('update');
-      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-payment-record-does-not-exist') });
       if (payment.direction !== 'PAYMENT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有付款登记需要审批' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-payment-registration-requires-approval') });
       }
       if (payment.status !== 'PENDING_APPROVAL') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的付款可以驳回' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-payment-pending-approval-can-be-rejecte') });
       }
       if (payment.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '付款申请人不能审批自己的付款' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-payment-applicant-cannot-approve-their-own') });
       }
       const reason = input.reason?.trim();
-      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请填写驳回原因' });
+      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.enter-the-rejection-reason') });
       const [updated] = await tx.update(financePayment).set({
         status: 'REJECTED',
         reviewedBy: actorId,

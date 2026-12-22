@@ -17,6 +17,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface MasterDataRequestMeta {
   requestId?: string | null;
@@ -190,11 +191,11 @@ export class MasterDataService {
         const pg = error instanceof Error && !isUniqueViolation(error) ? error.cause : error;
         if (isUniqueViolation(pg) && typeof pg === 'object' && pg !== null &&
             (!('constraint' in pg) || pg.constraint === `uk_${kind}_code`)) {
-          throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: `${labels[kind]}编码已存在` });
+          throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.masterdata.codeExists', { kind: labels[kind] }) });
         }
         throw error;
       });
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: `${labels[kind]}不存在` });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.masterdata.notFound', { kind: labels[kind] }) });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,

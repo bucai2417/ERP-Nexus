@@ -20,6 +20,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { MasterDataService } from '../masterdata/masterdata.service';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface DataRequestMeta {
   requestId?: string | null;
@@ -222,7 +223,7 @@ export class DataService {
     meta: DataRequestMeta,
   ) {
     const def = EXPORT_ENTITIES[entity];
-    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的导出实体' });
+    if (!def) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-export-entity') });
     return withTenant(this.database, tenantId, async (tx) => {
       let rows: Record<string, unknown>[] = [];
       if (entity === 'customers') {
@@ -372,14 +373,14 @@ export class DataService {
 
   private async loadSource(tx: Database, tenantId: string, id: string) {
     const [row] = await tx.select().from(dataSource).where(and(eq(dataSource.tenantId, tenantId), eq(dataSource.id, id))).limit(1);
-    if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '数据源不存在' });
+    if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-data-source-does-not-exist') });
     return row;
   }
 
   async createSource(tenantId: string, actorId: string, input: DataSourceCreateInput, meta: DataRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [dup] = await tx.select({ id: dataSource.id }).from(dataSource).where(and(eq(dataSource.tenantId, tenantId), eq(dataSource.code, input.code))).limit(1);
-      if (dup) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '数据源编码已存在' });
+      if (dup) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-data-source-code-already-exists') });
       const [row] = await tx
         .insert(dataSource)
         .values({
@@ -466,7 +467,7 @@ export class DataService {
 
   async syncSource(tenantId: string, actorId: string, id: string, meta: DataRequestMeta) {
     const source = await withTenant(this.database, tenantId, (tx) => this.loadSource(tx, tenantId, id));
-    if (!source.enabled) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '数据源已停用' });
+    if (!source.enabled) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-data-source-is-disabled') });
     try {
       const items = await this.fetchItems(source);
       const kind = source.targetKind === 'suppliers' ? 'supplier' : source.targetKind === 'materials' ? 'material' : 'customer';

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { Public } from '../../common/public.decorator';
 import { driver, type Database } from '../../db/client';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 @Controller('health')
 export class HealthController {
@@ -14,7 +15,7 @@ export class HealthController {
     try {
       await this.database.execute(sql`select 1`);
     } catch {
-      throw new ServiceUnavailableException('数据库暂不可用');
+      throw new ServiceUnavailableException(t('err.the-database-is-temporarily-unavailable'));
     }
     return { status: 'ok', driver, time: new Date().toISOString() };
   }

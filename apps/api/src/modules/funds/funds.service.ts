@@ -16,6 +16,7 @@ import { bankAccount, bankStatementLine, exchangeRate, financePayment, fundTrans
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface FundsRequestMeta {
   requestId?: string | null;
@@ -45,7 +46,7 @@ export class FundsService {
   private async requireAccount(tx: Database, tenantId: string, id: string, lock = false) {
     const query = tx.select().from(bankAccount).where(and(eq(bankAccount.tenantId, tenantId), eq(bankAccount.id, id)));
     const [account] = lock ? await query.for('update') : await query;
-    if (!account) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '资金账户不存在' });
+    if (!account) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-fund-account-does-not-exist') });
     return account;
   }
 
@@ -95,7 +96,7 @@ export class FundsService {
         .from(bankAccount)
         .where(and(eq(bankAccount.tenantId, tenantId), eq(bankAccount.accountCode, input.accountCode)))
         .limit(1);
-      if (existing) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '资金账户编码已存在' });
+      if (existing) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-fund-account-code-already-exists') });
       const [row] = await tx
         .insert(bankAccount)
         .values({
@@ -175,21 +176,21 @@ export class FundsService {
 
   async createTransfer(tenantId: string, actorId: string, legalEntityId: string | null, input: FundTransferCreateInput, meta: FundsRequestMeta) {
     if (input.fromAccountId === input.toAccountId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '转出与转入账户不能相同' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-source-and-destination-accounts-cannot-be-') });
     }
     return withTenant(this.database, tenantId, async (tx) => {
       const from = await this.requireAccount(tx, tenantId, input.fromAccountId, true);
       const to = await this.requireAccount(tx, tenantId, input.toAccountId, true);
       if (from.status !== 'ACTIVE' || to.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '资金账户已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-fund-account-is-disabled') });
       }
       if (from.currency !== to.currency) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '转出与转入账户币种不一致' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-source-and-destination-accounts-use-differ') });
       }
       const amount = new Decimal(input.amount);
       const available = await this.accountBalance(tx, tenantId, from);
       if (amount.gt(available)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '转出账户余额不足' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-source-account-balance-is-insufficient') });
       }
       const transferNo = await nextDocumentNo(tx, tenantId, 'FUND_TRANSFER', 'FT');
       const [row] = await tx
@@ -278,7 +279,7 @@ export class FundsService {
     return withTenant(this.database, tenantId, async (tx) => {
       const account = await this.requireAccount(tx, tenantId, input.accountId);
       if (account.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '资金账户已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-fund-account-is-disabled') });
       }
       const [maxRow] = await tx
         .select({ max: sql<number>`coalesce(max(${bankStatementLine.lineNo}), 0)::int` })
@@ -351,28 +352,28 @@ export class FundsService {
         .from(bankStatementLine)
         .where(and(eq(bankStatementLine.tenantId, tenantId), eq(bankStatementLine.id, lineId)))
         .for('update');
-      if (!line) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '银行流水不存在' });
+      if (!line) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-bank-statement-line-does-not-exist') });
       if (line.status === 'MATCHED') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '该流水已匹配' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.this-statement-line-is-already-matched') });
       }
       const [payment] = await tx
         .select()
         .from(financePayment)
         .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, paymentId)));
-      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款记录不存在' });
+      if (!payment) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-payment-record-does-not-exist') });
       if (payment.status !== 'APPROVED') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有审批通过的收付款可以匹配银行流水' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-payment-can-be-matched-to-a-b') });
       }
       const expectedDirection = line.direction === 'IN' ? 'RECEIPT' : 'PAYMENT';
       if (payment.direction !== expectedDirection || !new Decimal(payment.amount).eq(line.amount)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '收付款与流水方向或金额不一致' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-payment-and-the-statement-line-differ-in-d') });
       }
       const [taken] = await tx
         .select({ id: bankStatementLine.id })
         .from(bankStatementLine)
         .where(and(eq(bankStatementLine.tenantId, tenantId), eq(bankStatementLine.matchedPaymentId, paymentId), eq(bankStatementLine.status, 'MATCHED')))
         .limit(1);
-      if (taken) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该收付款已被其他流水匹配' });
+      if (taken) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.this-payment-is-already-matched-to-another-sta') });
       const [row] = await tx
         .update(bankStatementLine)
         .set({ status: 'MATCHED', matchedPaymentId: paymentId })
@@ -466,7 +467,7 @@ export class FundsService {
   async upsertRate(tenantId: string, actorId: string, input: ExchangeRateCreateInput, meta: FundsRequestMeta) {
     const currency = input.currency.toUpperCase();
     if (currency === 'CNY') {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '本位币 CNY 无需设置汇率' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.no-exchange-rate-is-needed-for-the-base-curren') });
     }
     return withTenant(this.database, tenantId, async (tx) => {
       const rate = new Decimal(input.rate).toFixed(8);

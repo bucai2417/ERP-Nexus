@@ -9,6 +9,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { pushNotification } from '../platform/notification-sink';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface PortalRequestMeta {
   requestId?: string | null;
@@ -54,11 +55,11 @@ export class PortalService {
       let partyName = '';
       if (input.partyType === 'SUPPLIER') {
         const [row] = await tx.select({ name: supplier.supplierName }).from(supplier).where(and(eq(supplier.tenantId, tenantId), eq(supplier.id, input.partyId))).limit(1);
-        if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '供应商不存在' });
+        if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-supplier-does-not-exist') });
         partyName = row.name;
       } else {
         const [row] = await tx.select({ name: customer.customerName }).from(customer).where(and(eq(customer.tenantId, tenantId), eq(customer.id, input.partyId))).limit(1);
-        if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '客户不存在' });
+        if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-customer-does-not-exist') });
         partyName = row.name;
       }
       const token = randomBytes(24).toString('hex');
@@ -83,7 +84,7 @@ export class PortalService {
   async revokeToken(tenantId: string, actorId: string, id: string, meta: PortalRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [row] = await tx.select().from(portalToken).where(and(eq(portalToken.tenantId, tenantId), eq(portalToken.id, id))).for('update');
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '门户授权不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-portal-authorization-does-not-exist') });
       const [updated] = await tx
         .update(portalToken)
         .set({ status: 'REVOKED', updatedAt: new Date() })
@@ -183,7 +184,7 @@ export class PortalService {
   async confirmPurchaseOrder(token: string, orderId: string, remark: string, meta: PortalRequestMeta) {
     const resolved = await this.resolve(token);
     if (resolved.partyType !== 'SUPPLIER') {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仅供应商门户可确认采购订单' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-supplier-portal-can-confirm-purchase-or') });
     }
     return withTenant(this.database, resolved.tenantId, async (tx) => {
       const [order] = await tx
@@ -197,9 +198,9 @@ export class PortalService {
           ),
         )
         .for('update');
-      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购订单不存在或未授权给该供应商' });
+      if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist-or-is-not-au') });
       if (!['APPROVED', 'COMPLETED'].includes(order.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有已批准的采购订单可以确认' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-purchase-order-can-be-confirm') });
       }
       const [existing] = await tx
         .select()

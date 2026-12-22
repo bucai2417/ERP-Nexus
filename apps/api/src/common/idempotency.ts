@@ -4,6 +4,7 @@ import { ERROR_CODES } from '@nexus/shared';
 import { and, eq, lt } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { idempotencyKey } from '../db/schema';
+import { t } from '../common/i18n';
 
 export async function idempotent<T>(tx: Database, tenantId: string, key: string | undefined, request: unknown, apply: () => Promise<T>): Promise<T> {
   if (!key) return apply();
@@ -16,7 +17,7 @@ export async function idempotent<T>(tx: Database, tenantId: string, key: string 
   if (!claim) {
     const [prior] = await tx.select().from(idempotencyKey).where(scope);
     if (prior.requestHash !== requestHash || !prior.responseStatus) {
-      throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '该幂等键已用于其他请求' });
+      throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.this-idempotency-key-was-already-used-for-anot') });
     }
     return prior.responseBody as T;
   }

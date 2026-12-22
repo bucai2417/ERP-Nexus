@@ -11,6 +11,7 @@ import { fileAttachment, userAccount } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface AttachmentRequestMeta {
   requestId?: string | null;
@@ -150,10 +151,10 @@ export class AttachmentService {
     const raw = input.contentBase64.replace(/^data:[^;]+;base64,/, '');
     const buffer = Buffer.from(raw, 'base64');
     if (buffer.length === 0) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '文件内容为空或不是有效的 Base64' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-file-content-is-empty-or-not-valid-base64') });
     }
     if (buffer.length > MAX_ATTACHMENT_BYTES) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '附件大小不能超过 5MB' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-attachment-cannot-exceed-5mb') });
     }
     const storageKey = `${tenantId}/${randomUUID()}`;
     const filePath = path.join(uploadRoot(), storageKey);
@@ -162,7 +163,7 @@ export class AttachmentService {
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
         const ref = await loadDocumentEntityNo(tx, tenantId, input.entityType, input.entityId);
-        if (!ref) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '关联单据不存在' });
+        if (!ref) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-related-document-does-not-exist') });
         const [row] = await tx
           .insert(fileAttachment)
           .values({
@@ -209,7 +210,7 @@ export class AttachmentService {
         .from(fileAttachment)
         .where(and(eq(fileAttachment.tenantId, tenantId), eq(fileAttachment.id, id)))
         .limit(1);
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '附件不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-attachment-does-not-exist') });
       return row;
     });
   }
@@ -217,7 +218,7 @@ export class AttachmentService {
   readFile(row: { storageKey: string; fileName: string }): Buffer {
     const filePath = path.join(uploadRoot(), row.storageKey);
     if (!fs.existsSync(filePath)) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '附件文件不存在或已丢失' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-attachment-file-is-missing-or-lost') });
     }
     return fs.readFileSync(filePath);
   }
@@ -228,7 +229,7 @@ export class AttachmentService {
         .delete(fileAttachment)
         .where(and(eq(fileAttachment.tenantId, tenantId), eq(fileAttachment.id, id)))
         .returning();
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '附件不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-attachment-does-not-exist') });
       fs.rmSync(path.join(uploadRoot(), row.storageKey), { force: true });
       await this.audit.record(tx, {
         tenantId,

@@ -11,6 +11,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { SalesOrderService } from './sales-order.service';
+import { t } from '../../common/i18n';
 
 export interface QuotationRequestMeta {
   requestId?: string | null;
@@ -84,7 +85,7 @@ export class QuotationService {
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报价单不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-quotation-does-not-exist') });
         }
       }
       return detail;
@@ -146,13 +147,13 @@ export class QuotationService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
       if (!(await canAccessOwner(tx, tenantId, scope, header.createdBy))) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报价单不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-quotation-does-not-exist') });
       }
       if (header.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿报价单可以编辑' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-quotation-can-be-edited') });
       }
       if (header.version !== input.version) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '报价单已被修改，请重新打开详情后编辑' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-quotation-was-modified-reopen-the-detail-p') });
       }
       await this.assertCustomer(tx, tenantId, input.customerId);
       this.assertDates(input.businessDate, input.validUntil || null);
@@ -196,12 +197,12 @@ export class QuotationService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       requireQuotationScope(await resolveDataScope(tx, tenantId, actorId, orgUnitId), tx, tenantId, header.createdBy);
       if (!['DRAFT', 'SENT'].includes(header.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿或已发送的报价单可以转销售订单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-or-sent-quotation-can-be-converte') });
       }
       const lines = await tx.select().from(quotationLine)
         .where(and(eq(quotationLine.tenantId, tenantId), eq(quotationLine.quotationId, id)))
         .orderBy(quotationLine.lineNo);
-      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '报价单明细为空，无法转销售订单' });
+      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quotation-has-no-lines-so-it-cannot-be-con') });
       const order = await this.salesOrders.createDraft(tx, tenantId, actorId, {
         customerId: header.customerId,
         businessDate: header.businessDate,
@@ -275,12 +276,12 @@ export class QuotationService {
     const [cust] = await tx.select({ id: customer.id }).from(customer).where(and(
       eq(customer.tenantId, tenantId), eq(customer.id, customerId), eq(customer.status, 'ACTIVE'),
     )).for('share');
-    if (!cust) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '客户不存在或已停用' });
+    if (!cust) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-customer-does-not-exist-or-is-disabled') });
   }
 
   private assertDates(businessDate: string, validUntil: string | null) {
     if (validUntil && validUntil < businessDate) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '报价有效期不能早于报价日期' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quotation-validity-date-cannot-be-earlier-') });
     }
   }
 
@@ -298,7 +299,7 @@ export class QuotationService {
       .leftJoin(customer, customerJoin)
       .where(and(eq(quotation.tenantId, tenantId), eq(quotation.id, id)));
     const [header] = await (lock ? query.for('update', { of: quotation }) : query);
-    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报价单不存在' });
+    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-quotation-does-not-exist') });
     return header;
   }
 
@@ -338,6 +339,6 @@ async function requireQuotationScope(
   createdBy: string | null,
 ) {
   if (!(await canAccessOwner(tx, tenantId, scope, createdBy))) {
-    throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报价单不存在' });
+    throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-quotation-does-not-exist') });
   }
 }

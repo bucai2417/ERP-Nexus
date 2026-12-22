@@ -35,6 +35,7 @@ import {
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface PrintRequestMeta {
   requestId?: string | null;
@@ -246,7 +247,7 @@ export class PrintService {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名打印模板已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.a-print-template-with-the-same-name-already-ex') });
           }
           throw error;
         });
@@ -276,11 +277,11 @@ export class PrintService {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名打印模板已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.a-print-template-with-the-same-name-already-ex') });
           }
           throw error;
         });
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '打印模板不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-print-template-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -300,7 +301,7 @@ export class PrintService {
         .delete(printTemplate)
         .where(and(eq(printTemplate.tenantId, tenantId), eq(printTemplate.id, id)))
         .returning({ id: printTemplate.id, name: printTemplate.name, entityType: printTemplate.entityType });
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '打印模板不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-print-template-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -322,14 +323,14 @@ export class PrintService {
       if (entityType === 'expense-claim') return this.renderExpenseClaim(tx, tenantId, entityId, actor);
       return this.renderJournalEntry(tx, tenantId, entityId);
     });
-    if (!doc) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '单据不存在' });
+    if (!doc) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-document-does-not-exist') });
     return doc;
   }
 
   async recordPrint(tenantId: string, actorId: string, input: PrintRecordCreateInput, meta: PrintRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       const ref = await loadDocumentEntityNo(tx, tenantId, input.entityType, input.entityId);
-      if (!ref) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '单据不存在' });
+      if (!ref) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-document-does-not-exist') });
       const [row] = await tx
         .insert(printRecord)
         .values({

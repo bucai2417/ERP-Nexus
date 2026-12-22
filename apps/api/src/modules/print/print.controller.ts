@@ -25,6 +25,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { PrintService, isDocumentEntityType } from './print.service';
+import { t } from '../../common/i18n';
 
 function meta(req: AuthenticatedRequest) {
   return { requestId: req.id, clientIp: req.ip };
@@ -32,9 +33,9 @@ function meta(req: AuthenticatedRequest) {
 
 function assertEntityView(req: AuthenticatedRequest, entityType: string) {
   const required = DOCUMENT_ENTITY_VIEW_PERMISSION[entityType];
-  if (!required) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的单据类型' });
+  if (!required) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-document-type') });
   if (!req.session!.permissions.includes(required)) {
-    throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '没有该单据的查看权限' });
+    throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.no-permission-to-view-this-document') });
   }
 }
 
@@ -80,7 +81,7 @@ export class PrintController {
   @Get('render/:entity/:id')
   render(@Req() req: AuthenticatedRequest, @Param('entity') entity: string, @Param('id') id: string) {
     if (!isDocumentEntityType(entity)) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的单据类型' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-document-type') });
     }
     assertEntityView(req, entity);
     return this.printService.render(req.session!.tenantId, entity, id, {
@@ -93,7 +94,7 @@ export class PrintController {
   recordPrint(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const input = parseOrThrow(printRecordCreateSchema, body);
     if (!isDocumentEntityType(input.entityType)) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不支持的单据类型' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.unsupported-document-type') });
     }
     assertEntityView(req, input.entityType);
     return this.printService.recordPrint(req.session!.tenantId, req.session!.userId, input, meta(req));

@@ -6,6 +6,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import type { Database } from '../../db/client';
 import { journalEntry, journalLine, ledgerAccount } from '../../db/schema';
 import { assertOpenPeriod } from './accounting-period.service';
+import { t } from '../../common/i18n';
 
 const Money = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 
@@ -84,20 +85,20 @@ export async function postAutoJournal(
   const lines = input.lines.map((l, idx) => {
     const accountId = accounts.get(l.accountCode);
     if (!accountId || !activeIds.has(accountId)) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: `会计科目 ${l.accountCode} 不存在` });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.ledger.accountNotFound', { code: l.accountCode }) });
     }
     const debit = new Money(l.debit ?? '0');
     const credit = new Money(l.credit ?? '0');
     if (!debit.isFinite() || !credit.isFinite() || debit.lt(0) || credit.lt(0)
       || (debit.gt(0) && credit.gt(0)) || (debit.eq(0) && credit.eq(0))) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '凭证分录必须在借方或贷方填写正数' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.each-journal-line-needs-a-positive-amount-on-e') });
     }
     totalDebit = totalDebit.plus(debit);
     totalCredit = totalCredit.plus(credit);
     return { lineNo: idx + 1, accountId, summary: l.summary ?? null, debit: debit.toFixed(6), credit: credit.toFixed(6) };
   });
   if (!totalDebit.eq(totalCredit) || totalDebit.lte(0)) {
-    throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '凭证借贷不平衡' });
+    throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-journal-entry-is-not-balanced') });
   }
   const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
   const [entry] = await tx

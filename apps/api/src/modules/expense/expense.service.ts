@@ -14,6 +14,7 @@ import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
+import { t } from '../../common/i18n';
 
 export interface ExpenseRequestMeta {
   requestId?: string | null;
@@ -85,7 +86,7 @@ export class ExpenseService {
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.applicantId ?? null))) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报销单不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
         }
       }
       return detail;
@@ -108,7 +109,7 @@ export class ExpenseService {
         };
       });
       if (total.gte('100000000000000')) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '报销金额超出允许范围' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-expense-amount-is-out-of-the-allowed-range') });
       }
       const documentNo = await nextDocumentNo(tx, tenantId, 'EXPENSE_CLAIM', 'EC');
       const [claim] = await tx
@@ -146,12 +147,12 @@ export class ExpenseService {
         .from(expenseClaim)
         .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id)))
         .for('update');
-      if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报销单不存在' });
+      if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
       if (claim.applicantId !== actorId) {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '只有申请人可以提交报销单' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.only-the-applicant-can-submit-the-expense-clai') });
       }
       if (claim.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿状态的报销单可以提交' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-expense-claim-can-be-submitted') });
       }
       const wfInstanceId = await this.workflowService.submitExpenseInTx(
         tx,
@@ -165,7 +166,7 @@ export class ExpenseService {
         .set({ status: 'PENDING_APPROVAL', workflowInstanceId: wfInstanceId, version: sql`${expenseClaim.version} + 1`, updatedAt: new Date() })
         .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id), eq(expenseClaim.status, 'DRAFT')))
         .returning({ id: expenseClaim.id });
-      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '报销单状态已变化' });
+      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-expense-claim-status-has-changed') });
       await this.changeLog?.recordChanges(tx, {
         tenantId,
         entityType: 'expense-claim',
@@ -194,12 +195,12 @@ export class ExpenseService {
         .from(expenseClaim)
         .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id)))
         .for('update');
-      if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报销单不存在' });
+      if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
       if (claim.applicantId !== actorId) {
-        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '只有申请人可以取消报销单' });
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.only-the-applicant-can-cancel-the-expense-clai') });
       }
       if (claim.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿状态的报销单可以取消' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-expense-claim-can-be-cancelled') });
       }
       await tx
         .update(expenseClaim)
@@ -247,7 +248,7 @@ export class ExpenseService {
       .leftJoin(userAccount, eq(userAccount.id, expenseClaim.applicantId))
       .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id)))
       .limit(1);
-    if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '报销单不存在' });
+    if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
     const lines = await tx
       .select()
       .from(expenseClaimLine)

@@ -38,6 +38,7 @@ import { AuditService } from '../platform/audit.service';
 import { pushNotification } from '../platform/notification-sink';
 import { DATABASE } from '../platform/database.token';
 import { PurchaseOrderService } from '../purchase/purchase-order.service';
+import { t } from '../../common/i18n';
 
 export interface AutomationRequestMeta {
   requestId?: string | null;
@@ -86,7 +87,7 @@ export class AutomationService implements OnModuleInit {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名自动化规则已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.an-automation-rule-with-the-same-name-already-') });
           }
           throw error;
         });
@@ -116,7 +117,7 @@ export class AutomationService implements OnModuleInit {
         .from(automationRule)
         .where(and(eq(automationRule.tenantId, tenantId), eq(automationRule.id, id)))
         .limit(1);
-      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '自动化规则不存在' });
+      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-automation-rule-does-not-exist') });
       const actionType = input.actionType ?? existing.actionType;
       const orderTrigger =
         existing.triggerType.startsWith('SALES_ORDER') || existing.triggerType.startsWith('PURCHASE_ORDER');
@@ -139,7 +140,7 @@ export class AutomationService implements OnModuleInit {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '同名自动化规则已存在' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.an-automation-rule-with-the-same-name-already-') });
           }
           throw error;
         });
@@ -162,7 +163,7 @@ export class AutomationService implements OnModuleInit {
         .delete(automationRule)
         .where(and(eq(automationRule.tenantId, tenantId), eq(automationRule.id, id)))
         .returning();
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '自动化规则不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-automation-rule-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -372,7 +373,7 @@ export class AutomationService implements OnModuleInit {
       .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, warehouseId)))
       .limit(1);
     if (!wh || wh.status !== 'ACTIVE') {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仓库不存在或已停用' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-warehouse-does-not-exist-or-is-disabled') });
     }
     if (materialId) {
       const [mat] = await tx
@@ -381,7 +382,7 @@ export class AutomationService implements OnModuleInit {
         .where(and(eq(material.tenantId, tenantId), eq(material.id, materialId)))
         .limit(1);
       if (!mat || mat.status !== 'ACTIVE' || mat.materialType === 'SERVICE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '物料不存在、已停用或为服务类物料' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-material-does-not-exist-is-disabled-or-is-') });
       }
     }
     if (supplierId) {
@@ -391,7 +392,7 @@ export class AutomationService implements OnModuleInit {
         .where(and(eq(supplier.tenantId, tenantId), eq(supplier.id, supplierId)))
         .limit(1);
       if (!sup || sup.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '供应商不存在或已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-supplier-does-not-exist-or-is-disabled') });
       }
     }
   }
@@ -414,7 +415,7 @@ export class AutomationService implements OnModuleInit {
         .returning()
         .catch((error: unknown) => {
           if (isUniqueViolation(error)) {
-            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '该仓库物料已存在补货策略' });
+            throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.a-replenishment-policy-already-exists-for-this') });
           }
           throw error;
         });
@@ -444,14 +445,14 @@ export class AutomationService implements OnModuleInit {
         .from(reorderPolicy)
         .where(and(eq(reorderPolicy.tenantId, tenantId), eq(reorderPolicy.id, id)))
         .limit(1);
-      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '补货策略不存在' });
+      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-replenishment-policy-does-not-exist') });
       if (input.supplierId !== undefined) {
         await this.validateRefs(tx, tenantId, existing.warehouseId, undefined, input.supplierId);
       }
       const minQty = input.minQty !== undefined ? new Decimal(input.minQty) : new Decimal(existing.minQty);
       const maxQty = input.maxQty !== undefined ? new Decimal(input.maxQty) : new Decimal(existing.maxQty);
       if (maxQty.lte(minQty)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '补货目标数量必须大于再订货点' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-replenishment-target-must-be-greater-than-') });
       }
       const [row] = await tx
         .update(reorderPolicy)
@@ -483,7 +484,7 @@ export class AutomationService implements OnModuleInit {
         .delete(reorderPolicy)
         .where(and(eq(reorderPolicy.tenantId, tenantId), eq(reorderPolicy.id, id)))
         .returning();
-      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '补货策略不存在' });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-replenishment-policy-does-not-exist') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -594,7 +595,7 @@ export class AutomationService implements OnModuleInit {
       };
       try {
         const creator = policy.createdBy ?? actorId;
-        if (!creator) throw new BadRequestException('补货策略缺少创建人');
+        if (!creator) throw new BadRequestException(t('err.the-replenishment-policy-has-no-creator'));
         await tx.transaction(async (draftTx) => {
           const created = await this.purchase.createDraft(draftTx, tenantId, creator, {
             supplierId: policy.supplierId,

@@ -9,6 +9,7 @@ import { legalEntity, orgUnit } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface RequestMeta {
   requestId?: string | null;
@@ -92,7 +93,7 @@ export class OrganizationService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '组织编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-organization-code-already-exists') });
       }
       throw err;
     }
@@ -107,7 +108,7 @@ export class OrganizationService {
   ): Promise<OrgUnitRow> {
     if (input.parentId) {
       if (input.parentId === id) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '上级组织不能是自身' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-parent-organization-cannot-be-itself') });
       }
       await this.assertOrgExists(tenantId, input.parentId);
     }
@@ -119,7 +120,7 @@ export class OrganizationService {
           .where(and(eq(orgUnit.tenantId, tenantId), eq(orgUnit.id, id)))
           .returning();
         if (!row) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '组织不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-organization-does-not-exist') });
         }
         await this.audit.record(tx, {
           tenantId,
@@ -134,7 +135,7 @@ export class OrganizationService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '组织编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-organization-code-already-exists') });
       }
       throw err;
     }
@@ -149,7 +150,7 @@ export class OrganizationService {
         .limit(1),
     );
     if (!row) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '上级组织不存在' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-parent-organization-does-not-exist') });
     }
   }
 }

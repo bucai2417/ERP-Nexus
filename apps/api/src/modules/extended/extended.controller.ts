@@ -12,6 +12,7 @@ import { parsePageQuery } from '../../common/pagination';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { ExtendedService, extendedPermission } from './extended.service';
+import { t } from '../../common/i18n';
 
 const payloadSchema = z.record(z.string(), z.unknown());
 
@@ -23,14 +24,14 @@ export class ExtendedController {
   private check(req: AuthenticatedRequest, entity: string, action: 'view' | 'manage') {
     const perm = extendedPermission(entity, action);
     if (!req.session!.permissions.includes(perm)) {
-      throw new ForbiddenException({ code: 'PERM_DENIED', message: '权限不足' });
+      throw new ForbiddenException({ code: 'PERM_DENIED', message: t('err.insufficient-permission') });
     }
   }
 
   private assertPermissions(req: AuthenticatedRequest, perms: string[]) {
     const granted = req.session!.permissions;
     if (perms.some((perm) => !granted.includes(perm))) {
-      throw new ForbiddenException({ code: 'PERM_DENIED', message: '权限不足' });
+      throw new ForbiddenException({ code: 'PERM_DENIED', message: t('err.insufficient-permission') });
     }
   }
 

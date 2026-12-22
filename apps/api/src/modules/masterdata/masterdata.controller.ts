@@ -16,6 +16,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { MasterDataService } from './masterdata.service';
+import { t } from '../../common/i18n';
 
 @ApiTags('masterdata')
 @Controller('masterdata')
@@ -117,9 +118,9 @@ export class MasterDataController {
       materials: { kind: 'material', permission: PERMISSIONS.MASTERDATA_MATERIAL_MANAGE },
     };
     const target = config[kind];
-    if (!target) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '不支持的导入类型' });
+    if (!target) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.unsupported-import-type') });
     if (!req.session!.permissions.includes(target.permission)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '权限不足' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.insufficient-permission') });
     }
     const items = parseOrThrow(z.object({ items: z.array(z.unknown()).min(1).max(500) }), body).items;
     return this.masterDataService.importMasterData(target.kind, req.session!.tenantId, req.session!.userId, items, {

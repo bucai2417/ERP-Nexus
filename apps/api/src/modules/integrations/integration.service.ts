@@ -13,6 +13,7 @@ import { integrationConfig } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface IntegrationRequestMeta {
   requestId?: string | null;
@@ -21,7 +22,7 @@ export interface IntegrationRequestMeta {
 
 function assertProvider(provider: string): asserts provider is IntegrationProvider {
   if (!(INTEGRATION_PROVIDERS as readonly string[]).includes(provider)) {
-    throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '不支持的集成提供方' });
+    throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-integration-provider') });
   }
 }
 

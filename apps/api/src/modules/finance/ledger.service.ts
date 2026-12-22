@@ -13,6 +13,7 @@ import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { ensureDefaultAccounts, CARRY_FORWARD_SOURCE, PROFIT_ACCOUNT_CODE } from './ledger-posting';
 import { assertOpenPeriod } from './accounting-period.service';
+import { t } from '../../common/i18n';
 
 export interface LedgerRequestMeta {
   requestId?: string | null;
@@ -65,7 +66,7 @@ export class LedgerService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '会计科目编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-account-code-already-exists') });
       }
       throw err;
     }
@@ -118,13 +119,13 @@ export class LedgerService {
     }));
     for (const l of lines) {
       if (l.debit.lt(0) || l.credit.lt(0) || (l.debit.gt(0) && l.credit.gt(0)) || (l.debit.eq(0) && l.credit.eq(0))) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '每行须且仅在借方或贷方填写大于 0 的金额' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.each-line-must-have-an-amount-greater-than-0-o') });
       }
     }
     const totalDebit = lines.reduce((acc, l) => acc.plus(l.debit), new Dec(0));
     const totalCredit = lines.reduce((acc, l) => acc.plus(l.credit), new Dec(0));
     if (totalDebit.lte(0) || !totalDebit.eq(totalCredit)) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '凭证借贷必须平衡且金额大于 0' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-journal-entry-must-be-balanced-and-the-amo') });
     }
     return withTenant(this.database, tenantId, async (tx) => {
       await assertOpenPeriod(tx, tenantId, input.voucherDate);
@@ -134,7 +135,7 @@ export class LedgerService {
         .from(ledgerAccount)
         .where(and(eq(ledgerAccount.tenantId, tenantId), inArray(ledgerAccount.id, ids), eq(ledgerAccount.status, 'ACTIVE')));
       if (accounts.length !== ids.length) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '包含不存在的会计科目' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-entry-contains-an-account-that-does-not-ex') });
       }
       const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
       const [entry] = await tx
@@ -182,12 +183,12 @@ export class LedgerService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [entry] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).for('update');
-      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
+      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-journal-entry-does-not-exist') });
       if (entry.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仅待审核凭证可以过账' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-entry-pending-review-can-be-posted') });
       }
       if (entry.createdBy && entry.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '制单人与审核人不能为同一人' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-preparer-and-the-reviewer-cannot-be-the-sa') });
       }
       await assertOpenPeriod(tx, tenantId, entry.voucherDate);
       const lines = await tx.select().from(journalLine)
@@ -196,13 +197,13 @@ export class LedgerService {
       const credit = lines.reduce((sum, l) => sum.plus(l.credit), new Dec(0));
       if (lines.length < 2 || debit.lte(0) || !debit.eq(credit)
         || !debit.eq(entry.totalDebit) || !credit.eq(entry.totalCredit)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '凭证分录或金额不完整，不能过账' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-entry-lines-or-amounts-are-incomplete-so-i') });
       }
       const [updated] = await tx.update(journalEntry)
         .set({ status: 'POSTED', reviewedAt: new Date(), reviewedBy: actorId })
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id), eq(journalEntry.status, 'DRAFT')))
         .returning({ id: journalEntry.id });
-      if (!updated) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '凭证状态已变更，请刷新后重试' });
+      if (!updated) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-entry-status-has-changed-refresh-and-try-a') });
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -221,9 +222,9 @@ export class LedgerService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [entry] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).for('update');
-      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
+      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-journal-entry-does-not-exist') });
       if (entry.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仅待审核凭证可以删除，已过账凭证请使用冲销' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-entry-pending-review-can-be-deleted-us') });
       }
       await tx.delete(journalLine).where(and(eq(journalLine.tenantId, tenantId), eq(journalLine.entryId, id)));
       await tx.delete(journalEntry)
@@ -257,16 +258,16 @@ export class LedgerService {
     {
       const [existing] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id)));
-      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
-      if (input.voucherDate < existing.voucherDate) throw new BadRequestException('冲销日期不能早于原凭证日期');
+      if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-journal-entry-does-not-exist') });
+      if (input.voucherDate < existing.voucherDate) throw new BadRequestException(t('err.the-reversal-date-cannot-be-earlier-than-the-o'));
       await assertOpenPeriod(tx, tenantId, input.voucherDate);
       const [entry] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).for('update');
-      if (entry.status !== 'POSTED' || entry.reversalOfId) throw new BadRequestException('仅可冲销已过账的原凭证，反向凭证不可再次冲销');
+      if (entry.status !== 'POSTED' || entry.reversalOfId) throw new BadRequestException(t('err.only-a-posted-original-entry-can-be-reversed-a'));
       const [prior] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.reversalOfId, id)));
       if (prior) {
-        if (prior.voucherDate !== input.voucherDate || prior.reversalReason !== input.reason) throw new ConflictException('该凭证已用其他日期或原因冲销');
+        if (prior.voucherDate !== input.voucherDate || prior.reversalReason !== input.reason) throw new ConflictException(t('err.this-entry-was-already-reversed-with-a-differe'));
         return this.getJournalEntryInTx(tx, tenantId, prior.id);
       }
       const lines = await tx.select().from(journalLine)
@@ -274,7 +275,7 @@ export class LedgerService {
       const debit = lines.reduce((sum, l) => sum.plus(l.debit), new Dec(0));
       const credit = lines.reduce((sum, l) => sum.plus(l.credit), new Dec(0));
       if (lines.length < 2 || !debit.eq(credit) || debit.lte(0)
-        || !debit.eq(entry.totalDebit) || !credit.eq(entry.totalCredit)) throw new BadRequestException('原凭证分录或金额不完整，不能冲销');
+        || !debit.eq(entry.totalDebit) || !credit.eq(entry.totalCredit)) throw new BadRequestException(t('err.the-original-entry-lines-or-amounts-are-incomp'));
       const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
       const [reversal] = await tx.insert(journalEntry).values({
         tenantId, legalEntityId: entry.legalEntityId, voucherNo, voucherDate: input.voucherDate,
@@ -599,7 +600,7 @@ export class LedgerService {
 
   private async getJournalEntryInTx(tx: Database, tenantId: string, id: string) {
     const [entry] = await tx.select().from(journalEntry).where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).limit(1);
-    if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
+    if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-journal-entry-does-not-exist') });
     const lines = await tx
       .select({
         id: journalLine.id,

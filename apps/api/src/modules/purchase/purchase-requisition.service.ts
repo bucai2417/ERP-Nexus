@@ -18,6 +18,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { PurchaseOrderService } from './purchase-order.service';
+import { t } from '../../common/i18n';
 
 export interface RequisitionRequestMeta {
   requestId?: string | null;
@@ -93,7 +94,7 @@ export class PurchaseRequisitionService {
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购申请单不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-requisition-does-not-exist') });
         }
       }
       return detail;
@@ -153,10 +154,10 @@ export class PurchaseRequisitionService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       await this.assertScope(tx, tenantId, actorId, orgUnitId, header.createdBy);
       if (header.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿采购申请单可以编辑' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-purchase-requisition-can-be-edite') });
       }
       if (header.version !== input.version) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '采购申请单已被修改，请重新打开详情后编辑' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-purchase-requisition-was-modified-reopen-t') });
       }
       await this.assertSupplier(tx, tenantId, input.supplierId);
       const { items, totalAmount, taxAmount } = await prepareOrderLines(tx, tenantId, input.lines);
@@ -191,7 +192,7 @@ export class PurchaseRequisitionService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       await this.assertScope(tx, tenantId, actorId, orgUnitId, header.createdBy);
       if (header.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿采购申请单可以提交' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-purchase-requisition-can-be-submi') });
       }
       await tx.update(purchaseRequisition).set({
         status: 'PENDING_APPROVAL', version: sql`${purchaseRequisition.version} + 1`, updatedAt: new Date(),
@@ -232,7 +233,7 @@ export class PurchaseRequisitionService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       await this.assertScope(tx, tenantId, actorId, orgUnitId, header.createdBy);
       if (!['DRAFT', 'PENDING_APPROVAL'].includes(header.status)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '当前采购申请单状态不允许取消' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-current-purchase-requisition-status-does-n') });
       }
       await tx.update(purchaseRequisition).set({
         status: 'CANCELLED', version: sql`${purchaseRequisition.version} + 1`, updatedAt: new Date(),
@@ -251,12 +252,12 @@ export class PurchaseRequisitionService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       await this.assertScope(tx, tenantId, actorId, orgUnitId, header.createdBy);
       if (header.status !== 'APPROVED') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有审批通过的采购申请单可以转采购订单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-an-approved-purchase-requisition-can-be-c') });
       }
       const lines = await tx.select().from(purchaseRequisitionLine)
         .where(and(eq(purchaseRequisitionLine.tenantId, tenantId), eq(purchaseRequisitionLine.requisitionId, id)))
         .orderBy(purchaseRequisitionLine.lineNo);
-      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '采购申请单明细为空，无法转采购订单' });
+      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-purchase-requisition-has-no-lines-so-it-ca') });
       const order = await this.purchaseOrders.createDraft(tx, tenantId, actorId, {
         supplierId: header.supplierId,
         businessDate: header.businessDate,
@@ -298,14 +299,14 @@ export class PurchaseRequisitionService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       await this.assertScope(tx, tenantId, actorId, orgUnitId, header.createdBy);
       if (header.status !== 'PENDING_APPROVAL') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的采购申请单可以审批' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-purchase-requisition-pending-approval-c') });
       }
       if (header.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '申请人不能审批自己的采购申请单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-applicant-cannot-approve-their-own-purchas') });
       }
       const reason = input.reason?.trim() || null;
       if (status === 'REJECTED' && !reason) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请填写驳回原因' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.enter-the-rejection-reason') });
       }
       await tx.update(purchaseRequisition).set({
         status,
@@ -328,13 +329,13 @@ export class PurchaseRequisitionService {
     const [row] = await tx.select({ id: supplier.id }).from(supplier).where(and(
       eq(supplier.tenantId, tenantId), eq(supplier.id, supplierId), eq(supplier.status, 'ACTIVE'),
     )).for('share');
-    if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '供应商不存在或已停用' });
+    if (!row) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-supplier-does-not-exist-or-is-disabled') });
   }
 
   private async assertScope(tx: Database, tenantId: string, actorId: string, orgUnitId: string | null, createdBy: string | null) {
     const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
     if (!(await canAccessOwner(tx, tenantId, scope, createdBy))) {
-      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购申请单不存在' });
+      throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-requisition-does-not-exist') });
     }
   }
 
@@ -351,7 +352,7 @@ export class PurchaseRequisitionService {
       .leftJoin(supplier, supplierJoin)
       .where(and(eq(purchaseRequisition.tenantId, tenantId), eq(purchaseRequisition.id, id)));
     const [header] = await (lock ? query.for('update', { of: purchaseRequisition }) : query);
-    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '采购申请单不存在' });
+    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-requisition-does-not-exist') });
     return header;
   }
 

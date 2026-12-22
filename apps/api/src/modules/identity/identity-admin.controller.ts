@@ -6,6 +6,7 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from './session.guard';
 import { IdentityAdminService } from './identity-admin.service';
+import { t } from '../../common/i18n';
 
 @ApiTags('identity')
 @Controller('identity')
@@ -42,7 +43,7 @@ export class IdentityAdminController {
   listRoles(@Req() req: AuthenticatedRequest) {
     const perms = req.session!.permissions;
     if (!perms.includes(PERMISSIONS.IDENTITY_USER_MANAGE) && !perms.includes(PERMISSIONS.IDENTITY_ROLE_MANAGE)) {
-      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: '权限不足' });
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.insufficient-permission') });
     }
     return this.identityAdmin.listRoles(req.session!.tenantId);
   }

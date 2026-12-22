@@ -15,6 +15,7 @@ import { AuditService } from '../platform/audit.service';
 import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
+import { t } from '../../common/i18n';
 
 export interface SalesRequestMeta {
   requestId?: string | null;
@@ -95,7 +96,7 @@ export class SalesOrderService {
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
-          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '销售订单不存在' });
+          throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
         }
       }
       return detail;
@@ -118,7 +119,7 @@ export class SalesOrderService {
         .from(customer)
         .where(and(eq(customer.tenantId, tenantId), eq(customer.id, input.customerId), eq(customer.status, 'ACTIVE')))
         .for('share');
-      if (!cust) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '客户不存在或已停用' });
+      if (!cust) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-customer-does-not-exist-or-is-disabled') });
 
       const { items, totalAmount, taxAmount } = await prepareOrderLines(tx, tenantId, input.lines);
       const documentNo = await nextDocumentNo(tx, tenantId, 'SALES_ORDER', 'SO');
@@ -159,18 +160,18 @@ export class SalesOrderService {
       const header = await this.loadHeader(tx, tenantId, id, true);
       const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
       if (!(await canAccessOwner(tx, tenantId, scope, header.createdBy))) {
-        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '销售订单不存在' });
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
       }
       if (header.status !== 'DRAFT') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有草稿订单可以编辑' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-order-can-be-edited') });
       }
       if (header.version !== input.version) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '订单已被修改，请重新打开详情后编辑' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-order-was-modified-reopen-the-detail-page-') });
       }
       const [partner] = await tx.select({ id: customer.id }).from(customer).where(and(
         eq(customer.tenantId, tenantId), eq(customer.id, input.customerId), eq(customer.status, 'ACTIVE'),
       )).for('share');
-      if (!partner) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '客户不存在或已停用' });
+      if (!partner) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-customer-does-not-exist-or-is-disabled') });
       const { items, totalAmount, taxAmount } = await prepareOrderLines(tx, tenantId, input.lines);
       const before = await this.loadDetail(tx, tenantId, id);
       await tx.update(salesOrder).set({
@@ -255,7 +256,7 @@ export class SalesOrderService {
       const order = await this.loadHeader(tx, tenantId, id, true);
       const from = action === 'complete' ? 'APPROVED' : 'DRAFT';
       if (order.status !== from) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '销售订单当前状态不允许该操作' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-current-sales-order-status-does-not-allow-') });
       }
       const status = { submit: 'PENDING_APPROVAL', cancel: 'CANCELLED', complete: 'COMPLETED' }[action];
       const binding: { workflowInstanceId?: string } = {};
@@ -270,7 +271,7 @@ export class SalesOrderService {
         .set({ status, ...binding, version: sql`${salesOrder.version} + 1`, updatedAt: new Date() })
         .where(and(eq(salesOrder.tenantId, tenantId), eq(salesOrder.id, id), eq(salesOrder.status, from)))
         .returning({ id: salesOrder.id });
-      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: '销售订单状态已变化' });
+      if (!changed) throw new ConflictException({ code: ERROR_CODES.CONFLICT_IDEMPOTENCY, message: t('err.the-sales-order-status-has-changed') });
       await this.changeLog?.recordChanges(tx, {
         tenantId,
         entityType: 'sales-order',
@@ -356,7 +357,7 @@ export class SalesOrderService {
       .leftJoin(customer, customerJoin)
       .where(and(eq(salesOrder.tenantId, tenantId), eq(salesOrder.id, id)));
     const [order] = await (lock ? query.for('update', { of: salesOrder }) : query);
-    if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '销售订单不存在' });
+    if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
     return order;
   }
 

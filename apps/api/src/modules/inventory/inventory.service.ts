@@ -12,6 +12,7 @@ import { inventoryBalance, inventoryBatch, inventoryTransaction, material, stock
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export interface InventoryRequestMeta {
   requestId?: string | null;
@@ -94,7 +95,7 @@ export class InventoryService {
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
-        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '仓库编码已存在' });
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.the-warehouse-code-already-exists') });
       }
       throw err;
     }
@@ -224,7 +225,7 @@ export class InventoryService {
   /** 批次追溯：按批次号列出全部出入库流水并关联来源单据与往来单位（正向 / 反向一屏出链）。 */
   async traceBatch(tenantId: string, batchNo: string) {
     const code = batchNo.trim();
-    if (!code) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请输入批次号' });
+    if (!code) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.enter-the-batch-number') });
     return withTenant(this.database, tenantId, async (tx) => {
       const events = await tx
         .select({
@@ -486,7 +487,7 @@ export class InventoryService {
   async postMovementInTx(tx: Database, tenantId: string, actorId: string, input: MovementInput, meta: InventoryRequestMeta) {
     const qty = new Decimal(input.quantity);
     if (qty.lte(0) || qty.decimalPlaces() > 6 || qty.gte('100000000000000')) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '数量必须大于 0 且最多 6 位小数' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quantity-must-be-greater-than-0-with-up-to') });
     }
     if ((input.businessType === 'SALES_OUT' && input.direction !== 'OUT') ||
         (input.businessType === 'PURCHASE_IN' && input.direction !== 'IN') ||
@@ -494,28 +495,28 @@ export class InventoryService {
         (input.businessType === 'PURCHASE_RETURN' && input.direction !== 'OUT') ||
         (input.businessType === 'PRODUCTION_ISSUE' && input.direction !== 'OUT') ||
         (input.businessType === 'PRODUCTION_IN' && input.direction !== 'IN')) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '库存方向与业务类型不一致' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-stock-direction-does-not-match-the-busines') });
     }
       const [wh] = await tx
         .select()
         .from(warehouse)
         .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, input.warehouseId)))
         .limit(1);
-      if (!wh) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仓库不存在' });
+      if (!wh) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-warehouse-does-not-exist') });
       const [mat] = await tx
         .select()
         .from(material)
         .where(and(eq(material.tenantId, tenantId), eq(material.id, input.materialId)))
         .limit(1);
       if (!mat || mat.status !== 'ACTIVE' || wh.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '物料不存在或仓库、物料已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-material-does-not-exist-or-the-warehouse-o') });
       }
       if (mat.materialType === 'SERVICE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '服务类物料不支持出入库' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.service-items-do-not-support-stock-movements') });
       }
       const batchNo = (input.batchNo ?? '').trim();
       if (mat.trackingType !== 'NONE' && !batchNo) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '批次/序列号物料出入库必须填写批次号（序列号）' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.batch-or-serial-tracked-materials-require-a-ba') });
       }
 
       await tx
@@ -538,7 +539,7 @@ export class InventoryService {
             ),
           )
           .returning({ id: inventoryBalance.id, qty: inventoryBalance.qty });
-        if (!updatedRows.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '入库后结存超出可记账范围' });
+        if (!updatedRows.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-balance-after-the-inbound-movement-exceeds') });
       } else {
         updatedRows = await tx
           .update(inventoryBalance)
@@ -553,7 +554,7 @@ export class InventoryService {
           )
           .returning({ id: inventoryBalance.id, qty: inventoryBalance.qty });
         if (updatedRows.length === 0) {
-          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '库存不足，无法出库' });
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.insufficient-stock-cannot-issue') });
         }
       }
 
@@ -584,13 +585,13 @@ export class InventoryService {
               ),
             )
             .for('update');
-          if (!batchRow) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '批次库存不足，无法出库' });
+          if (!batchRow) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.insufficient-batch-stock-cannot-issue') });
           const [batchUpdated] = await tx
             .update(inventoryBatch)
             .set({ quantity: sql`${inventoryBatch.quantity} - ${qtyText}`, updatedAt: new Date() })
             .where(and(eq(inventoryBatch.id, batchRow.id), sql`${inventoryBatch.quantity} >= ${qtyText}`))
             .returning({ id: inventoryBatch.id });
-          if (!batchUpdated) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '批次库存不足，无法出库' });
+          if (!batchUpdated) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.insufficient-batch-stock-cannot-issue') });
         }
       }
 
@@ -633,13 +634,13 @@ export class InventoryService {
 
   async createTransfer(tenantId: string, actorId: string, legalEntityId: string | null, input: StockTransferCreateInput, meta: InventoryRequestMeta) {
     if (input.fromWarehouseId === input.toWarehouseId) {
-      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '调出仓库与调入仓库不能相同' });
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-source-and-destination-warehouses-cannot-b') });
     }
     return withTenant(this.database, tenantId, async (tx) => {
       const [from] = await tx.select().from(warehouse).where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, input.fromWarehouseId)));
       const [to] = await tx.select().from(warehouse).where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, input.toWarehouseId)));
       if (!from || !to || from.status !== 'ACTIVE' || to.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仓库不存在或已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-warehouse-does-not-exist-or-is-disabled') });
       }
       const documentNo = await nextDocumentNo(tx, tenantId, 'STOCK_TRANSFER', 'TR');
       const [transfer] = await tx
@@ -705,7 +706,7 @@ export class InventoryService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [wh] = await tx.select().from(warehouse).where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, input.warehouseId)));
       if (!wh || wh.status !== 'ACTIVE') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仓库不存在或已停用' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-warehouse-does-not-exist-or-is-disabled') });
       }
       const balances = await tx
         .select({ materialId: inventoryBalance.materialId, qty: inventoryBalance.qty })
@@ -791,17 +792,17 @@ export class InventoryService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [count] = await tx.select().from(stockCount)
         .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id))).for('update');
-      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-stock-count-does-not-exist') });
       if (count.status !== 'PENDING_APPROVAL') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的盘点单可以审批' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-stock-count-pending-approval-can-be-app') });
       }
       if (count.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点申请人不能审批自己的盘点单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-submitter-cannot-approve-their-own-stock-c') });
       }
       const lines = await tx.select().from(stockCountLine)
         .where(and(eq(stockCountLine.tenantId, tenantId), eq(stockCountLine.countId, id)))
         .orderBy(stockCountLine.lineNo);
-      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点单明细为空，无法审批' });
+      if (!lines.length) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-stock-count-has-no-lines-so-it-cannot-be-a') });
       let diffLineCount = 0;
       for (const line of lines) {
         const [balance] = await tx
@@ -858,15 +859,15 @@ export class InventoryService {
     return withTenant(this.database, tenantId, async (tx) => {
       const [count] = await tx.select().from(stockCount)
         .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id))).for('update');
-      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+      if (!count) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-stock-count-does-not-exist') });
       if (count.status !== 'PENDING_APPROVAL') {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '只有待审批的盘点单可以驳回' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-stock-count-pending-approval-can-be-rej') });
       }
       if (count.createdBy === actorId) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '盘点申请人不能审批自己的盘点单' });
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-submitter-cannot-approve-their-own-stock-c') });
       }
       const reason = input.reason?.trim();
-      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '请填写驳回原因' });
+      if (!reason) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.enter-the-rejection-reason') });
       await tx.update(stockCount).set({
         status: 'REJECTED',
         reviewedBy: actorId,
@@ -893,7 +894,7 @@ export class InventoryService {
       .from(stockCount)
       .leftJoin(warehouse, and(eq(warehouse.id, stockCount.warehouseId), eq(warehouse.tenantId, tenantId)))
       .where(and(eq(stockCount.tenantId, tenantId), eq(stockCount.id, id)));
-    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '盘点单不存在' });
+    if (!header) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-stock-count-does-not-exist') });
     const lines = await tx
       .select({
         id: stockCountLine.id,
