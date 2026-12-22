@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { CopyOutlined, PlusOutlined } from '@ant-design/icons';
 import { PERMISSIONS } from '@nexus/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ function portalLink(token: string) {
 
 function TokenModal({ onClose }: { onClose: () => void }) {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm<{ partyType: 'SUPPLIER' | 'CUSTOMER'; partyId: string; expiresAt?: string; remark?: string }>();
   const partyType = Form.useWatch('partyType', form) ?? 'SUPPLIER';
@@ -34,36 +36,36 @@ function TokenModal({ onClose }: { onClose: () => void }) {
     onSuccess: async (row) => {
       await qc.invalidateQueries({ queryKey: ['portal'] });
       modal.success({
-        title: '门户授权已创建',
+        title: t('portal.created'),
         content: (
           <div>
-            <div style={{ marginBottom: 6 }}>请将以下链接发送给合作方（仅能查看本主体业务数据）：</div>
+            <div style={{ marginBottom: 6 }}>{t('portal.createdHint')}</div>
             <Text code copyable>{portalLink(row.token)}</Text>
           </div>
         ),
       });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('portal.createFailed')),
   });
   return (
-    <Modal open title="新建门户授权" width={560} okText="生成链接" confirmLoading={create.isPending}
+    <Modal open title={t('portal.new')} width={560} okText={t('portal.generate')} confirmLoading={create.isPending}
       onOk={async () => create.mutate(await form.validateFields())} onCancel={onClose} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ partyType: 'SUPPLIER' }}>
-        <Form.Item name="partyType" label="合作方类型" rules={[{ required: true }]}>
+        <Form.Item name="partyType" label={t('portal.partyType')} rules={[{ required: true }]}>
           <Select
-            options={[{ value: 'SUPPLIER', label: '供应商（可确认采购订单）' }, { value: 'CUSTOMER', label: '客户（只读订单 + 对账确认）' }]}
+            options={[{ value: 'SUPPLIER', label: t('portal.typeSupplier') }, { value: 'CUSTOMER', label: t('portal.typeCustomer') }]}
             onChange={() => form.setFieldValue('partyId', undefined)}
           />
         </Form.Item>
-        <Form.Item name="partyId" label="合作方" rules={[{ required: true, message: '请选择合作方' }]}>
-          <Select showSearch optionFilterProp="label" options={options} loading={suppliers.isLoading || customers.isLoading} placeholder="选择合作方" />
+        <Form.Item name="partyId" label={t('portal.party')} rules={[{ required: true, message: t('portal.partyRequired') }]}>
+          <Select showSearch optionFilterProp="label" options={options} loading={suppliers.isLoading || customers.isLoading} placeholder={t('portal.selectParty')} />
         </Form.Item>
-        <Form.Item name="expiresAt" label="有效期至（可选）" extra="留空表示长期有效；到期后链接自动失效。">
+        <Form.Item name="expiresAt" label={t('portal.expiresAt')} extra={t('portal.expiresExtra')}>
           <Input type="datetime-local" />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input maxLength={1000} placeholder="可选" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input maxLength={1000} placeholder={t('portal.optional')} />
         </Form.Item>
       </Form>
     </Modal>
@@ -72,6 +74,7 @@ function TokenModal({ onClose }: { onClose: () => void }) {
 
 export function PortalPage() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const perms = new Set(me.data?.user.permissions ?? []);
@@ -83,18 +86,18 @@ export function PortalPage() {
   const revoke = useMutation({
     mutationFn: (id: string) => portalApi.revokeToken(id),
     onSuccess: async () => {
-      message.success('授权已撤销');
+      message.success(t('portal.revoked'));
       await qc.invalidateQueries({ queryKey: ['portal'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '撤销失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('portal.revokeFailed')),
   });
 
-  if (!canView) return <Result status="403" title="没有供应链门户查看权限" />;
+  if (!canView) return <Result status="403" title={t('portal.noPermission')} />;
 
   const copy = async (token: string) => {
     try {
       await navigator.clipboard.writeText(portalLink(token));
-      message.success('门户链接已复制');
+      message.success(t('portal.copied'));
     } catch {
       message.info(portalLink(token));
     }
@@ -104,12 +107,12 @@ export function PortalPage() {
     <div>
       <div className="nx-heading" style={{ alignItems: 'flex-end' }}>
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>供应链协同门户</Title>
-          <Text type="secondary">为供应商 / 客户生成受限门户链接：供应商可确认采购订单，双方可对账确认与提交质量反馈；令牌仅能访问所属主体的数据。</Text>
+          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>{t('portal.title')}</Title>
+          <Text type="secondary">{t('portal.subtitle')}</Text>
         </div>
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
-            新建门户授权
+            {t('portal.new')}
           </Button>
         )}
       </div>
@@ -121,68 +124,68 @@ export function PortalPage() {
           loading={tokens.isLoading}
           dataSource={tokens.data?.items ?? []}
           pagination={false}
-          locale={{ emptyText: '暂无门户授权' }}
+          locale={{ emptyText: t('portal.empty') }}
           scroll={{ x: 'max-content' }}
           columns={[
             {
-              title: '合作方类型',
+              title: t('portal.partyType'),
               dataIndex: 'partyType',
               width: 100,
               render: (v: string) => (
                 <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'SUPPLIER' ? 'info' : 'special'] }}>
-                  {v === 'SUPPLIER' ? '供应商' : '客户'}
+                  {t(v === 'SUPPLIER' ? 'portal.supplier' : 'portal.customer')}
                 </Tag>
               ),
             },
-            { title: '合作方', dataIndex: 'partyName', render: (v: string | null) => v || '—' },
+            { title: t('portal.party'), dataIndex: 'partyName', render: (v: string | null) => v || '—' },
             {
-              title: '门户链接',
+              title: t('portal.column.link'),
               dataIndex: 'token',
               render: (token: string, r: PortalTokenItem) =>
                 r.status === 'ACTIVE' ? (
                   <Space size={4}>
                     <Link to={`/portal/${token}`} target="_blank">
-                      打开门户
+                      {t('portal.open')}
                     </Link>
                     <Button type="text" size="small" icon={<CopyOutlined />} onClick={() => void copy(token)}>
-                      复制
+                      {t('portal.copy')}
                     </Button>
                   </Space>
                 ) : (
-                  <Text type="secondary">已失效</Text>
+                  <Text type="secondary">{t('portal.invalid')}</Text>
                 ),
             },
             {
-              title: '状态',
+              title: t('common.status'),
               dataIndex: 'status',
               width: 90,
               render: (v: string) => (
                 <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'ACTIVE' ? 'success' : 'neutral'] }}>
-                  {v === 'ACTIVE' ? '有效' : '已撤销'}
+                  {t(v === 'ACTIVE' ? 'portal.statusActive' : 'portal.statusRevoked')}
                 </Tag>
               ),
             },
             {
-              title: '有效期至',
+              title: t('portal.column.expiresAt'),
               dataIndex: 'expiresAt',
               width: 160,
-              render: (v: string | null) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '长期'),
+              render: (v: string | null) => (v ? new Date(v).toLocaleString(locale, { hour12: false }) : t('portal.noExpiry')),
             },
             {
-              title: '创建时间',
+              title: t('portal.column.createdAt'),
               dataIndex: 'createdAt',
               width: 160,
-              render: (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false }),
+              render: (v: string) => new Date(v).toLocaleString(locale, { hour12: false }),
             },
             ...(canManage
               ? [{
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 80,
                   render: (_: unknown, r: PortalTokenItem) =>
                     r.status === 'ACTIVE' ? (
-                      <Popconfirm title={`确认撤销 ${r.partyName ?? ''} 的门户授权？`} onConfirm={() => revoke.mutate(r.id)}>
+                      <Popconfirm title={t('portal.revokeConfirm', { name: r.partyName ?? '' })} onConfirm={() => revoke.mutate(r.id)}>
                         <Button type="link" size="small" danger>
-                          撤销
+                          {t('portal.revoke')}
                         </Button>
                       </Popconfirm>
                     ) : null,

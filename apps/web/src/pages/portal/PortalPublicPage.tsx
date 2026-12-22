@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Empty, Flex, Input, Popconfirm, Result, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
@@ -7,23 +8,14 @@ import { statusToneStyle } from '../../theme';
 
 const { Title, Text } = Typography;
 
-const ORDER_STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  PENDING_APPROVAL: '审批中',
-  APPROVED: '已批准',
-  COMPLETED: '已完成',
-  CANCELLED: '已取消',
-};
+const ORDER_STATUS_CODES = new Set(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'COMPLETED', 'CANCELLED']);
 
-const RECORD_LABEL: Record<string, string> = {
-  PO_CONFIRM: '采购订单确认',
-  STATEMENT_CONFIRM: '对账确认',
-  FEEDBACK: '质量反馈',
-};
+const RECORD_CODES = new Set(['PO_CONFIRM', 'STATEMENT_CONFIRM', 'FEEDBACK']);
 
 export function PortalPublicPage() {
   const { token = '' } = useParams();
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [feedback, setFeedback] = useState('');
   const [orderNo, setOrderNo] = useState('');
@@ -37,28 +29,28 @@ export function PortalPublicPage() {
   const confirmOrder = useMutation({
     mutationFn: (id: string) => portalPublicApi.confirmOrder(token, id, ''),
     onSuccess: async (r) => {
-      message.success(r.alreadyConfirmed ? '该订单已确认过' : '订单已确认');
+      message.success(t(r.alreadyConfirmed ? 'portalPublic.alreadyConfirmed' : 'portalPublic.orderConfirmed'));
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '确认失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('portalPublic.confirmFailed')),
   });
   const confirmStatement = useMutation({
     mutationFn: () => portalPublicApi.confirmStatement(token, ''),
     onSuccess: async () => {
-      message.success('已确认对账');
+      message.success(t('portalPublic.statementDone'));
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '确认失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('portalPublic.confirmFailed')),
   });
   const sendFeedback = useMutation({
     mutationFn: () => portalPublicApi.feedback(token, { orderNo, content: feedback }),
     onSuccess: async () => {
-      message.success('反馈已提交');
+      message.success(t('portalPublic.feedbackDone'));
       setFeedback('');
       setOrderNo('');
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '提交失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('portalPublic.feedbackFailed')),
   });
 
   if (overview.isLoading) {
@@ -71,7 +63,7 @@ export function PortalPublicPage() {
   if (overview.isError || !overview.data) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8FC' }}>
-        <Result status="404" title="门户链接无效或已过期" subTitle="请联系您的对接企业重新获取授权链接" />
+        <Result status="404" title={t('portalPublic.invalidTitle')} subTitle={t('portalPublic.invalidSub')} />
       </div>
     );
   }
@@ -86,9 +78,9 @@ export function PortalPublicPage() {
             N
           </span>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16, color: '#0F172A' }}>Nexus 供应链协同门户</div>
+            <div style={{ fontWeight: 700, fontSize: 16, color: '#0F172A' }}>{t('portalPublic.brand')}</div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {isSupplier ? '供应商协同 · 采购订单确认 / 对账 / 质量反馈' : '客户协同 · 订单查看 / 对账 / 反馈'}
+              {t(isSupplier ? 'portalPublic.supplierTagline' : 'portalPublic.customerTagline')}
             </Text>
           </div>
         </div>
@@ -99,31 +91,31 @@ export function PortalPublicPage() {
               <Title level={4} style={{ margin: 0 }}>
                 {data.partyName}
                 <Tag style={{ marginLeft: 10, border: 'none', ...statusToneStyle[isSupplier ? 'info' : 'special'] }}>
-                  {isSupplier ? '供应商' : '客户'}
+                  {t(isSupplier ? 'portal.supplier' : 'portal.customer')}
                 </Tag>
               </Title>
-              <Text type="secondary">本链接仅授权访问该主体名下的业务单据</Text>
+              <Text type="secondary">{t('portalPublic.scopeNote')}</Text>
             </div>
-            <Popconfirm title="确认本月对账无误？" okText="确认对账" onConfirm={() => confirmStatement.mutate()}>
+            <Popconfirm title={t('portalPublic.statementConfirm')} okText={t('portalPublic.statementOk')} onConfirm={() => confirmStatement.mutate()}>
               <Button type="primary" loading={confirmStatement.isPending}>
-                对账确认
+                {t('portalPublic.statementAction')}
               </Button>
             </Popconfirm>
           </Flex>
         </Card>
 
-        <Card size="small" title={isSupplier ? '采购订单' : '销售订单'} style={{ marginTop: 16 }}>
+        <Card size="small" title={t(isSupplier ? 'portalPublic.purchaseOrders' : 'portalPublic.salesOrders')} style={{ marginTop: 16 }}>
           <Table<PortalOrderView>
             size="small"
             rowKey="id"
             pagination={false}
             dataSource={data.orders}
-            locale={{ emptyText: <Empty description="暂无订单" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+            locale={{ emptyText: <Empty description={t('portalPublic.noOrders')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
             columns={[
-              { title: '单号', dataIndex: 'documentNo' },
-              { title: '业务日期', dataIndex: 'businessDate', width: 110 },
+              { title: t('portalPublic.column.no'), dataIndex: 'documentNo' },
+              { title: t('inventory.column.businessDate'), dataIndex: 'businessDate', width: 110 },
               {
-                title: '状态',
+                title: t('portalPublic.column.status'),
                 dataIndex: 'status',
                 width: 90,
                 render: (v: string) => (
@@ -134,23 +126,23 @@ export function PortalPublicPage() {
                       ...statusToneStyle[v === 'APPROVED' ? 'info' : v === 'COMPLETED' ? 'success' : 'neutral'],
                     }}
                   >
-                    {ORDER_STATUS_LABEL[v] ?? v}
+                    {ORDER_STATUS_CODES.has(v) ? t('orderStatus.' + v) : v}
                   </Tag>
                 ),
               },
-              { title: '金额', align: 'right', className: 'num', render: (_: unknown, r: PortalOrderView) => `${r.totalAmount} ${r.currency}` },
+              { title: t('portalPublic.column.amount'), align: 'right', className: 'num', render: (_: unknown, r: PortalOrderView) => `${r.totalAmount} ${r.currency}` },
               {
-                title: '确认状态',
+                title: t('portalPublic.column.confirmed'),
                 width: 130,
                 render: (_: unknown, r: PortalOrderView) =>
                   r.confirmed ? (
                     <Tag color="green" bordered={false}>
-                      已确认
+                      {t('portalPublic.confirmed')}
                     </Tag>
                   ) : isSupplier && ['APPROVED', 'COMPLETED'].includes(r.status) ? (
-                    <Popconfirm title={`确认采购订单 ${r.documentNo}？`} okText="确认订单" onConfirm={() => confirmOrder.mutate(r.id)}>
+                    <Popconfirm title={t('portalPublic.orderConfirm', { no: r.documentNo })} okText={t('portalPublic.orderOk')} onConfirm={() => confirmOrder.mutate(r.id)}>
                       <Button size="small" type="primary" loading={confirmOrder.isPending && confirmOrder.variables === r.id}>
-                        确认订单
+                        {t('portalPublic.orderAction')}
                       </Button>
                     </Popconfirm>
                   ) : (
@@ -161,10 +153,10 @@ export function PortalPublicPage() {
           />
         </Card>
 
-        <Card size="small" title="质量反馈 / 留言" style={{ marginTop: 16 }}>
+        <Card size="small" title={t('portalPublic.feedbackTitle')} style={{ marginTop: 16 }}>
           <Flex vertical gap={10}>
             <Input
-              placeholder="关联单号（可选）"
+              placeholder={t('portalPublic.feedbackOrderNo')}
               value={orderNo}
               onChange={(e) => setOrderNo(e.target.value)}
               style={{ maxWidth: 320 }}
@@ -172,7 +164,7 @@ export function PortalPublicPage() {
             <Input.TextArea
               rows={3}
               maxLength={500}
-              placeholder="请描述质量问题、交期说明或其他反馈"
+              placeholder={t('portalPublic.feedbackPlaceholder')}
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
             />
@@ -183,28 +175,28 @@ export function PortalPublicPage() {
                 disabled={!feedback.trim()}
                 onClick={() => sendFeedback.mutate()}
               >
-                提交反馈
+                {t('portalPublic.feedbackSubmit')}
               </Button>
             </div>
           </Flex>
         </Card>
 
-        <Card size="small" title="确认与反馈记录" style={{ marginTop: 16 }}>
+        <Card size="small" title={t('portalPublic.recordsTitle')} style={{ marginTop: 16 }}>
           {data.records.length ? (
             data.records.map((r) => (
               <div key={r.id} style={{ padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
                 <Space wrap>
-                  <Tag bordered={false}>{RECORD_LABEL[r.action] ?? r.action}</Tag>
+                  <Tag bordered={false}>{RECORD_CODES.has(r.action) ? t('portalPublic.record.' + r.action) : r.action}</Tag>
                   {r.orderNo && <Text strong>{r.orderNo}</Text>}
                   {r.remark && <Text>{r.remark}</Text>}
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    {new Date(r.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                    {new Date(r.createdAt).toLocaleString(locale, { hour12: false })}
                   </Text>
                 </Space>
               </div>
             ))
           ) : (
-            <Empty description="暂无记录" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            <Empty description={t('portalPublic.noRecords')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           )}
         </Card>
       </div>

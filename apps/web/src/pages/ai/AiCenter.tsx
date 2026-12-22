@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { MessageOutlined, PlusOutlined, RobotOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Avatar, Button, Card, Empty, Input, Result, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
@@ -9,14 +10,15 @@ import { statusToneStyle } from '../../theme';
 
 const { Title, Text } = Typography;
 
-const PROPOSAL_META: Record<string, { label: string; tone: string }> = {
-  PENDING: { label: '待确认', tone: 'warning' },
-  CONFIRMED: { label: '已生成草稿', tone: 'success' },
-  CANCELLED: { label: '已取消', tone: 'neutral' },
-  EXPIRED: { label: '已过期', tone: 'neutral' },
+const PROPOSAL_TONE: Record<string, string> = {
+  PENDING: 'warning',
+  CONFIRMED: 'success',
+  CANCELLED: 'neutral',
+  EXPIRED: 'neutral',
 };
 
 function MetricCard({ metric }: { metric: AgentMetric }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   return (
     <Card
@@ -25,7 +27,7 @@ function MetricCard({ metric }: { metric: AgentMetric }) {
       title={<span style={{ fontSize: 13, fontWeight: 650, color: '#0F172A' }}>{metric.label}</span>}
       extra={
         <a className="nx-link" style={{ fontSize: 12 }} onClick={() => navigate(metric.href)}>
-          查看模块 →
+          {t('ai.viewModule')}
         </a>
       }
     >
@@ -50,9 +52,10 @@ function MetricCard({ metric }: { metric: AgentMetric }) {
 
 function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canConfirm: boolean }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const meta = PROPOSAL_META[proposal.status] ?? PROPOSAL_META.PENDING;
+  const tone = PROPOSAL_TONE[proposal.status] ?? 'neutral';
   const invalidate = async () => {
     await Promise.all(
       ['ai', 'sales', 'purchase'].map((domain) => qc.invalidateQueries({ queryKey: [domain] })),
@@ -61,23 +64,23 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
   const confirm = useMutation({
     mutationFn: () => aiApi.confirm(proposal.id),
     onSuccess: async (p) => {
-      message.success(`已创建草稿 ${p.documentNo ?? ''}`);
+      message.success(t('ai.draftCreated', { no: p.documentNo ?? '' }));
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '确认失败，请刷新后重试'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.confirmFailed')),
   });
   const cancel = useMutation({
     mutationFn: () => aiApi.cancel(proposal.id),
     onSuccess: async () => {
-      message.success('已取消该草稿建议');
+      message.success(t('ai.draftCancelled'));
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '取消失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.cancelFailed')),
   });
   const d = proposal.draft;
   const orderHref = d.type === 'sales' ? '/sales/orders' : '/purchase/orders';
   const status = confirm.isPending ? 'CONFIRMED' : cancel.isPending ? 'CANCELLED' : proposal.status;
-  const shownMeta = PROPOSAL_META[status] ?? meta;
+  const shownTone = PROPOSAL_TONE[status] ?? tone;
 
   return (
     <Card
@@ -85,27 +88,27 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
       style={{ borderColor: '#DCDFE6' }}
       title={
         <Space size={6}>
-          <span>{d.type === 'sales' ? '销售订单草稿建议' : '采购订单草稿建议'}</span>
-          <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[shownMeta.tone] }}>{shownMeta.label}</Tag>
+          <span>{t(d.type === 'sales' ? 'ai.salesDraft' : 'ai.purchaseDraft')}</span>
+          <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[shownTone] }}>{t('ai.status.' + status)}</Tag>
         </Space>
       }
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '6px 16px', fontSize: 13 }}>
-        <div><Text type="secondary">{d.type === 'sales' ? '客户' : '供应商'}：</Text>{d.partyCode} {d.partyName}</div>
-        <div><Text type="secondary">物料：</Text>{d.materialCode} {d.materialName}</div>
-        <div><Text type="secondary">数量：</Text><span className="num">{d.quantity}</span> {d.unit}</div>
-        <div><Text type="secondary">单价：</Text><span className="num">{d.unitPrice}</span> <Text type="secondary">（{d.priceSource === 'standard' ? '物料标准价' : '手动指定'}）</Text></div>
-        <div><Text type="secondary">税率：</Text><span className="num">{d.taxRate}</span></div>
-        <div><Text type="secondary">未税金额：</Text><span className="num">{d.amount}</span> {d.currency}</div>
-        <div><Text type="secondary">税额：</Text><span className="num">{d.tax}</span> {d.currency}</div>
-        <div><Text type="secondary">业务日期：</Text>{d.businessDate}</div>
+        <div><Text type="secondary">{t(d.type === 'sales' ? 'ai.customer' : 'ai.supplier')}：</Text>{d.partyCode} {d.partyName}</div>
+        <div><Text type="secondary">{t('ai.material')}：</Text>{d.materialCode} {d.materialName}</div>
+        <div><Text type="secondary">{t('ai.quantity')}：</Text><span className="num">{d.quantity}</span> {d.unit}</div>
+        <div><Text type="secondary">{t('ai.unitPrice')}：</Text><span className="num">{d.unitPrice}</span> <Text type="secondary">（{t(d.priceSource === 'standard' ? 'ai.priceStandard' : 'ai.priceManual')}）</Text></div>
+        <div><Text type="secondary">{t('ai.taxRate')}：</Text><span className="num">{d.taxRate}</span></div>
+        <div><Text type="secondary">{t('ai.amountExcl')}：</Text><span className="num">{d.amount}</span> {d.currency}</div>
+        <div><Text type="secondary">{t('ai.tax')}：</Text><span className="num">{d.tax}</span> {d.currency}</div>
+        <div><Text type="secondary">{t('ai.businessDate')}：</Text>{d.businessDate}</div>
       </div>
       <div style={{ fontSize: 12, color: '#8F959E', marginTop: 8 }}>
-        确认后仅生成一张草稿订单（仍需在订单页手动提交审批），不会扣减库存或发生付款。
+        {t('ai.draftNote')}
       </div>
       {proposal.status === 'PENDING' && (
         <Space style={{ marginTop: 10 }}>
-          <Tooltip title={canConfirm ? undefined : '当前账号没有确认草稿的权限'}>
+          <Tooltip title={canConfirm ? undefined : t('ai.noConfirmPermission')}>
             <Button
               type="primary"
               size="small"
@@ -113,18 +116,18 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
               loading={confirm.isPending}
               onClick={() => confirm.mutate()}
             >
-              确认生成草稿
+              {t('ai.confirmDraft')}
             </Button>
           </Tooltip>
           <Button size="small" loading={cancel.isPending} onClick={() => cancel.mutate()}>
-            取消
+            {t('common.cancel')}
           </Button>
         </Space>
       )}
       {proposal.status === 'CONFIRMED' && (
         <div style={{ marginTop: 8, fontSize: 13 }}>
-          <Text type="success">草稿已生成{proposal.documentNo ? `：${proposal.documentNo}` : ''}</Text>{' '}
-          <a onClick={() => navigate(orderHref)}>前往订单页</a>
+          <Text type="success">{proposal.documentNo ? t('ai.draftCreatedNo', { no: proposal.documentNo }) : t('ai.draftCreatedLine')}</Text>{' '}
+          <a onClick={() => navigate(orderHref)}>{t('ai.gotoOrders')}</a>
         </div>
       )}
     </Card>
@@ -132,6 +135,7 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
 }
 
 function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }) {
+  const { t } = useI18n();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -179,7 +183,7 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
             {turn.answer}
             {turn.mode !== 'LOCAL' && (
               <Tag bordered={false} style={{ marginLeft: 8 }} color={turn.mode === 'MODEL' ? 'geekblue' : 'default'}>
-                {turn.mode === 'MODEL' ? '模型分析' : turn.mode === 'FALLBACK' ? '模型不可用，本地结果' : '仅提示'}
+                {t('ai.mode.' + turn.mode)}
               </Tag>
             )}
           </div>
@@ -194,14 +198,15 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
 }
 
 const SUGGESTIONS = [
-  { title: '经营概览', desc: '销售、采购、库存与我的待办', question: '经营概览' },
-  { title: '待我审批', desc: '我还需要处理哪些审批？', question: '我有哪些待办？' },
-  { title: '库存情况', desc: '按单位查看当前可用库存', question: '库存情况怎么样？' },
-  { title: '销售分析', desc: '本月已批准销售的金额与状态', question: '销售分析' },
+  { titleKey: 'ai.suggest.overview.title', descKey: 'ai.suggest.overview.desc', question: '经营概览' },
+  { titleKey: 'ai.suggest.approvals.title', descKey: 'ai.suggest.approvals.desc', question: '我有哪些待办？' },
+  { titleKey: 'ai.suggest.inventory.title', descKey: 'ai.suggest.inventory.desc', question: '库存情况怎么样？' },
+  { titleKey: 'ai.suggest.sales.title', descKey: 'ai.suggest.sales.desc', question: '销售分析' },
 ];
 
 export function AiCenter() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
@@ -233,7 +238,7 @@ export function AiCenter() {
       setActiveId(turn.conversationId);
       await qc.invalidateQueries({ queryKey: ['ai'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '请求失败，请稍后重试'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.requestFailed')),
   });
 
   const modelAvailable = Boolean(caps.data?.modelAvailable);
@@ -244,7 +249,7 @@ export function AiCenter() {
   }, [turns.length, ask.isPending, activeId]);
 
   if (me.isLoading) return <Spin />;
-  if (!allowed) return <Result status="403" title="没有智能助手使用权限" subTitle="请联系管理员为当前角色授予 ai:assistant:use 权限。" />;
+  if (!allowed) return <Result status="403" title={t('ai.noPermission')} subTitle={t('ai.noPermissionSub')} />;
 
   const send = () => {
     const q = input.trim();
@@ -274,15 +279,15 @@ export function AiCenter() {
               border: 'none',
             }}
           >
-            新建对话
+            {t('ai.newChat')}
           </Button>
           <div style={{ fontSize: 11, fontWeight: 650, letterSpacing: '0.06em', color: '#94A3B8', marginTop: 12 }}>
-            最近会话
+            {t('ai.recentChats')}
           </div>
         </div>
         <div style={{ flex: 1, overflow: 'auto', padding: '8px 10px' }}>
           {(convs.data?.items ?? []).length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无会话" style={{ marginTop: 28 }} />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ai.noChats')} style={{ marginTop: 28 }} />
           ) : (
             (convs.data?.items ?? []).map((c) => {
               const active = c.id === activeId;
@@ -336,18 +341,18 @@ export function AiCenter() {
               <RobotOutlined />
             </span>
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.2 }}>Nexus 智能经营助手</div>
-              <div style={{ fontSize: 11.5, color: '#94A3B8' }}>严格遵循当前账号 RBAC 权限与审计边界</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.2 }}>{t('ai.title')}</div>
+              <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{t('ai.subtitle')}</div>
             </div>
           </div>
           <Space size={12} wrap>
             <Tag bordered={false} color={modelAvailable ? 'geekblue' : 'default'} style={{ margin: 0, borderRadius: 999 }}>
-              {modelAvailable ? '模型已启用' : '本地查询模式'}
+              {t(modelAvailable ? 'ai.modelOn' : 'ai.modelOff')}
             </Tag>
-            <Tooltip title={modelAvailable ? '开启后会调用管理员配置的外部模型（问题已脱敏）' : '需管理员在服务端配置 NEXUS_AI_* 后启用'}>
+            <Tooltip title={t(modelAvailable ? 'ai.modelTipOn' : 'ai.modelTipOff')}>
               <Space size={6}>
                 <Switch size="small" checked={useModel && modelAvailable} disabled={!modelAvailable} onChange={setUseModel} />
-                <span style={{ fontSize: 12.5, color: '#475569' }}>模型分析</span>
+                <span style={{ fontSize: 12.5, color: '#475569' }}>{t('ai.modelSwitch')}</span>
               </Space>
             </Tooltip>
           </Space>
@@ -360,29 +365,29 @@ export function AiCenter() {
                 <RobotOutlined />
               </span>
               <Title level={3} style={{ marginTop: 16, marginBottom: 6, fontWeight: 750, color: '#0F172A' }}>
-                今天想了解什么经营数据？
+                {t('ai.welcome')}
               </Title>
               <Text style={{ color: '#64748B', maxWidth: 520, lineHeight: 1.65 }}>
-                仅查询您有权限查看的真实业务指标，不自动执行付款或过账等高风险动作；起草订单会先生成预览卡片，经您确认后才写入草稿。
+                {t('ai.welcomeSub')}
               </Text>
               <div className="nx-ai-prompt-grid">
                 {SUGGESTIONS.map((s) => (
                   <div
-                    key={s.title}
+                    key={s.titleKey}
                     className="nx-ai-prompt-card"
                     onClick={() => !ask.isPending && ask.mutate(s.question)}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650, color: '#0F172A', fontSize: 13.5 }}>
                       <ThunderboltOutlined style={{ color: '#4F46E5', fontSize: 13 }} />
-                      {s.title}
+                      {t(s.titleKey)}
                     </div>
-                    <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>{s.desc}</div>
+                    <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>{t(s.descKey)}</div>
                   </div>
                 ))}
               </div>
             </div>
           ) : history.isError ? (
-            <Result status="error" title="会话加载失败" subTitle={history.error instanceof ApiError ? history.error.message : undefined} />
+            <Result status="error" title={t('ai.historyFailed')} subTitle={history.error instanceof ApiError ? history.error.message : undefined} />
           ) : (
             <Space direction="vertical" size={18} style={{ width: '100%' }}>
               {turns.map((turn) => (
@@ -390,7 +395,7 @@ export function AiCenter() {
               ))}
               {ask.isPending && (
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: '#64748B', fontSize: 13 }}>
-                  <Spin size="small" /> 正在查询真实业务数据并汇总结论…
+                  <Spin size="small" /> {t('ai.thinking')}
                 </div>
               )}
               <div ref={endRef} />
@@ -404,7 +409,7 @@ export function AiCenter() {
               variant="borderless"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="例如：经营概览 / 我有哪些待办？ / 起草销售订单 客户编码 物料编码 2"
+              placeholder={t('ai.placeholder')}
               autoSize={{ minRows: 1, maxRows: 4 }}
               style={{ padding: '4px 0' }}
               onPressEnter={(e) => {
@@ -421,7 +426,7 @@ export function AiCenter() {
               onClick={send}
               style={{ borderRadius: 10, height: 36, fontWeight: 600 }}
             >
-              发送
+              {t('ai.send')}
             </Button>
           </div>
         </div>
