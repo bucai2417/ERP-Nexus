@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
@@ -6,50 +7,54 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { ApiError, schedulerApi, type ScheduledJobItem, type ScheduledJobRunItem } from '../../services/api';
 import { statusToneStyle } from '../../theme';
 
-function intervalText(seconds: number) {
-  if (seconds % 86400 === 0) return `${seconds / 86400} 天`;
-  if (seconds % 3600 === 0) return `${seconds / 3600} 小时`;
-  if (seconds % 60 === 0) return `${seconds / 60} 分钟`;
-  return `${seconds} 秒`;
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function intervalText(seconds: number, t: Translate) {
+  if (seconds % 86400 === 0) return `${seconds / 86400} ${t('jobs.unit.day')}`;
+  if (seconds % 3600 === 0) return `${seconds / 3600} ${t('jobs.unit.hour')}`;
+  if (seconds % 60 === 0) return `${seconds / 60} ${t('jobs.unit.minute')}`;
+  return `${seconds} ${t('jobs.unit.second')}`;
 }
 
-function timeText(v: string | null) {
-  return v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—';
+function timeText(v: string | null, locale: string) {
+  return v ? new Date(v).toLocaleString(locale, { hour12: false }) : '—';
 }
 
 function RunStatusTag({ status }: { status: string }) {
+  const { t } = useI18n();
   return (
     <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[status === 'SUCCESS' ? 'success' : 'danger'] }}>
-      {status === 'SUCCESS' ? '成功' : '失败'}
+      {t(status === 'SUCCESS' ? 'jobs.runStatus.SUCCESS' : 'jobs.runStatus.FAILED')}
     </Tag>
   );
 }
 
 function RunsModal({ job, onClose }: { job: ScheduledJobItem; onClose: () => void }) {
+  const { t, locale } = useI18n();
   const runs = useQuery({ queryKey: ['scheduler', 'runs', job.id], queryFn: () => schedulerApi.runs(job.id) });
   return (
-    <Modal open title={`运行记录 · ${job.jobName}`} width={860} footer={null} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('jobs.runsTitle', { name: job.jobName })} width={860} footer={null} onCancel={onClose} destroyOnHidden>
       <Table<ScheduledJobRunItem>
         size="small"
         rowKey="id"
         loading={runs.isLoading}
         dataSource={runs.data?.items ?? []}
         pagination={false}
-        locale={{ emptyText: '暂无运行记录' }}
+        locale={{ emptyText: t('jobs.noRuns') }}
         scroll={{ x: 800 }}
         columns={[
-          { title: '开始时间', dataIndex: 'startedAt', width: 165, render: timeText },
+          { title: t('jobs.column.startedAt'), dataIndex: 'startedAt', width: 165, render: (v: string | null) => timeText(v, locale) },
           {
-            title: '触发',
+            title: t('jobs.column.trigger'),
             dataIndex: 'triggerType',
             width: 70,
-            render: (v: string) => (v === 'SCHEDULED' ? '定时' : '手动'),
+            render: (v: string) => t(v === 'SCHEDULED' ? 'jobs.trigger.SCHEDULED' : 'jobs.trigger.MANUAL'),
           },
-          { title: '状态', dataIndex: 'status', width: 72, render: (v: string) => <RunStatusTag status={v} /> },
-          { title: '耗时', dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number | null) => (v == null ? '—' : `${v} ms`) },
-          { title: '信息', dataIndex: 'message', width: 150, ellipsis: true, render: (v: string | null) => v || '—' },
+          { title: t('common.status'), dataIndex: 'status', width: 72, render: (v: string) => <RunStatusTag status={v} /> },
+          { title: t('jobs.column.duration'), dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number | null) => (v == null ? '—' : `${v} ms`) },
+          { title: t('jobs.column.message'), dataIndex: 'message', width: 150, ellipsis: true, render: (v: string | null) => v || '—' },
           {
-            title: '结果',
+            title: t('jobs.column.result'),
             dataIndex: 'result',
             ellipsis: true,
             render: (v: Record<string, unknown> | null) => (v ? JSON.stringify(v) : '—'),
@@ -70,28 +75,29 @@ function EditJobModal({
   onSaved: () => void;
 }) {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const [enabled, setEnabled] = useState(job.enabled);
   const [seconds, setSeconds] = useState<number>(job.intervalSeconds);
   const save = useMutation({
     mutationFn: () => schedulerApi.updateJob(job.id, { enabled, intervalSeconds: seconds }),
     onSuccess: async () => {
-      message.success('调度任务已更新');
+      message.success(t('jobs.updated'));
       onSaved();
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('jobs.saveFailed')),
   });
   return (
-    <Modal open title={`编辑调度任务 · ${job.jobName}`} okText="保存" confirmLoading={save.isPending} onOk={() => save.mutate()} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('jobs.editTitle', { name: job.jobName })} okText={t('common.save')} confirmLoading={save.isPending} onOk={() => save.mutate()} onCancel={onClose} destroyOnHidden>
       <Space direction="vertical" size={14} style={{ width: '100%' }}>
         <Space>
-          <span>启用定时执行</span>
+          <span>{t('jobs.enabled')}</span>
           <Switch checked={enabled} onChange={setEnabled} />
         </Space>
         <Space>
-          <span>执行周期（秒）</span>
+          <span>{t('jobs.interval')}</span>
           <InputNumber min={5} max={2592000} value={seconds} onChange={(v) => setSeconds(Number(v ?? job.intervalSeconds))} />
-          <span style={{ color: '#94A3B8', fontSize: 12 }}>≈ {intervalText(seconds)}</span>
+          <span style={{ color: '#94A3B8', fontSize: 12 }}>≈ {intervalText(seconds, t)}</span>
         </Space>
       </Space>
     </Modal>
@@ -100,6 +106,7 @@ function EditJobModal({
 
 export function JobsTab() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const qc = useQueryClient();
   const { can } = usePermissions();
   const canView = can(PERMISSIONS.SYSTEM_JOB_VIEW);
@@ -112,13 +119,13 @@ export function JobsTab() {
     mutationFn: (job: ScheduledJobItem) => schedulerApi.runJob(job.id),
     onSuccess: async (result, job) => {
       if (result.status === 'SUCCESS') {
-        message.success(`「${job.jobName}」执行成功：${result.result ? JSON.stringify(result.result) : '完成'}`);
+        message.success(t('jobs.runSuccess', { name: job.jobName, result: result.result ? JSON.stringify(result.result) : t('jobs.done') }));
       } else {
-        message.error(`「${job.jobName}」执行失败：${result.message ?? '未知错误'}`);
+        message.error(t('jobs.runFailed', { name: job.jobName, message: result.message ?? t('jobs.unknownError') }));
       }
       await qc.invalidateQueries({ queryKey: ['scheduler'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '触发失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('jobs.triggerFailed')),
   });
 
   return (
@@ -127,7 +134,7 @@ export function JobsTab() {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="作业调度中心：内置任务按周期自动执行（后端每 60 秒检查到期任务），也可手动立即执行；每次运行都会记录结果。"
+        message={t('jobs.hint')}
       />
       <Table<ScheduledJobItem>
         size="small"
@@ -138,7 +145,7 @@ export function JobsTab() {
         scroll={{ x: 'max-content' }}
         columns={[
           {
-            title: '任务',
+            title: t('jobs.column.job'),
             dataIndex: 'jobName',
             render: (v: string, r) => (
               <div>
@@ -147,48 +154,48 @@ export function JobsTab() {
               </div>
             ),
           },
-          { title: '说明', dataIndex: 'description', render: (v: string | null) => v || '—' },
-          { title: '周期', dataIndex: 'intervalSeconds', width: 90, render: (v: number) => intervalText(v) },
+          { title: t('jobs.column.description'), dataIndex: 'description', render: (v: string | null) => v || '—' },
+          { title: t('jobs.column.interval'), dataIndex: 'intervalSeconds', width: 90, render: (v: number) => intervalText(v, t) },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'enabled',
             width: 80,
             render: (v: boolean) => (
               <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[v ? 'success' : 'neutral'] }}>
-                {v ? '启用' : '停用'}
+                {t(v ? 'jobs.statusEnabled' : 'jobs.statusDisabled')}
               </Tag>
             ),
           },
           {
-            title: '上次运行',
+            title: t('jobs.column.lastRun'),
             width: 210,
             render: (_, r) =>
               r.lastRunAt ? (
                 <Space size={6}>
-                  <span style={{ fontSize: 12 }}>{timeText(r.lastRunAt)}</span>
+                  <span style={{ fontSize: 12 }}>{timeText(r.lastRunAt, locale)}</span>
                   <RunStatusTag status={r.lastStatus ?? 'FAILED'} />
                 </Space>
               ) : (
-                '尚未运行'
+                t('jobs.neverRun')
               ),
           },
           ...(canManage
             ? [
                 {
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 210,
                   render: (_: unknown, r: ScheduledJobItem) => (
                     <Space size={0}>
-                      <Popconfirm title={`确认立即执行「${r.jobName}」？`} okText="执行" onConfirm={() => run.mutate(r)}>
+                      <Popconfirm title={t('jobs.runConfirm', { name: r.jobName })} okText={t('jobs.run')} onConfirm={() => run.mutate(r)}>
                         <Button size="small" type="link" loading={run.isPending && run.variables?.id === r.id}>
-                          立即执行
+                          {t('jobs.runNow')}
                         </Button>
                       </Popconfirm>
                       <Button size="small" type="link" onClick={() => setRunsJob(r)}>
-                        运行记录
+                        {t('jobs.runs')}
                       </Button>
                       <Button size="small" type="link" onClick={() => setEditJob(r)}>
-                        编辑
+                        {t('common.edit')}
                       </Button>
                     </Space>
                   ),
@@ -196,11 +203,11 @@ export function JobsTab() {
               ]
             : [
                 {
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 90,
                   render: (_: unknown, r: ScheduledJobItem) => (
                     <Button size="small" type="link" onClick={() => setRunsJob(r)}>
-                      运行记录
+                      {t('jobs.runs')}
                     </Button>
                   ),
                 },

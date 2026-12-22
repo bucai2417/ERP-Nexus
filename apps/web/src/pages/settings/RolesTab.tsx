@@ -1,8 +1,9 @@
+import { useI18n } from '../../i18n';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Checkbox, Form, Input, Modal, Popconfirm, Result, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { PERMISSIONS, ROLE_DATA_SCOPE_LABEL, ROLE_DATA_SCOPES } from '@nexus/shared';
+import { PERMISSIONS, ROLE_DATA_SCOPES } from '@nexus/shared';
 import {
   ApiError,
   authApi,
@@ -13,48 +14,49 @@ import {
 
 const { Text } = Typography;
 
-const MODULE_LABEL: Record<string, string> = {
-  platform: '平台与组织',
-  identity: '身份与权限',
-  workflow: '工作流与审批',
-  masterdata: '主数据',
-  sales: '销售',
-  procurement: '采购',
-  inventory: '库存',
-  finance: '财务与总账',
-  expense: '费用报销',
-  funds: '资金管理',
-  report: '报表与看板',
-  alert: '预警中心',
-  notification: '通知与消息通道',
-  portal: '供应链门户',
-  ai: '智能助手',
-  audit: '审计日志',
-  contract: '合同管理',
-  project: '项目管理',
-  budget: '预算管理',
-  quality: '质量检验',
-  asset: '固定资产',
-  hr: '人力资源',
-  manufacturing: '生产制造',
-  retail: '零售门店',
-  ecommerce: '电商订单',
-  crm: '客户关系（CRM）',
-  data: '数据管理',
-  attachment: '附件管理',
-  print: '打印中心',
-  scheduler: '作业调度',
-  customfield: '自定义字段',
-  backup: '数据备份',
-  integration: '第三方集成',
-  automation: '业务自动化',
-};
+const MODULE_ORDER = [
+  'platform',
+  'identity',
+  'workflow',
+  'masterdata',
+  'sales',
+  'procurement',
+  'inventory',
+  'finance',
+  'expense',
+  'funds',
+  'report',
+  'alert',
+  'notification',
+  'portal',
+  'ai',
+  'audit',
+  'contract',
+  'project',
+  'budget',
+  'quality',
+  'asset',
+  'hr',
+  'manufacturing',
+  'retail',
+  'ecommerce',
+  'crm',
+  'data',
+  'attachment',
+  'print',
+  'scheduler',
+  'customfield',
+  'backup',
+  'integration',
+  'automation',
+];
+const MODULE_CODES = new Set(MODULE_ORDER);
 
-const MODULE_ORDER = Object.keys(MODULE_LABEL);
-const SCOPE_OPTIONS = ROLE_DATA_SCOPES.map((value) => ({ value, label: ROLE_DATA_SCOPE_LABEL[value] }));
+const SCOPE_CODES = new Set<string>(ROLE_DATA_SCOPES);
 
 function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const permissions = useQuery({ queryKey: ['identity', 'permissions'], queryFn: identityApi.permissions });
   const rolePerms = useQuery({
@@ -69,14 +71,14 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
   const save = useMutation({
     mutationFn: () => identityApi.setRolePermissions(role.id, [...(checked ?? [])]),
     onSuccess: async (res) => {
-      message.success(`已保存 ${role.roleName} 的权限（${res.permissionCount} 项）`);
+      message.success(t('roles.saved', { name: role.roleName, n: res.permissionCount }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['roles'] }),
         qc.invalidateQueries({ queryKey: ['identity', 'role-permissions', role.id] }),
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.saveFailed')),
   });
 
   const groups = useMemo(() => {
@@ -106,9 +108,9 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
   return (
     <Modal
       open
-      title={`配置权限 · ${role.roleName}（${role.roleCode}）`}
+      title={t('roles.permTitle', { name: role.roleName, code: role.roleCode })}
       width={760}
-      okText="保存权限"
+      okText={t('roles.savePerms')}
       confirmLoading={save.isPending}
       okButtonProps={{ disabled: checked === null }}
       onOk={() => save.mutate()}
@@ -116,19 +118,19 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
       destroyOnHidden
     >
       {permissions.isError || rolePerms.isError ? (
-        <Result status="error" title="权限数据加载失败" />
+        <Result status="error" title={t('roles.permLoadFailed')} />
       ) : (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
             <Text type="secondary">
-              已选 <b className="num">{checkedSet.size}</b> / {allIds.length} 项权限
+              {t('roles.selected')} <b className="num">{checkedSet.size}</b> / {allIds.length} {t('roles.selectedUnit')}
             </Text>
             <div style={{ flex: 1 }} />
             <Button size="small" onClick={() => setChecked(new Set(allIds))} disabled={checked === null}>
-              全选
+              {t('roles.selectAll')}
             </Button>
             <Button size="small" onClick={() => setChecked(new Set())} disabled={checked === null}>
-              清空
+              {t('roles.clear')}
             </Button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '55vh', overflow: 'auto' }}>
@@ -145,7 +147,7 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
                       indeterminate={someChecked}
                       onChange={(e) => toggle(ids, e.target.checked)}
                     >
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{MODULE_LABEL[moduleCode] ?? moduleCode}</span>
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{MODULE_CODES.has(moduleCode) ? t('roles.module.' + moduleCode) : moduleCode}</span>
                     </Checkbox>
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       {moduleCode} · {selectedCount}/{ids.length}
@@ -175,32 +177,33 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
 
 function CreateRoleModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm<{ roleCode: string; roleName: string; scopeType: string }>();
   const create = useMutation({
     mutationFn: (values: { roleCode: string; roleName: string; scopeType?: string }) => identityApi.createRole(values),
     onSuccess: async () => {
-      message.success('角色已创建');
+      message.success(t('roles.created'));
       await qc.invalidateQueries({ queryKey: ['roles'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.createFailed')),
   });
   return (
-    <Modal open title="新建角色" okText="创建" onOk={form.submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('roles.new')} okText={t('roles.create')} onOk={form.submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ scopeType: 'ALL' }} onFinish={(v) => create.mutate(v)}>
         <Form.Item
           name="roleCode"
-          label="角色编码"
-          rules={[{ required: true, message: '必填' }, { pattern: /^[A-Za-z0-9_-]+$/, message: '仅支持字母、数字、下划线和连字符' }]}
+          label={t('roles.column.code')}
+          rules={[{ required: true, message: t('roles.required') }, { pattern: /^[A-Za-z0-9_-]+$/, message: t('roles.codePattern') }]}
         >
-          <Input placeholder="如 SALES_MANAGER" maxLength={50} />
+          <Input placeholder={t('roles.codePlaceholder')} maxLength={50} />
         </Form.Item>
-        <Form.Item name="roleName" label="角色名称" rules={[{ required: true, whitespace: true, message: '必填' }]}>
-          <Input placeholder="如 销售经理" maxLength={100} />
+        <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
+          <Input placeholder={t('roles.namePlaceholder')} maxLength={100} />
         </Form.Item>
-        <Form.Item name="scopeType" label="数据范围" extra="本部门类范围按用户所属部门计算；无部门时退化为仅本人">
-          <Select options={SCOPE_OPTIONS} />
+        <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')}>
+          <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
         </Form.Item>
       </Form>
     </Modal>
@@ -209,22 +212,23 @@ function CreateRoleModal({ onClose }: { onClose: () => void }) {
 
 function EditRoleModal({ role, onClose }: { role: RoleItem; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm<{ roleName: string; scopeType: string }>();
   const update = useMutation({
     mutationFn: (values: { roleName: string; scopeType: string }) => identityApi.updateRole(role.id, values),
     onSuccess: async () => {
-      message.success('角色已更新');
+      message.success(t('roles.updated'));
       await qc.invalidateQueries({ queryKey: ['roles'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '更新失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.updateFailed')),
   });
   return (
     <Modal
       open
-      title={`编辑角色 · ${role.roleCode}`}
-      okText="保存"
+      title={t('roles.editTitle', { code: role.roleCode })}
+      okText={t('common.save')}
       onOk={form.submit}
       confirmLoading={update.isPending}
       onCancel={onClose}
@@ -236,11 +240,11 @@ function EditRoleModal({ role, onClose }: { role: RoleItem; onClose: () => void 
         initialValues={{ roleName: role.roleName, scopeType: role.scopeType }}
         onFinish={(v) => update.mutate(v)}
       >
-        <Form.Item name="roleName" label="角色名称" rules={[{ required: true, whitespace: true, message: '必填' }]}>
+        <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
           <Input maxLength={100} />
         </Form.Item>
-        <Form.Item name="scopeType" label="数据范围" extra="本部门类范围按用户所属部门计算；无部门时退化为仅本人">
-          <Select options={SCOPE_OPTIONS} />
+        <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')}>
+          <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
         </Form.Item>
       </Form>
     </Modal>
@@ -249,6 +253,7 @@ function EditRoleModal({ role, onClose }: { role: RoleItem; onClose: () => void 
 
 export function RolesTab() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const canManage = new Set(me.data?.user.permissions ?? []).has(PERMISSIONS.IDENTITY_ROLE_MANAGE);
@@ -260,10 +265,10 @@ export function RolesTab() {
   const remove = useMutation({
     mutationFn: (id: string) => identityApi.deleteRole(id),
     onSuccess: async () => {
-      message.success('角色已删除');
+      message.success(t('roles.deleted'));
       await qc.invalidateQueries({ queryKey: ['roles'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.deleteFailed')),
   });
 
   return (
@@ -271,7 +276,7 @@ export function RolesTab() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-            新建角色
+            {t('roles.new')}
           </Button>
         )}
       </div>
@@ -282,47 +287,47 @@ export function RolesTab() {
         dataSource={roles.data ?? []}
         pagination={false}
         columns={[
-          { title: '角色编码', dataIndex: 'roleCode', width: 160 },
-          { title: '角色名称', dataIndex: 'roleName' },
+          { title: t('roles.column.code'), dataIndex: 'roleCode', width: 160 },
+          { title: t('roles.column.name'), dataIndex: 'roleName' },
           {
-            title: '数据范围',
+            title: t('roles.column.scope'),
             dataIndex: 'scopeType',
             width: 130,
-            render: (v: string) => ROLE_DATA_SCOPE_LABEL[v as keyof typeof ROLE_DATA_SCOPE_LABEL] ?? v,
+            render: (v: string) => (SCOPE_CODES.has(v) ? t('roles.scope.' + v) : v),
           },
           {
-            title: '系统内置',
+            title: t('roles.column.builtin'),
             dataIndex: 'isSystem',
             width: 90,
-            render: (v: boolean) => (v ? <Tag color="blue">是</Tag> : <Tag>否</Tag>),
+            render: (v: boolean) => (v ? <Tag color="blue">{t('masterdata.yes')}</Tag> : <Tag>{t('masterdata.no')}</Tag>),
           },
-          { title: '权限点', dataIndex: 'permissionCount', width: 80, align: 'right', className: 'num' },
-          { title: '用户数', dataIndex: 'userCount', width: 80, align: 'right', className: 'num' },
+          { title: t('roles.column.permissionCount'), dataIndex: 'permissionCount', width: 80, align: 'right', className: 'num' },
+          { title: t('roles.column.userCount'), dataIndex: 'userCount', width: 80, align: 'right', className: 'num' },
           ...(canManage
             ? [
                 {
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 230,
                   render: (_: unknown, r: RoleItem) =>
                     r.isSystem ? (
-                      <Text type="secondary" style={{ fontSize: 12 }}>系统内置，不可修改</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{t('roles.builtinLocked')}</Text>
                     ) : (
                       <Space size={0}>
                         <Button size="small" type="link" onClick={() => setConfiguring(r)}>
-                          配置权限
+                          {t('roles.configurePerms')}
                         </Button>
                         <Button size="small" type="link" onClick={() => setEditing(r)}>
-                          编辑
+                          {t('common.edit')}
                         </Button>
-                        <Tooltip title={r.userCount > 0 ? '已分配给用户，请先在用户管理中解除分配' : undefined}>
+                        <Tooltip title={r.userCount > 0 ? t('roles.assignedHint') : undefined}>
                           <Popconfirm
-                            title={`确认删除角色 ${r.roleName}？`}
-                            okText="删除"
+                            title={t('roles.deleteConfirm', { name: r.roleName })}
+                            okText={t('common.delete')}
                             disabled={r.userCount > 0}
                             onConfirm={() => remove.mutate(r.id)}
                           >
                             <Button size="small" type="link" danger disabled={r.userCount > 0 || remove.isPending}>
-                              删除
+                              {t('common.delete')}
                             </Button>
                           </Popconfirm>
                         </Tooltip>

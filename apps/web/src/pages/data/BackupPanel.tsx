@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { CloudDownloadOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
@@ -13,6 +14,7 @@ function sizeText(bytes: number) {
 
 export function BackupPanel() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [note, setNote] = useState('');
   const list = useQuery({ queryKey: ['backup', 'list'], queryFn: backupApi.list });
@@ -20,27 +22,27 @@ export function BackupPanel() {
   const create = useMutation({
     mutationFn: () => backupApi.create(note.trim()),
     onSuccess: async (row) => {
-      message.success(`备份已创建：${sizeText(row.size)}`);
+      message.success(t('backup.created', { size: sizeText(row.size) }));
       setNote('');
       await qc.invalidateQueries({ queryKey: ['backup'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建备份失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('backup.createFailed')),
   });
   const restore = useMutation({
     mutationFn: (id: string) => backupApi.restore(id),
     onSuccess: async (res) => {
-      message.success(`恢复完成：${res.restoredTables} 张表 / ${res.restoredRows} 行（请刷新页面查看最新数据）`);
+      message.success(t('backup.restored', { tables: res.restoredTables, rows: res.restoredRows }));
       await qc.invalidateQueries();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '恢复失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('backup.restoreFailed')),
   });
   const remove = useMutation({
     mutationFn: (id: string) => backupApi.remove(id),
     onSuccess: async () => {
-      message.success('备份已删除');
+      message.success(t('backup.deleted'));
       await qc.invalidateQueries({ queryKey: ['backup'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('backup.deleteFailed')),
   });
 
   return (
@@ -49,18 +51,18 @@ export function BackupPanel() {
         type="warning"
         showIcon
         style={{ marginBottom: 12 }}
-        message="租户级逻辑备份：将当前租户的全部业务表导出为 JSON 文件（保存在服务器本地备份目录）。恢复会清空当前租户业务数据并按备份快照回填（同一事务执行，失败自动回滚）；附件文件本身不在备份包内。"
+        message={t('backup.hint')}
       />
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <Input
-          placeholder="备份备注（可选）"
+          placeholder={t('backup.notePlaceholder')}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={300}
           style={{ width: 280 }}
         />
         <Button type="primary" icon={<DatabaseOutlined />} loading={create.isPending} onClick={() => create.mutate()}>
-          创建备份
+          {t('backup.create')}
         </Button>
       </div>
       <Table<BackupItem>
@@ -69,29 +71,29 @@ export function BackupPanel() {
         loading={list.isLoading}
         dataSource={list.data?.items ?? []}
         pagination={false}
-        locale={{ emptyText: '暂无备份，点击「创建备份」生成第一个快照' }}
+        locale={{ emptyText: t('backup.empty') }}
         scroll={{ x: 'max-content' }}
         columns={[
           {
-            title: '创建时间',
+            title: t('backup.column.createdAt'),
             dataIndex: 'createdAt',
             width: 165,
-            render: (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false }),
+            render: (v: string) => new Date(v).toLocaleString(locale, { hour12: false }),
           },
-          { title: '备注', dataIndex: 'note', render: (v: string | null) => v || '—' },
-          { title: '大小', dataIndex: 'size', width: 90, align: 'right', className: 'num', render: sizeText },
+          { title: t('common.remark'), dataIndex: 'note', render: (v: string | null) => v || '—' },
+          { title: t('backup.column.size'), dataIndex: 'size', width: 90, align: 'right', className: 'num', render: sizeText },
           {
-            title: '内容',
+            title: t('backup.column.content'),
             width: 130,
             render: (_, r) => {
               const counts = Object.values(r.tableCounts ?? {});
               const rows = counts.reduce((a: number, b: number) => a + b, 0);
-              return `${counts.length} 张表 / ${rows} 行`;
+              return t('backup.content', { tables: counts.length, rows });
             },
           },
-          { title: '创建人', dataIndex: 'createdByName', width: 100, render: (v: string | null) => v ?? '—' },
+          { title: t('backup.column.createdBy'), dataIndex: 'createdByName', width: 100, render: (v: string | null) => v ?? '—' },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 220,
             render: (_, r) => (
               <Space size={0}>
@@ -102,20 +104,20 @@ export function BackupPanel() {
                   href={backupApi.downloadUrl(r.id)}
                   target="_blank"
                 >
-                  下载
+                  {t('backup.download')}
                 </Button>
                 <Popconfirm
-                  title="用该备份恢复？将清空当前租户业务数据并回填该快照。"
-                  okText="确认恢复"
+                  title={t('backup.restoreConfirm')}
+                  okText={t('backup.restoreOk')}
                   okButtonProps={{ danger: true }}
                   onConfirm={() => restore.mutate(r.id)}
                 >
                   <Button size="small" type="link" loading={restore.isPending && restore.variables === r.id}>
-                    恢复
+                    {t('backup.restore')}
                   </Button>
                 </Popconfirm>
-                <Popconfirm title="确认删除该备份（含备份文件）？" okText="删除" onConfirm={() => remove.mutate(r.id)}>
-                  <Button size="small" type="link" danger>删除</Button>
+                <Popconfirm title={t('backup.deleteConfirm')} okText={t('common.delete')} onConfirm={() => remove.mutate(r.id)}>
+                  <Button size="small" type="link" danger>{t('common.delete')}</Button>
                 </Popconfirm>
               </Space>
             ),
@@ -123,7 +125,7 @@ export function BackupPanel() {
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        备份目录可通过环境变量 <Tag bordered={false}>NEXUS_BACKUP_DIR</Tag> 调整（默认 apps/api/.data/backups）。
+        {t('backup.dirHint')} <Tag bordered={false}>NEXUS_BACKUP_DIR</Tag> {t('backup.dirHint2')}
       </Typography.Text>
     </div>
   );
