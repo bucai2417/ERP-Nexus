@@ -18,7 +18,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import type { RequestMeta } from '../organization/organization.service';
-import { t } from '../../common/i18n';
+import { t, tOr } from '../../common/i18n';
 
 export interface UserListItem {
   id: string;
@@ -258,7 +258,7 @@ export class IdentityAdminService {
   }
 
   async listPermissions() {
-    return this.database
+    const rows = await this.database
       .select({
         id: permission.id,
         permissionCode: permission.permissionCode,
@@ -267,6 +267,10 @@ export class IdentityAdminService {
       })
       .from(permission)
       .orderBy(permission.moduleCode, permission.permissionCode);
+    return rows.map((row) => ({
+      ...row,
+      permissionName: tOr('perm.' + row.permissionCode, row.permissionName),
+    }));
   }
 
   async getRolePermissions(tenantId: string, roleId: string) {

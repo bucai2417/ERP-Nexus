@@ -35,7 +35,7 @@ import {
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
-import { t } from '../../common/i18n';
+import { t, tOr } from '../../common/i18n';
 
 export interface PrintRequestMeta {
   requestId?: string | null;
@@ -188,8 +188,22 @@ const DEFAULT_CONFIGS: Record<DocumentEntityType, PrintTemplateConfig> = {
   },
 };
 
+function localizeDefaultConfig(entityType: DocumentEntityType, config: PrintTemplateConfig): PrintTemplateConfig {
+  const field = (f: { label: string; field: string; align?: 'left' | 'right' | 'center' }) => ({
+    ...f,
+    label: tOr(`print.field.${entityType}.${f.field}`, f.label),
+  });
+  return {
+    ...config,
+    title: tOr(`print.title.${entityType}`, config.title),
+    headerFields: config.headerFields.map(field),
+    lineColumns: config.lineColumns.map(field),
+    ...(config.footerFields ? { footerFields: config.footerFields.map(field) } : {}),
+  };
+}
+
 export function defaultPrintConfig(entityType: DocumentEntityType): PrintTemplateConfig {
-  return DEFAULT_CONFIGS[entityType];
+  return localizeDefaultConfig(entityType, DEFAULT_CONFIGS[entityType]);
 }
 
 @Injectable()
@@ -211,7 +225,7 @@ export class PrintService {
         {
           id: null as string | null,
           entityType: type,
-          name: '系统默认模板',
+          name: tOr('print.systemTemplateName', '系统默认模板'),
           isSystem: true,
           config: defaultPrintConfig(type) as unknown as Record<string, unknown>,
           createdAt: null as Date | null,
@@ -530,7 +544,7 @@ export class PrintService {
       lines: lines.map((line) => ({
         lineNo: String(line.lineNo),
         expenseType: line.expenseType,
-        expenseTypeLabel: EXPENSE_TYPE_LABEL[line.expenseType] ?? line.expenseType,
+        expenseTypeLabel: tOr('print.expenseType.' + line.expenseType, EXPENSE_TYPE_LABEL[line.expenseType] ?? line.expenseType),
         description: line.description,
         occurredDate: line.occurredDate,
         amount: line.amount,
