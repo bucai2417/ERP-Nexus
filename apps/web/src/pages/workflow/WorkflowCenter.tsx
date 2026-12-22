@@ -24,13 +24,8 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import {
-  PERMISSIONS,
-  WORKFLOW_DEFINITION_STATUS_LABEL,
-  WORKFLOW_INSTANCE_STATUS_LABEL,
-  WORKFLOW_INSTANCE_STATUS_TONE,
-  WORKFLOW_TASK_STATUS_LABEL,
-} from '@nexus/shared';
+import { PERMISSIONS, WORKFLOW_INSTANCE_STATUS_TONE } from '@nexus/shared';
+import { useI18n } from '../../i18n';
 import {
   ApiError,
   authApi,
@@ -46,24 +41,19 @@ import { statusToneStyle } from '../../theme';
 
 const { Title, Text } = Typography;
 
-const ACTION_LABEL: Record<string, string> = {
-  SUBMIT: '提交申请',
-  APPROVE: '同意',
-  REJECT: '驳回',
-  WITHDRAW: '撤回',
-};
+type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-function fmtTime(value?: string | null): string {
+function fmtTime(value: string | null | undefined, locale: string): string {
   if (!value) return '—';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('zh-CN', { hour12: false });
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString(locale, { hour12: false });
 }
 
-function InstanceStatusTag({ status }: { status: string }) {
+function InstanceStatusTag({ status, t }: { status: string; t: Translate }) {
   const tone = (WORKFLOW_INSTANCE_STATUS_TONE as Record<string, string>)[status] ?? 'neutral';
   return (
     <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[tone] }}>
-      {WORKFLOW_INSTANCE_STATUS_LABEL[status as keyof typeof WORKFLOW_INSTANCE_STATUS_LABEL] ?? status}
+      {t(`workflow.instanceStatus.${status}`)}
     </Tag>
   );
 }
@@ -103,6 +93,7 @@ interface DetailDrawerProps {
 
 function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [comment, setComment] = useState('');
 
@@ -123,28 +114,28 @@ function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
   const approve = useMutation({
     mutationFn: (taskId: string) => workflowApi.approveTask(taskId, comment || undefined),
     onSuccess: async () => {
-      message.success('已同意');
+      message.success(t('workflow.msg.approved'));
       setComment('');
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '操作失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.failed')),
   });
   const reject = useMutation({
     mutationFn: (taskId: string) => workflowApi.rejectTask(taskId, comment || undefined),
     onSuccess: async () => {
-      message.success('已驳回');
+      message.success(t('workflow.msg.rejected'));
       setComment('');
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '操作失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.failed')),
   });
   const withdraw = useMutation({
     mutationFn: (id: string) => workflowApi.withdrawInstance(id),
     onSuccess: async () => {
-      message.success('已撤回');
+      message.success(t('workflow.msg.withdrawn'));
       await invalidate();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '操作失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.failed')),
   });
 
   const data: WorkflowDetail | undefined = detail.data;
@@ -158,78 +149,78 @@ function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
     (kind !== 'SALES_ORDER' || rights.has(PERMISSIONS.SALES_ORDER_APPROVE)) &&
     (kind !== 'PURCHASE_ORDER' || rights.has(PERMISSIONS.PURCHASE_ORDER_APPROVE));
   const myPending = allowed && data?.tasks.find(
-    (t) => t.status === 'PENDING' && (t.assigneeId === meId || activeDelegatorIds.includes(t.assigneeId)),
+    (task) => task.status === 'PENDING' && (task.assigneeId === meId || activeDelegatorIds.includes(task.assigneeId)),
   );
   const actingAsDelegate = Boolean(myPending && myPending.assigneeId !== meId);
   const isInitiator = data?.instance.initiatorId === me.data?.user.userId;
   const nodeIndex = data?.nodes.findIndex((n) => n.key === data.instance.currentNodeKey) ?? -1;
 
   return (
-    <Drawer open={Boolean(instanceId)} onClose={onClose} width={680} title="审批详情" destroyOnHidden>
-      {detail.isLoading && <div style={{ padding: 40, textAlign: 'center' }}>加载中…</div>}
+    <Drawer open={Boolean(instanceId)} onClose={onClose} width={680} title={t('workflow.detail.title')} destroyOnHidden>
+      {detail.isLoading && <div style={{ padding: 40, textAlign: 'center' }}>{t('workflow.detail.loading')}</div>}
       {detail.isError && (
-        <Empty description={detail.error instanceof ApiError ? detail.error.message : '加载失败'} />
+        <Empty description={detail.error instanceof ApiError ? detail.error.message : t('workflow.detail.loadFailed')} />
       )}
       {data && (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Descriptions size="small" column={2} bordered>
-            <Descriptions.Item label="标题" span={2}>
+            <Descriptions.Item label={t('workflow.detail.fieldTitle')} span={2}>
               {data.instance.title}
             </Descriptions.Item>
-            <Descriptions.Item label="业务类型">{data.instance.businessType}</Descriptions.Item>
-            <Descriptions.Item label="状态">
-              <InstanceStatusTag status={data.instance.status} />
+            <Descriptions.Item label={t('workflow.detail.businessType')}>{data.instance.businessType}</Descriptions.Item>
+            <Descriptions.Item label={t('workflow.detail.status')}>
+              <InstanceStatusTag status={data.instance.status} t={t} />
             </Descriptions.Item>
-            <Descriptions.Item label="发起人">{data.instance.initiatorName ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="提交时间">{fmtTime(data.instance.createdAt)}</Descriptions.Item>
-            <Descriptions.Item label="当前节点">{data.instance.currentNodeName ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="流程版本">{data.versionNo ? `v${data.versionNo}` : '—'}</Descriptions.Item>
+            <Descriptions.Item label={t('workflow.detail.initiator')}>{data.instance.initiatorName ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label={t('workflow.detail.submittedAt')}>{fmtTime(data.instance.createdAt, locale)}</Descriptions.Item>
+            <Descriptions.Item label={t('workflow.detail.currentNode')}>{data.instance.currentNodeName ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label={t('workflow.detail.version')}>{data.versionNo ? `v${data.versionNo}` : '—'}</Descriptions.Item>
           </Descriptions>
 
           <div>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>流程进度</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('workflow.detail.progress')}</div>
             <Steps
               size="small"
               current={data.instance.status === 'RUNNING' ? Math.max(nodeIndex, 0) : data.nodes.length}
               status={data.instance.status === 'REJECTED' ? 'error' : undefined}
               items={data.nodes.map((n) => ({
                 title: n.name,
-                description: n.type === 'CC' ? '抄送' : n.mode === 'ALL' ? '会签' : '或签',
+                description: n.type === 'CC' ? t('workflow.node.cc') : n.mode === 'ALL' ? t('workflow.node.all') : t('workflow.node.any'),
               }))}
             />
           </div>
 
           <div>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>审批任务</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('workflow.detail.tasks')}</div>
             <Table
               size="small"
               rowKey="id"
               pagination={false}
               dataSource={data.tasks}
               columns={[
-                { title: '节点', dataIndex: 'nodeName', width: 120 },
-                { title: '处理人', dataIndex: 'assigneeName', width: 100 },
+                { title: t('workflow.detail.taskNode'), dataIndex: 'nodeName', width: 120 },
+                { title: t('workflow.detail.assignee'), dataIndex: 'assigneeName', width: 100 },
                 {
-                  title: '状态',
+                  title: t('workflow.detail.status'),
                   dataIndex: 'status',
                   width: 90,
-                  render: (s: string) => WORKFLOW_TASK_STATUS_LABEL[s as keyof typeof WORKFLOW_TASK_STATUS_LABEL] ?? s,
+                  render: (s: string) => t(`workflow.taskStatus.${s}`),
                 },
-                { title: '意见', dataIndex: 'comment', render: (v: string | null) => v || '—' },
-                { title: '处理时间', dataIndex: 'actedAt', width: 150, render: (v: string | null) => fmtTime(v) },
+                { title: t('workflow.detail.comment'), dataIndex: 'comment', render: (v: string | null) => v || '—' },
+                { title: t('workflow.detail.actedAt'), dataIndex: 'actedAt', width: 150, render: (v: string | null) => fmtTime(v, locale) },
               ]}
             />
           </div>
 
           <div>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>操作记录</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('workflow.detail.records')}</div>
             <Timeline
               items={data.actions.map((a) => ({
                 children: (
                   <span>
-                    <b>{a.actorName ?? '—'}</b> {ACTION_LABEL[a.action] ?? a.action}
+                    <b>{a.actorName ?? '—'}</b> {t(`workflow.action.${a.action}`)}
                     {a.comment ? `：${a.comment}` : ''}
-                    <span style={{ color: '#8F959E', marginLeft: 8 }}>{fmtTime(a.createdAt)}</span>
+                    <span style={{ color: '#8F959E', marginLeft: 8 }}>{fmtTime(a.createdAt, locale)}</span>
                   </span>
                 ),
               }))}
@@ -241,10 +232,10 @@ function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
               size="small"
               title={
                 <span>
-                  我的处理
+                  {t('workflow.detail.myAction')}
                   {actingAsDelegate && (
                     <Tag style={{ marginLeft: 8, border: 'none', ...statusToneStyle.special }}>
-                      代 {myPending.assigneeName ?? '他人'} 审批
+                      {t('workflow.delegate.tag', { name: myPending.assigneeName ?? '—' })}
                     </Tag>
                   )}
                 </span>
@@ -252,25 +243,25 @@ function InstanceDetailDrawer({ instanceId, onClose }: DetailDrawerProps) {
             >
               <Input.TextArea
                 rows={3}
-                placeholder="审批意见（可选）"
+                placeholder={t('workflow.detail.commentPlaceholder')}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
               <Space style={{ marginTop: 12 }}>
                 <Button type="primary" loading={approve.isPending} onClick={() => approve.mutate(myPending.id)}>
-                  同意
+                  {t('workflow.detail.approve')}
                 </Button>
                 <Button danger loading={reject.isPending} onClick={() => reject.mutate(myPending.id)}>
-                  驳回
+                  {t('workflow.detail.reject')}
                 </Button>
               </Space>
             </Card>
           )}
 
           {isInitiator && data.instance.status === 'RUNNING' && (
-            <Popconfirm title="确定撤回该申请？" onConfirm={() => withdraw.mutate(data.instance.id)}>
+            <Popconfirm title={t('workflow.detail.withdrawConfirm')} onConfirm={() => withdraw.mutate(data.instance.id)}>
               <Button danger type="text">
-                撤回申请
+                {t('workflow.detail.withdraw')}
               </Button>
             </Popconfirm>
           )}
@@ -289,6 +280,7 @@ interface SubmitModalProps {
 
 function SubmitModal({ open, presetDefinitionId, onClose, onSubmitted }: SubmitModalProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<{ definitionId: string; title: string; amount?: string }>();
 
@@ -307,13 +299,13 @@ function SubmitModal({ open, presetDefinitionId, onClose, onSubmitted }: SubmitM
         variables: values.amount === undefined ? {} : { amount: values.amount },
       }),
     onSuccess: async (detail) => {
-      message.success('审批已提交');
+      message.success(t('workflow.msg.submitted'));
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
       onSubmitted(detail.instance.id);
       onClose();
       form.resetFields();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '提交失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.submitFailed')),
   });
 
   const handleOk = async () => {
@@ -324,27 +316,27 @@ function SubmitModal({ open, presetDefinitionId, onClose, onSubmitted }: SubmitM
   return (
     <Modal
       open={open}
-      title="发起审批"
+      title={t('workflow.submit.title')}
       onOk={handleOk}
       confirmLoading={submit.isPending}
       onCancel={onClose}
       destroyOnHidden
     >
       <Form form={form} layout="vertical" initialValues={{ definitionId: presetDefinitionId ?? undefined }}>
-        <Form.Item name="definitionId" label="审批流程" rules={[{ required: true, message: '请选择流程' }]}>
+        <Form.Item name="definitionId" label={t('workflow.submit.definition')} rules={[{ required: true, message: t('workflow.submit.definitionRequired') }]}>
           <Select
-            placeholder="选择已启用的流程"
+            placeholder={t('workflow.submit.definitionPlaceholder')}
             options={activeDefs.map((d) => ({
               value: d.id,
               label: `${d.definitionName}（${d.definitionCode}）`,
             }))}
           />
         </Form.Item>
-        <Form.Item name="title" label="申请标题" rules={[{ required: true, message: '请输入标题' }]}>
-          <Input placeholder="例如：差旅报销 - 张三 - 12 月" maxLength={200} />
+        <Form.Item name="title" label={t('workflow.submit.titleLabel')} rules={[{ required: true, message: t('workflow.submit.titleRequired') }]}>
+          <Input placeholder={t('workflow.submit.titlePlaceholder')} maxLength={200} />
         </Form.Item>
-        <Form.Item name="amount" label="金额（可选，用于条件路由）">
-          <InputNumber stringMode style={{ width: '100%' }} min="0" placeholder="如 12000" />
+        <Form.Item name="amount" label={t('workflow.submit.amount')}>
+          <InputNumber stringMode style={{ width: '100%' }} min="0" placeholder={t('workflow.submit.amountPlaceholder')} />
         </Form.Item>
       </Form>
     </Modal>
@@ -358,6 +350,7 @@ interface DefinitionModalProps {
 
 function DefinitionModal({ open, onClose }: DefinitionModalProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
 
@@ -399,12 +392,12 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
         }),
       }),
     onSuccess: async () => {
-      message.success('流程已创建（草稿），请发布后使用');
+      message.success(t('workflow.msg.definitionCreated'));
       await queryClient.invalidateQueries({ queryKey: ['workflow', 'definitions'] });
       onClose();
       form.resetFields();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.definitionFailed')),
   });
 
   const handleOk = async () => {
@@ -413,45 +406,45 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
   };
 
   return (
-    <Modal open={open} title="新建审批流程" width={760} onOk={handleOk} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open={open} title={t('workflow.def.title')} width={760} onOk={handleOk} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form
         form={form}
         layout="vertical"
         initialValues={{
           businessType: 'GENERAL',
-          nodes: [{ name: '部门经理审批', type: 'APPROVAL', mode: 'ANY', assigneeIds: [] }],
+          nodes: [{ name: t('workflow.def.defaultNodeName'), type: 'APPROVAL', mode: 'ANY', assigneeIds: [] }],
         }}
       >
         <Row gutter={12}>
           <Col span={8}>
-            <Form.Item name="definitionCode" label="流程编码" rules={[{ required: true, message: '必填' }]}>
-              <Input placeholder="如 WF-EXPENSE" />
+            <Form.Item name="definitionCode" label={t('workflow.def.code')} rules={[{ required: true, message: t('workflow.def.required') }]}>
+              <Input placeholder={t('workflow.def.codePlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="definitionName" label="流程名称" rules={[{ required: true, message: '必填' }]}>
-              <Input placeholder="如 费用报销审批" />
+            <Form.Item name="definitionName" label={t('workflow.def.name')} rules={[{ required: true, message: t('workflow.def.required') }]}>
+              <Input placeholder={t('workflow.def.namePlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="businessType" label="业务类型" rules={[{ required: true, message: '必填' }]}>
+            <Form.Item name="businessType" label={t('workflow.def.businessType')} rules={[{ required: true, message: t('workflow.def.required') }]}>
               <Select options={[
-                { value: 'GENERAL', label: '通用申请' },
-                { value: 'SALES_ORDER', label: '销售订单' },
-                { value: 'PURCHASE_ORDER', label: '采购订单' },
-                { value: 'EXPENSE_CLAIM', label: '费用报销' },
+                { value: 'GENERAL', label: t('workflow.def.bizGeneral') },
+                { value: 'SALES_ORDER', label: t('workflow.def.bizSales') },
+                { value: 'PURCHASE_ORDER', label: t('workflow.def.bizPurchase') },
+                { value: 'EXPENSE_CLAIM', label: t('workflow.def.bizExpense') },
               ]} />
             </Form.Item>
           </Col>
         </Row>
-        <Form.Item name="description" label="说明">
-          <Input.TextArea rows={2} placeholder="流程用途说明（可选）" />
+        <Form.Item name="description" label={t('workflow.def.description')}>
+          <Input.TextArea rows={2} placeholder={t('workflow.def.descriptionPlaceholder')} />
         </Form.Item>
 
         <Form.List name="nodes">
           {(fields, { add, remove }) => (
             <>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>流程节点（按顺序执行）</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('workflow.def.nodes')}</div>
               {fields.map((field, idx) => (
                 <div
                   key={field.key}
@@ -461,18 +454,18 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                     <Col span={7}>
                       <Form.Item
                         name={[field.name, 'name']}
-                        rules={[{ required: true, message: '节点名称必填' }]}
+                        rules={[{ required: true, message: t('workflow.def.nodeNameRequired') }]}
                         style={{ marginBottom: 4 }}
                       >
-                        <Input placeholder={`节点 ${idx + 1} 名称`} />
+                        <Input placeholder={t('workflow.def.nodeNamePlaceholder', { n: idx + 1 })} />
                       </Form.Item>
                     </Col>
                     <Col span={4}>
                       <Form.Item name={[field.name, 'type']} style={{ marginBottom: 4 }}>
                         <Select
                           options={[
-                            { value: 'APPROVAL', label: '审批' },
-                            { value: 'CC', label: '抄送' },
+                            { value: 'APPROVAL', label: t('workflow.def.typeApproval') },
+                            { value: 'CC', label: t('workflow.def.typeCC') },
                           ]}
                         />
                       </Form.Item>
@@ -481,8 +474,8 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                       <Form.Item name={[field.name, 'mode']} style={{ marginBottom: 4 }}>
                         <Select
                           options={[
-                            { value: 'ANY', label: '或签' },
-                            { value: 'ALL', label: '会签' },
+                            { value: 'ANY', label: t('workflow.def.modeAny') },
+                            { value: 'ALL', label: t('workflow.def.modeAll') },
                           ]}
                         />
                       </Form.Item>
@@ -490,15 +483,15 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                     <Col span={7}>
                       <Form.Item
                         name={[field.name, 'assigneeIds']}
-                        rules={[{ required: true, message: '请选择处理人' }]}
+                        rules={[{ required: true, message: t('workflow.def.assigneeRequired') }]}
                         style={{ marginBottom: 4 }}
                       >
-                        <Select mode="multiple" placeholder="处理人" options={userOptions} maxTagCount="responsive" />
+                        <Select mode="multiple" placeholder={t('workflow.def.assignee')} options={userOptions} maxTagCount="responsive" />
                       </Form.Item>
                     </Col>
                     <Col span={2}>
                       <Button danger type="text" onClick={() => remove(field.name)}>
-                        删除
+                        {t('workflow.def.remove')}
                       </Button>
                     </Col>
                   </Row>
@@ -507,11 +500,11 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                       <Form.Item name={[field.name, 'condition', 'field']} style={{ marginBottom: 4 }}>
                         <Select
                           allowClear
-                          placeholder="条件字段（可选）"
+                          placeholder={t('workflow.def.condField')}
                           options={[
-                            { value: 'amount', label: 'amount · 金额' },
-                            { value: 'customerId', label: 'customerId · 客户' },
-                            { value: 'supplierId', label: 'supplierId · 供应商' },
+                            { value: 'amount', label: t('workflow.def.condFieldAmount') },
+                            { value: 'customerId', label: t('workflow.def.condFieldCustomer') },
+                            { value: 'supplierId', label: t('workflow.def.condFieldSupplier') },
                           ]}
                         />
                       </Form.Item>
@@ -519,27 +512,19 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                     <Col span={4}>
                       <Form.Item name={[field.name, 'condition', 'op']} style={{ marginBottom: 4 }}>
                         <Select
-                          placeholder="运算符"
-                          options={[
-                            { value: 'eq', label: '等于' },
-                            { value: 'ne', label: '不等于' },
-                            { value: 'gt', label: '大于' },
-                            { value: 'gte', label: '大于等于' },
-                            { value: 'lt', label: '小于' },
-                            { value: 'lte', label: '小于等于' },
-                            { value: 'contains', label: '包含' },
-                          ]}
+                          placeholder={t('workflow.def.condOp')}
+                          options={['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains'].map((value) => ({ value, label: t(`workflow.def.op.${value}`) }))}
                         />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
                       <Form.Item name={[field.name, 'condition', 'value']} style={{ marginBottom: 4 }}>
-                        <Input placeholder="条件值（留空则无条件）" />
+                        <Input placeholder={t('workflow.def.condValue')} />
                       </Form.Item>
                     </Col>
                     <Col span={6}>
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        条件可选，如 amount ≥ 10000
+                        {t('workflow.def.condHint')}
                       </Typography.Text>
                     </Col>
                   </Row>
@@ -551,7 +536,7 @@ function DefinitionModal({ open, onClose }: DefinitionModalProps) {
                 icon={<PlusOutlined />}
                 onClick={() => add({ name: '', type: 'APPROVAL', mode: 'ANY', assigneeIds: [] })}
               >
-                添加节点
+                {t('workflow.def.addNode')}
               </Button>
             </>
           )}
@@ -573,6 +558,7 @@ interface DelegationModalProps {
 
 function DelegationModal({ open, onClose }: DelegationModalProps) {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<{ delegateId: string; startAt: string; endAt: string }>();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
@@ -595,25 +581,25 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
         endAt: new Date(values.endAt).toISOString(),
       }),
     onSuccess: async () => {
-      message.success('委托已创建');
+      message.success(t('workflow.msg.delegationCreated'));
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
       form.resetFields();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.definitionFailed')),
   });
   const revoke = useMutation({
     mutationFn: (id: string) => workflowApi.revokeDelegation(id),
     onSuccess: async () => {
-      message.success('委托已撤销');
+      message.success(t('workflow.msg.delegationRevoked'));
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '撤销失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.revokeFailed')),
   });
 
   const handleOk = async () => {
     const values = await form.validateFields();
     if (new Date(values.startAt).getTime() >= new Date(values.endAt).getTime()) {
-      message.warning('结束时间必须晚于开始时间');
+      message.warning(t('workflow.msg.endBeforeStart'));
       return;
     }
     create.mutate(values);
@@ -621,38 +607,38 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
 
   const columns = [
     {
-      title: '委托关系',
+      title: t('workflow.delegation.relation'),
       key: 'direction',
       render: (_: unknown, r: WorkflowDelegationItem) =>
-        r.delegatorId === meId ? `我 → ${r.delegateName ?? '—'}` : `${r.delegatorName ?? '—'} → 我`,
+        r.delegatorId === meId ? `${t('workflow.delegation.me')} → ${r.delegateName ?? '—'}` : `${r.delegatorName ?? '—'} → ${t('workflow.delegation.me')}`,
     },
     {
-      title: '委托时间',
+      title: t('workflow.delegation.range'),
       key: 'range',
-      render: (_: unknown, r: WorkflowDelegationItem) => `${fmtTime(r.startAt)} ~ ${fmtTime(r.endAt)}`,
+      render: (_: unknown, r: WorkflowDelegationItem) => `${fmtTime(r.startAt, locale)} ~ ${fmtTime(r.endAt, locale)}`,
     },
     {
-      title: '状态',
+      title: t('workflow.delegation.state'),
       key: 'state',
       width: 100,
       render: (_: unknown, r: WorkflowDelegationItem) => {
-        if (r.status === 'REVOKED') return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>已撤销</Tag>;
-        if (r.effective) return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.success }}>生效中</Tag>;
+        if (r.status === 'REVOKED') return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>{t('workflow.delegation.stateRevoked')}</Tag>;
+        if (r.effective) return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.success }}>{t('workflow.delegation.stateActive')}</Tag>;
         if (new Date(r.startAt).getTime() > Date.now()) {
-          return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.info }}>未开始</Tag>;
+          return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.info }}>{t('workflow.delegation.statePending')}</Tag>;
         }
-        return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>已过期</Tag>;
+        return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.neutral }}>{t('workflow.delegation.stateExpired')}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 80,
       render: (_: unknown, r: WorkflowDelegationItem) =>
         r.status === 'ACTIVE' ? (
-          <Popconfirm title="确定撤销该委托？" onConfirm={() => revoke.mutate(r.id)}>
+          <Popconfirm title={t('workflow.delegation.revokeConfirm')} onConfirm={() => revoke.mutate(r.id)}>
             <Button size="small" type="link" danger>
-              撤销
+              {t('workflow.delegation.revoke')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -662,16 +648,16 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
   return (
     <Modal
       open={open}
-      title="审批委托"
+      title={t('workflow.delegation.title')}
       width={780}
-      okText="新增委托"
+      okText={t('workflow.delegation.ok')}
       onOk={handleOk}
       confirmLoading={create.isPending}
       onCancel={onClose}
       destroyOnHidden
     >
       <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        委托生效期间，受托人可在待办中看到并代为处理你的审批任务，处理记录仍归属于原处理人。
+        {t('workflow.delegation.notice')}
       </Typography.Paragraph>
       <Form
         form={form}
@@ -683,23 +669,23 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
       >
         <Row gutter={12}>
           <Col span={8}>
-            <Form.Item name="delegateId" label="受托人" rules={[{ required: true, message: '请选择受托人' }]}>
+            <Form.Item name="delegateId" label={t('workflow.delegation.delegate')} rules={[{ required: true, message: t('workflow.delegation.delegateRequired') }]}>
               <Select
                 showSearch
                 optionFilterProp="label"
                 options={userOptions}
-                placeholder="选择受托人"
+                placeholder={t('workflow.delegation.delegatePlaceholder')}
                 loading={users.isLoading}
               />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="startAt" label="开始时间" rules={[{ required: true, message: '必填' }]}>
+            <Form.Item name="startAt" label={t('workflow.delegation.startAt')} rules={[{ required: true, message: t('workflow.def.required') }]}>
               <Input type="datetime-local" />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="endAt" label="结束时间" rules={[{ required: true, message: '必填' }]}>
+            <Form.Item name="endAt" label={t('workflow.delegation.endAt')} rules={[{ required: true, message: t('workflow.def.required') }]}>
               <Input type="datetime-local" />
             </Form.Item>
           </Col>
@@ -712,7 +698,7 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
         dataSource={list.data?.items ?? []}
         columns={columns}
         pagination={false}
-        locale={{ emptyText: <Empty description="暂无委托记录" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+        locale={{ emptyText: <Empty description={t('workflow.delegation.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
       />
     </Modal>
   );
@@ -720,6 +706,7 @@ function DelegationModal({ open, onClose }: DelegationModalProps) {
 
 export function WorkflowCenter() {
   const { message } = App.useApp();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('todo');
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -747,10 +734,14 @@ export function WorkflowCenter() {
       setSelectedTaskIds([]);
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
       await Promise.all(['sales', 'purchase', 'overview', 'alerts'].map(domain => queryClient.invalidateQueries({ queryKey: [domain] })));
-      if (res.failed === 0) message.success(`已批量通过 ${res.succeeded} 条`);
-      else message.warning(`通过 ${res.succeeded} 条，${res.failed} 条未通过：${res.items.filter(i => !i.ok).map(i => i.message).join('；')}`);
+      if (res.failed === 0) message.success(t('workflow.batch.success', { n: res.succeeded }));
+      else message.warning(t('workflow.batch.partial', {
+        ok: res.succeeded,
+        fail: res.failed,
+        messages: res.items.filter(i => !i.ok).map(i => i.message).join('；'),
+      }));
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '批量审批失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.batch.failed')),
   });
   const mine = useQuery({
     queryKey: ['workflow', 'my-instances'],
@@ -765,54 +756,54 @@ export function WorkflowCenter() {
   const publish = useMutation({
     mutationFn: (id: string) => workflowApi.publishDefinition(id),
     onSuccess: async () => {
-      message.success('流程已发布');
+      message.success(t('workflow.msg.published'));
       await queryClient.invalidateQueries({ queryKey: ['workflow', 'definitions'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '发布失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.publishFailed')),
   });
   const withdraw = useMutation({
     mutationFn: (id: string) => workflowApi.withdrawInstance(id),
     onSuccess: async () => {
-      message.success('已撤回');
+      message.success(t('workflow.msg.withdrawn'));
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '撤回失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.withdrawFailed')),
   });
   const escalate = useMutation({
     mutationFn: () => workflowApi.runEscalations(),
     onSuccess: async (res) => {
-      message.success(`超时转办完成：转办 ${res.escalated} 项，提醒 ${res.reminded} 项，跳过 ${res.skipped} 项`);
+      message.success(t('workflow.msg.escalated', { escalated: res.escalated, reminded: res.reminded, skipped: res.skipped }));
       await queryClient.invalidateQueries({ queryKey: ['workflow'] });
       await queryClient.invalidateQueries({ queryKey: ['alerts'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '转办失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('workflow.msg.escalateFailed')),
   });
 
   const todoColumns = [
     {
-      title: '标题',
+      title: t('workflow.column.title'),
       key: 'title',
       render: (_: unknown, r: WorkflowTaskListItem) => (
         <Space size={6}>
           <a onClick={() => setDetailId(r.instanceId)}>{r.instance.title}</a>
           {r.delegatedFrom && (
             <Tag style={{ margin: 0, border: 'none', ...statusToneStyle.special }}>
-              代 {r.delegatedFromName ?? '他人'} 审批
+              {t('workflow.delegate.tag', { name: r.delegatedFromName ?? '—' })}
             </Tag>
           )}
         </Space>
       ),
     },
-    { title: '单据类型', dataIndex: ['instance', 'businessType'], width: 120 },
-    { title: '申请人', dataIndex: ['instance', 'initiatorName'], width: 110 },
-    { title: '提交时间', dataIndex: ['instance', 'createdAt'], width: 160, render: (v: string) => fmtTime(v) },
-    { title: '当前节点', dataIndex: 'nodeName', width: 140 },
+    { title: t('workflow.column.docType'), dataIndex: ['instance', 'businessType'], width: 120 },
+    { title: t('workflow.column.applicant'), dataIndex: ['instance', 'initiatorName'], width: 110 },
+    { title: t('workflow.column.submittedAt'), dataIndex: ['instance', 'createdAt'], width: 160, render: (v: string) => fmtTime(v, locale) },
+    { title: t('workflow.column.currentNode'), dataIndex: 'nodeName', width: 140 },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 90,
       render: (_: unknown, r: WorkflowTaskListItem) => (
         <Button size="small" type="primary" onClick={() => setDetailId(r.instanceId)}>
-          去审批
+          {t('workflow.row.goApprove')}
         </Button>
       ),
     },
@@ -820,26 +811,26 @@ export function WorkflowCenter() {
 
   const mineColumns = [
     {
-      title: '标题',
+      title: t('workflow.column.title'),
       key: 'title',
       render: (_: unknown, r: WorkflowInstanceItem) => <a onClick={() => setDetailId(r.id)}>{r.title}</a>,
     },
-    { title: '业务类型', dataIndex: 'businessType', width: 120 },
-    { title: '当前节点', dataIndex: 'currentNodeName', width: 140, render: (v: string | null) => v ?? '—' },
-    { title: '状态', dataIndex: 'status', width: 100, render: (s: string) => <InstanceStatusTag status={s} /> },
-    { title: '提交时间', dataIndex: 'createdAt', width: 160, render: (v: string) => fmtTime(v) },
+    { title: t('workflow.column.businessType'), dataIndex: 'businessType', width: 120 },
+    { title: t('workflow.column.currentNode'), dataIndex: 'currentNodeName', width: 140, render: (v: string | null) => v ?? '—' },
+    { title: t('workflow.column.status'), dataIndex: 'status', width: 100, render: (s: string) => <InstanceStatusTag status={s} t={t} /> },
+    { title: t('workflow.column.submittedAt'), dataIndex: 'createdAt', width: 160, render: (v: string) => fmtTime(v, locale) },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 140,
       render: (_: unknown, r: WorkflowInstanceItem) => (
         <Space>
           <Button size="small" type="link" onClick={() => setDetailId(r.id)}>
-            查看
+            {t('workflow.row.view')}
           </Button>
           {r.status === 'RUNNING' && (
-            <Popconfirm title="确定撤回该申请？" onConfirm={() => withdraw.mutate(r.id)}>
+            <Popconfirm title={t('workflow.detail.withdrawConfirm')} onConfirm={() => withdraw.mutate(r.id)}>
               <Button size="small" type="link" danger>
-                撤回
+                {t('workflow.row.withdraw')}
               </Button>
             </Popconfirm>
           )}
@@ -849,24 +840,24 @@ export function WorkflowCenter() {
   ];
 
   const defColumns = [
-    { title: '流程编码', dataIndex: 'definitionCode', width: 140 },
-    { title: '流程名称', dataIndex: 'definitionName' },
-    { title: '业务类型', dataIndex: 'businessType', width: 110 },
+    { title: t('workflow.column.code'), dataIndex: 'definitionCode', width: 140 },
+    { title: t('workflow.column.name'), dataIndex: 'definitionName' },
+    { title: t('workflow.column.businessType'), dataIndex: 'businessType', width: 110 },
     {
-      title: '状态',
+      title: t('workflow.column.status'),
       dataIndex: 'status',
       width: 90,
-      render: (s: string) => WORKFLOW_DEFINITION_STATUS_LABEL[s as keyof typeof WORKFLOW_DEFINITION_STATUS_LABEL] ?? s,
+      render: (s: string) => t(`workflow.defStatus.${s}`),
     },
-    { title: '最新版本', dataIndex: 'latestVersionNo', width: 90, render: (v: number | null) => (v ? `v${v}` : '—') },
+    { title: t('workflow.column.latestVersion'), dataIndex: 'latestVersionNo', width: 90, render: (v: number | null) => (v ? `v${v}` : '—') },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 190,
       render: (_: unknown, r: WorkflowDefinitionItem) => (
         <Space>
           {canDefManage && r.latestVersionStatus === 'DRAFT' && (
             <Button size="small" type="primary" onClick={() => publish.mutate(r.id)}>
-              发布
+              {t('workflow.row.publish')}
             </Button>
           )}
           {canStart && r.status === 'ACTIVE' && !['SALES_ORDER', 'PURCHASE_ORDER', 'EXPENSE_CLAIM'].includes(r.businessType) && (
@@ -877,7 +868,7 @@ export function WorkflowCenter() {
                 setSubmitOpen(true);
               }}
             >
-              发起
+              {t('workflow.row.start')}
             </Button>
           )}
         </Space>
@@ -888,20 +879,20 @@ export function WorkflowCenter() {
   const tabItems = [
     {
       key: 'todo',
-      label: `待我审批（${summary.data?.pendingTaskCount ?? 0}）`,
+      label: t('workflow.tab.todo', { n: summary.data?.pendingTaskCount ?? 0 }),
       children: (
         <>
           {selectedTaskIds.length > 0 && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <Text type="secondary">已选 {selectedTaskIds.length} 条</Text>
-              <Button size="small" onClick={() => setSelectedTaskIds([])}>取消选择</Button>
+              <Text type="secondary">{t('workflow.batch.selected', { n: selectedTaskIds.length })}</Text>
+              <Button size="small" onClick={() => setSelectedTaskIds([])}>{t('workflow.batch.clear')}</Button>
               <Popconfirm
-                title={`确认批量通过 ${selectedTaskIds.length} 条审批？`}
-                description="每条审批独立处理；无权或已处理的任务会跳过并提示。"
-                okText="批量通过"
+                title={t('workflow.batch.confirm', { n: selectedTaskIds.length })}
+                description={t('workflow.batch.desc')}
+                okText={t('workflow.batch.ok')}
                 onConfirm={() => batchApprove.mutate()}
               >
-                <Button size="small" type="primary" loading={batchApprove.isPending}>批量通过</Button>
+                <Button size="small" type="primary" loading={batchApprove.isPending}>{t('workflow.batch.ok')}</Button>
               </Popconfirm>
             </div>
           )}
@@ -916,14 +907,14 @@ export function WorkflowCenter() {
               selectedRowKeys: selectedTaskIds,
               onChange: setSelectedTaskIds,
             }}
-            locale={{ emptyText: <Empty description="暂无待办" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+            locale={{ emptyText: <Empty description={t('workflow.todo.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
           />
         </>
       ),
     },
     {
       key: 'mine',
-      label: '我发起的',
+      label: t('workflow.tab.mine'),
       children: (
         <Table<WorkflowInstanceItem>
           size="small"
@@ -932,7 +923,7 @@ export function WorkflowCenter() {
           dataSource={mine.data?.items ?? []}
           columns={mineColumns}
           pagination={false}
-          locale={{ emptyText: <Empty description="暂无发起的审批" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+          locale={{ emptyText: <Empty description={t('workflow.mine.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
         />
       ),
     },
@@ -940,13 +931,13 @@ export function WorkflowCenter() {
       ? [
           {
             key: 'defs',
-            label: '流程定义',
+            label: t('workflow.tab.defs'),
             children: (
               <>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                   {canDefManage && (
                     <Button type="primary" icon={<PlusOutlined />} onClick={() => setDefModalOpen(true)}>
-                      新建流程
+                      {t('workflow.def.title')}
                     </Button>
                   )}
                 </div>
@@ -957,7 +948,7 @@ export function WorkflowCenter() {
                   dataSource={defs.data?.items ?? []}
                   columns={defColumns}
                   pagination={false}
-                  locale={{ emptyText: <Empty description="暂无流程定义" image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
+                  locale={{ emptyText: <Empty description={t('workflow.defs.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
                 />
               </>
             ),
@@ -971,15 +962,15 @@ export function WorkflowCenter() {
       <div className="nx-heading">
         <div>
           <Title level={4} style={{ margin: 0 }}>
-            审批中心
+            {t('workflow.title')}
           </Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>多级审批流转、批量审批、临时委托与超时自动转办</Text>
+          <Text type="secondary" style={{ fontSize: 13 }}>{t('workflow.subtitle')}</Text>
         </div>
         <Space wrap>
-          <Button onClick={() => setDelegationOpen(true)}>审批委托</Button>
+          <Button onClick={() => setDelegationOpen(true)}>{t('workflow.btn.delegation')}</Button>
           {canDefManage && (
             <Button onClick={() => escalate.mutate()} loading={escalate.isPending}>
-              超时转办
+              {t('workflow.btn.escalate')}
             </Button>
           )}
           {canStart && (
@@ -991,7 +982,7 @@ export function WorkflowCenter() {
                 setSubmitOpen(true);
               }}
             >
-              发起审批
+              {t('workflow.btn.start')}
             </Button>
           )}
         </Space>
@@ -999,27 +990,27 @@ export function WorkflowCenter() {
 
       <div className="nx-metrics">
         <StatCard
-          label={`待我审批${summary.data?.delegatedTaskCount ? `（含受托 ${summary.data.delegatedTaskCount}）` : ''}`}
+          label={summary.data?.delegatedTaskCount ? t('workflow.stat.todoDelegated', { n: summary.data.delegatedTaskCount }) : t('workflow.stat.todo')}
           value={summary.data?.pendingTaskCount ?? 0}
           color="#4F46E5"
           icon={<AuditOutlined />}
           tint={{ background: '#EEF2FF', color: '#4F46E5' }}
         />
         <StatCard
-          label="我发起的"
+          label={t('workflow.stat.mine')}
           value={summary.data?.myInstanceTotal ?? 0}
           icon={<SendOutlined />}
           tint={{ background: '#ECFEFF', color: '#0891B2' }}
         />
         <StatCard
-          label="已通过"
+          label={t('workflow.stat.approved')}
           value={summary.data?.myInstanceApproved ?? 0}
           color="#059669"
           icon={<CheckCircleOutlined />}
           tint={{ background: '#ECFDF5', color: '#059669' }}
         />
         <StatCard
-          label="已驳回"
+          label={t('workflow.stat.rejected')}
           value={summary.data?.myInstanceRejected ?? 0}
           color="#DC2626"
           icon={<CloseCircleOutlined />}
