@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PERMISSIONS } from '@nexus/shared';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useI18n } from '../../i18n';
 import { PrintModal } from '../../components/PrintModal';
 import {
   ApiError,
@@ -32,26 +33,9 @@ function today() {
   return new Intl.DateTimeFormat('sv-SE').format(new Date());
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  DELIVERY: '销售发货',
-  PURCHASE_RECEIPT: '采购收货',
-  FINANCE_PAYMENT: '收付款',
-  MANUAL: '手工凭证',
-  REVERSAL: '反向凭证',
-  SALES_RETURN: '销售退货',
-  PURCHASE_RETURN: '采购退货',
-  CARRY_FORWARD: '损益结转',
-};
-const ACCOUNT_TYPE_LABEL: Record<string, string> = {
-  ASSET: '资产',
-  LIABILITY: '负债',
-  EQUITY: '权益',
-  REVENUE: '收入',
-  EXPENSE: '费用',
-};
-
 function CreateJournalModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const accounts = useQuery({ queryKey: ['finance', 'accounts'], queryFn: financeApi.accounts });
@@ -68,7 +52,7 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
         })),
       }),
     onSuccess: async (entry) => {
-      message.success(`凭证 ${entry.voucherNo} 已保存为待审核，需审核过账后才计入余额`);
+      message.success(t('journal.create.saved', { no: entry.voucherNo }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['finance', 'journal'] }),
         qc.invalidateQueries({ queryKey: ['finance', 'trial'] }),
@@ -76,48 +60,48 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('journal.create.failed')),
   });
   const submit = async () => create.mutate(await form.validateFields());
   const accountOptions = (accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.accountCode} ${a.accountName}` }));
 
   return (
-    <Modal open title="新建记账凭证" width={860} okText="保存凭证" onOk={submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('journal.create.title')} width={860} okText={t('journal.create.ok')} onOk={submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form
         form={form}
         layout="vertical"
         initialValues={{ voucherDate: today(), lines: [{}, {}] }}
       >
         <Space style={{ width: '100%' }} size={12} align="start">
-          <Form.Item name="voucherDate" label="凭证日期" rules={[{ required: true, message: '必填' }]} style={{ width: 160 }}>
+          <Form.Item name="voucherDate" label={t('journal.create.date')} rules={[{ required: true, message: t('journal.create.dateRequired') }]} style={{ width: 160 }}>
             <Input type="date" />
           </Form.Item>
-          <Form.Item name="description" label="摘要" rules={[{ required: true, whitespace: true, message: '请填写摘要' }]} style={{ flex: 1, minWidth: 360 }}>
-            <Input maxLength={300} placeholder="例如：支付办公费用" />
+          <Form.Item name="description" label={t('journal.create.description')} rules={[{ required: true, whitespace: true, message: t('journal.create.descriptionRequired') }]} style={{ flex: 1, minWidth: 360 }}>
+            <Input maxLength={300} placeholder={t('journal.create.descriptionPlaceholder')} />
           </Form.Item>
         </Space>
         <Form.List name="lines">
           {(fields, { add, remove }) => (
             <>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>分录（借贷合计必须相等）</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('journal.create.lines')}</div>
               {fields.map((field) => (
                 <Space key={field.key} align="center" style={{ display: 'flex', marginBottom: 6 }} size={8}>
-                  <Form.Item name={[field.name, 'accountId']} rules={[{ required: true, message: '科目' }]} style={{ width: 230, marginBottom: 0 }}>
-                    <Select showSearch optionFilterProp="label" placeholder="选择科目" options={accountOptions} />
+                  <Form.Item name={[field.name, 'accountId']} rules={[{ required: true, message: t('journal.create.accountRequired') }]} style={{ width: 230, marginBottom: 0 }}>
+                    <Select showSearch optionFilterProp="label" placeholder={t('journal.create.accountPlaceholder')} options={accountOptions} />
                   </Form.Item>
                   <Form.Item name={[field.name, 'summary']} style={{ width: 240, marginBottom: 0 }}>
-                    <Input placeholder="分录摘要" maxLength={200} />
+                    <Input placeholder={t('journal.create.lineSummary')} maxLength={200} />
                   </Form.Item>
                   <Form.Item name={[field.name, 'debit']} style={{ width: 120, marginBottom: 0 }}>
-                    <Input className="num" inputMode="decimal" placeholder="借方" />
+                    <Input className="num" inputMode="decimal" placeholder={t('journal.create.debit')} />
                   </Form.Item>
                   <Form.Item name={[field.name, 'credit']} style={{ width: 120, marginBottom: 0 }}>
-                    <Input className="num" inputMode="decimal" placeholder="贷方" />
+                    <Input className="num" inputMode="decimal" placeholder={t('journal.create.credit')} />
                   </Form.Item>
-                  <Button type="text" danger disabled={fields.length <= 2} onClick={() => remove(field.name)}>删除</Button>
+                  <Button type="text" danger disabled={fields.length <= 2} onClick={() => remove(field.name)}>{t('journal.create.remove')}</Button>
                 </Space>
               ))}
-              <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({})}>添加分录行</Button>
+              <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({})}>{t('journal.create.addLine')}</Button>
             </>
           )}
         </Form.List>
@@ -128,6 +112,7 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
 
 function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: () => void; onNavigate: (id: string) => void }) {
   const { can } = usePermissions();
+  const { t, locale } = useI18n();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [reversing, setReversing] = useState(false);
@@ -135,57 +120,57 @@ function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: ()
   const reverse = useMutation({
     mutationFn: (values: { voucherDate: string; reason: string }) => financeApi.reverseJournal(id, values),
     onSuccess: async entry => {
-      message.success(`反向凭证 ${entry.voucherNo} 已生成`);
+      message.success(t('journal.reversed', { no: entry.voucherNo }));
       setReversing(false);
       await qc.invalidateQueries({ queryKey: ['finance'] });
       onNavigate(entry.id);
     },
-    onError: err => message.error(err instanceof ApiError ? err.message : '冲销失败'),
+    onError: err => message.error(err instanceof ApiError ? err.message : t('journal.reverseFailed')),
   });
   const post = useMutation({
     mutationFn: () => financeApi.postJournalEntry(id),
     onSuccess: async entry => {
-      message.success(`凭证 ${entry.voucherNo} 已审核过账`);
+      message.success(t('journal.posted', { no: entry.voucherNo }));
       await qc.invalidateQueries({ queryKey: ['finance'] });
     },
-    onError: err => message.error(err instanceof ApiError ? err.message : '过账失败'),
+    onError: err => message.error(err instanceof ApiError ? err.message : t('journal.postFailed')),
   });
   const q = useQuery({ queryKey: ['finance', 'journal-entry', id], queryFn: () => financeApi.journalEntry(id) });
   const [printOpen, setPrintOpen] = useState(false);
   const canPost = can(PERMISSIONS.FINANCE_JOURNAL_POST);
   return (
     <>
-    <Modal open title={q.data ? `凭证 ${q.data.voucherNo}` : '凭证详情'} footer={null} onCancel={onClose} width={780}>
+    <Modal open title={q.data ? t('journal.detail.title', { no: q.data.voucherNo }) : t('journal.detail.titleLoading')} footer={null} onCancel={onClose} width={780}>
       {q.data && (
         <div>
           <div style={{ marginBottom: 10, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Text type="secondary">日期：{q.data.voucherDate}</Text>
-              <Text type="secondary">来源：{q.data.sourceType ? (SOURCE_LABEL[q.data.sourceType] ?? q.data.sourceType) : '—'}{q.data.sourceNo ? ` / ${q.data.sourceNo}` : ''}</Text>
+              <Text type="secondary">{t('journal.detail.date', { date: q.data.voucherDate })}</Text>
+              <Text type="secondary">{t('journal.detail.source', { source: `${q.data.sourceType ? t(`journal.source.${q.data.sourceType}`) : '—'}${q.data.sourceNo ? ` / ${q.data.sourceNo}` : ''}` })}</Text>
               <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[q.data.status === 'POSTED' ? 'success' : 'warning'] }}>
-                {q.data.status === 'POSTED' ? '已过账' : '待审核'}
+                {t(`journal.status.${q.data.status}`)}
               </Tag>
               {q.data.reviewedAt && (
-                <Text type="secondary">审核时间：{new Date(q.data.reviewedAt).toLocaleString('zh-CN', { hour12: false })}</Text>
+                <Text type="secondary">{t('journal.detail.reviewedAt', { time: new Date(q.data.reviewedAt).toLocaleString(locale, { hour12: false }) })}</Text>
               )}
             </div>
             <Space>
               {canPost && q.data.status === 'DRAFT' && (
-                <Popconfirm title="确认审核通过并过账？" okText="审核过账" cancelText="返回" onConfirm={() => post.mutate()}>
-                  <Button size="small" type="primary" loading={post.isPending}>审核过账</Button>
+                <Popconfirm title={t('journal.postConfirm')} okText={t('journal.post')} cancelText={t('common.back')} onConfirm={() => post.mutate()}>
+                  <Button size="small" type="primary" loading={post.isPending}>{t('journal.post')}</Button>
                 </Popconfirm>
               )}
               {can(PERMISSIONS.FINANCE_JOURNAL_REVERSE) && q.data.status === 'POSTED' && !q.data.reversalOfId && !q.data.reversedAt && (
-                <Button size="small" danger onClick={() => { form.resetFields(); setReversing(true); }}>冲销凭证</Button>
+                <Button size="small" danger onClick={() => { form.resetFields(); setReversing(true); }}>{t('journal.detail.reverse')}</Button>
               )}
-              <Button size="small" icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>打印</Button>
+              <Button size="small" icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>{t('journal.print')}</Button>
             </Space>
           </div>
           <Space style={{ marginBottom: 10 }}>
-            {q.data.original && <Button type="link" onClick={() => onNavigate(q.data!.original!.id)}>原凭证：{q.data.original.voucherNo}</Button>}
-            {q.data.reversal && <Button type="link" onClick={() => onNavigate(q.data!.reversal!.id)}>反向凭证：{q.data.reversal.voucherNo}</Button>}
+            {q.data.original && <Button type="link" onClick={() => onNavigate(q.data!.original!.id)}>{t('journal.detail.original', { no: q.data.original.voucherNo })}</Button>}
+            {q.data.reversal && <Button type="link" onClick={() => onNavigate(q.data!.reversal!.id)}>{t('journal.detail.reversal', { no: q.data.reversal.voucherNo })}</Button>}
           </Space>
-          {q.data.reversalReason && <Alert type="info" message={`冲销原因：${q.data.reversalReason}`} style={{ marginBottom: 10 }} />}
+          {q.data.reversalReason && <Alert type="info" message={t('journal.detail.reversalReason', { reason: q.data.reversalReason })} style={{ marginBottom: 10 }} />}
           <div style={{ marginBottom: 10 }}>{q.data.description}</div>
           <Table<JournalLineItem>
             size="small"
@@ -193,24 +178,24 @@ function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: ()
             pagination={false}
             dataSource={q.data.lines}
             columns={[
-              { title: '科目', render: (_, l) => `${l.accountCode ?? ''} ${l.accountName ?? ''}` },
-              { title: '摘要', dataIndex: 'summary', render: (v: string | null) => v || '—' },
-              { title: '借方', dataIndex: 'debit', align: 'right', className: 'num', render: decimalText },
-              { title: '贷方', dataIndex: 'credit', align: 'right', className: 'num', render: decimalText },
+              { title: t('journal.column.account'), render: (_, l) => `${l.accountCode ?? ''} ${l.accountName ?? ''}` },
+              { title: t('journal.column.description'), dataIndex: 'summary', render: (v: string | null) => v || '—' },
+              { title: t('journal.column.debit'), dataIndex: 'debit', align: 'right', className: 'num', render: decimalText },
+              { title: t('journal.column.credit'), dataIndex: 'credit', align: 'right', className: 'num', render: decimalText },
             ]}
           />
         </div>
       )}
     </Modal>
-    <Modal open={reversing} title="冲销凭证" okText="生成反向凭证" cancelText="取消" onOk={form.submit}
+    <Modal open={reversing} title={t('journal.detail.reverseTitle')} okText={t('journal.detail.reverseOk')} cancelText={t('common.cancel')} onOk={form.submit}
       onCancel={() => setReversing(false)} confirmLoading={reverse.isPending} closable={!reverse.isPending}
       maskClosable={!reverse.isPending} cancelButtonProps={{ disabled: reverse.isPending }}>
-      <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="仅调整总账，不撤销库存或收付款业务。原凭证保留，反向凭证在所选开放期间入账。" />
+      <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('journal.detail.reverseNotice')} />
       <Form form={form} layout="vertical" disabled={reverse.isPending} initialValues={{ voucherDate: today() }} onFinish={values => reverse.mutate(values)}>
-        <Form.Item label="冲销日期" name="voucherDate" rules={[{ required: true, message: '请选择日期' }]}>
+        <Form.Item label={t('journal.detail.reverseDate')} name="voucherDate" rules={[{ required: true, message: t('journal.detail.reverseDateRequired') }]}>
           <Input type="date" min={q.data?.voucherDate} />
         </Form.Item>
-        <Form.Item label="冲销原因" name="reason" rules={[{ required: true, whitespace: true, message: '请填写冲销原因' }]}>
+        <Form.Item label={t('journal.detail.reverseReason')} name="reason" rules={[{ required: true, whitespace: true, message: t('journal.detail.reverseReasonRequired') }]}>
           <Input.TextArea maxLength={500} rows={3} />
         </Form.Item>
       </Form>
@@ -222,6 +207,7 @@ function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: ()
 
 export function JournalTab() {
   const { me, can } = usePermissions();
+  const { t } = useI18n();
   const allowed = can(PERMISSIONS.FINANCE_LEDGER_VIEW);
   const canManage = can(PERMISSIONS.FINANCE_LEDGER_MANAGE);
   const canPost = can(PERMISSIONS.FINANCE_JOURNAL_POST);
@@ -242,28 +228,28 @@ export function JournalTab() {
   const postMut = useMutation({
     mutationFn: (id: string) => financeApi.postJournalEntry(id),
     onSuccess: async (entry) => {
-      message.success(`凭证 ${entry.voucherNo} 已审核过账`);
+      message.success(t('journal.posted', { no: entry.voucherNo }));
       await refresh();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '过账失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('journal.postFailed')),
   });
   const deleteMut = useMutation({
     mutationFn: (id: string) => financeApi.deleteJournalDraft(id),
     onSuccess: async () => {
-      message.success('草稿凭证已删除');
+      message.success(t('journal.deleted'));
       await refresh();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('journal.deleteFailed')),
   });
 
   if (me.isLoading) return null;
-  if (!allowed) return <Result status="403" title="没有总账查看权限" />;
+  if (!allowed) return <Result status="403" title={t('journal.noPermission')} />;
 
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <Input.Search
-          placeholder="搜索凭证号 / 摘要 / 来源单号"
+          placeholder={t('journal.search')}
           allowClear
           style={{ width: 280 }}
           onSearch={(v) => { setPage(1); setKeyword(v.trim()); }}
@@ -272,16 +258,12 @@ export function JournalTab() {
           value={status}
           style={{ width: 130 }}
           onChange={(v) => { setPage(1); setStatus(v); }}
-          options={[
-            { value: 'ALL', label: '全部状态' },
-            { value: 'DRAFT', label: '待审核' },
-            { value: 'POSTED', label: '已过账' },
-          ]}
+          options={['ALL', 'DRAFT', 'POSTED'].map((value) => ({ value, label: t(`journal.status.${value}`) }))}
         />
         <div style={{ flex: 1 }} />
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-            新建凭证
+            {t('journal.new')}
           </Button>
         )}
       </div>
@@ -291,29 +273,29 @@ export function JournalTab() {
         loading={q.isFetching}
         dataSource={q.data?.items ?? []}
         scroll={{ x: 1040 }}
-        pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => `共 ${n} 条` }}
+        pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => t('common.total', { n }) }}
         columns={[
-          { title: '凭证号', dataIndex: 'voucherNo', width: 150, render: (v: string, r) => <a onClick={() => setViewId(r.id)}>{v}</a> },
-          { title: '日期', dataIndex: 'voucherDate', width: 100 },
-          { title: '摘要', dataIndex: 'description', ellipsis: true },
+          { title: t('journal.column.voucherNo'), dataIndex: 'voucherNo', width: 150, render: (v: string, r) => <a onClick={() => setViewId(r.id)}>{v}</a> },
+          { title: t('journal.column.date'), dataIndex: 'voucherDate', width: 100 },
+          { title: t('journal.column.description'), dataIndex: 'description', ellipsis: true },
           {
-            title: '状态',
+            title: t('journal.column.status'),
             dataIndex: 'status',
             width: 88,
             render: (v: string) => (
               <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'POSTED' ? 'success' : 'warning'] }}>
-                {v === 'POSTED' ? '已过账' : '待审核'}
+                {t(`journal.status.${v}`)}
               </Tag>
             ),
           },
-          { title: '冲销状态', width: 100, render: (_, r) => r.reversalOfId ? <Tag color="blue">反向凭证</Tag> : r.reversedAt ? <Tag color="orange">已冲销</Tag> : '—' },
-          { title: '来源', dataIndex: 'sourceType', width: 100, render: (v: string | null) => (v ? (SOURCE_LABEL[v] ?? v) : '—') },
-          { title: '来源单号', dataIndex: 'sourceNo', width: 130, render: (v: string | null) => v || '—' },
-          { title: '借方合计', dataIndex: 'totalDebit', width: 110, align: 'right', className: 'num', render: decimalText },
-          { title: '贷方合计', dataIndex: 'totalCredit', width: 110, align: 'right', className: 'num', render: decimalText },
+          { title: t('journal.column.reversalStatus'), width: 100, render: (_, r) => r.reversalOfId ? <Tag color="blue">{t('journal.tag.reversal')}</Tag> : r.reversedAt ? <Tag color="orange">{t('journal.tag.reversed')}</Tag> : '—' },
+          { title: t('journal.column.source'), dataIndex: 'sourceType', width: 100, render: (v: string | null) => (v ? t(`journal.source.${v}`) : '—') },
+          { title: t('journal.column.sourceNo'), dataIndex: 'sourceNo', width: 130, render: (v: string | null) => v || '—' },
+          { title: t('journal.column.totalDebit'), dataIndex: 'totalDebit', width: 110, align: 'right', className: 'num', render: decimalText },
+          { title: t('journal.column.totalCredit'), dataIndex: 'totalCredit', width: 110, align: 'right', className: 'num', render: decimalText },
           ...(canPost || canManage
             ? [{
-                title: '操作',
+                title: t('common.actions'),
                 width: 150,
                 render: (_: unknown, r: JournalEntryItem) => {
                   if (r.status !== 'DRAFT') return <span style={{ color: '#CBD5E1' }}>—</span>;
@@ -323,24 +305,24 @@ export function JournalTab() {
                     <Space size={0}>
                       {canPost && (
                         <Popconfirm
-                          title={self ? '制单人不能审核自己的凭证' : '确认审核通过并过账？'}
-                          okText="审核过账"
-                          cancelText="返回"
+                          title={self ? t('journal.selfReview') : t('journal.postConfirm')}
+                          okText={t('journal.post')}
+                          cancelText={t('common.back')}
                           disabled={self || busy}
                           onConfirm={() => postMut.mutate(r.id)}
                         >
                           <Button size="small" type="link" disabled={self || busy} loading={postMut.isPending && postMut.variables === r.id}>
-                            审核过账
+                            {t('journal.post')}
                           </Button>
                         </Popconfirm>
                       )}
                       {canManage && (
-                        <Popconfirm title="确认删除该草稿凭证？" okText="删除" cancelText="返回" disabled={busy} onConfirm={() => deleteMut.mutate(r.id)}>
-                          <Button size="small" type="link" danger disabled={busy}>删除</Button>
+                        <Popconfirm title={t('journal.deleteConfirm')} okText={t('journal.delete')} cancelText={t('common.back')} disabled={busy} onConfirm={() => deleteMut.mutate(r.id)}>
+                          <Button size="small" type="link" danger disabled={busy}>{t('journal.delete')}</Button>
                         </Popconfirm>
                       )}
                     </Space>
-             );
+                  );
                 },
               }]
             : []),
@@ -354,20 +336,21 @@ export function JournalTab() {
 
 export function TrialBalanceTab() {
   const { me, can } = usePermissions();
+  const { t } = useI18n();
   const allowed = can(PERMISSIONS.FINANCE_LEDGER_VIEW);
   const [period, setPeriod] = useState('');
   const q = useQuery({ queryKey: ['finance', 'trial', period], queryFn: () => financeApi.trialBalance(period || undefined), enabled: allowed });
   const data = q.data;
   if (me.isLoading) return null;
-  if (!allowed) return <Result status="403" title="没有总账查看权限" />;
+  if (!allowed) return <Result status="403" title={t('journal.noPermission')} />;
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <Space><Input aria-label="余额会计期间" type="month" value={period} onChange={e => setPeriod(e.target.value)} /><Button onClick={() => setPeriod('')}>全部期间</Button></Space>
-        <Text type="secondary">原凭证及反向凭证均参与统计；期末余额 = 期初 + 本期借方 − 本期贷方。</Text>
+        <Space><Input aria-label={t('trial.periodAria')} type="month" value={period} onChange={e => setPeriod(e.target.value)} /><Button onClick={() => setPeriod('')}>{t('trial.allPeriods')}</Button></Space>
+        <Text type="secondary">{t('trial.note')}</Text>
         <Space size={16}>
-          <span>借方合计：<b className="num">{data ? decimalText(data.totalDebit) : '—'}</b></span>
-          <span>贷方合计：<b className="num">{data ? decimalText(data.totalCredit) : '—'}</b></span>
+          <span>{t('trial.totalDebit')}<b className="num">{data ? decimalText(data.totalDebit) : '—'}</b></span>
+          <span>{t('trial.totalCredit')}<b className="num">{data ? decimalText(data.totalCredit) : '—'}</b></span>
         </Space>
       </div>
       <Table<TrialBalanceItem>
@@ -377,13 +360,13 @@ export function TrialBalanceTab() {
         dataSource={data?.items ?? []}
         pagination={false}
         columns={[
-          { title: '科目编码', dataIndex: 'accountCode', width: 110 },
-          { title: '科目名称', dataIndex: 'accountName' },
-          { title: '类型', dataIndex: 'accountType', width: 80, render: (v: string) => ACCOUNT_TYPE_LABEL[v] ?? v },
-          { title: '期初余额', dataIndex: 'openingBalance', width: 130, align: 'right', className: 'num', render: decimalText },
-          { title: '借方发生额', dataIndex: 'debit', width: 130, align: 'right', className: 'num', render: decimalText },
-          { title: '贷方发生额', dataIndex: 'credit', width: 130, align: 'right', className: 'num', render: decimalText },
-          { title: '余额（借−贷）', dataIndex: 'balance', width: 130, align: 'right', className: 'num', render: decimalText },
+          { title: t('trial.column.accountCode'), dataIndex: 'accountCode', width: 110 },
+          { title: t('trial.column.accountName'), dataIndex: 'accountName' },
+          { title: t('trial.column.type'), dataIndex: 'accountType', width: 80, render: (v: string) => t(`journal.accountType.${v}`) },
+          { title: t('trial.column.opening'), dataIndex: 'openingBalance', width: 130, align: 'right', className: 'num', render: decimalText },
+          { title: t('trial.column.debit'), dataIndex: 'debit', width: 130, align: 'right', className: 'num', render: decimalText },
+          { title: t('trial.column.credit'), dataIndex: 'credit', width: 130, align: 'right', className: 'num', render: decimalText },
+          { title: t('trial.column.balance'), dataIndex: 'balance', width: 130, align: 'right', className: 'num', render: decimalText },
         ]}
       />
     </div>
@@ -392,6 +375,7 @@ export function TrialBalanceTab() {
 
 function CreateInvoiceModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const invoiceType = Form.useWatch('invoiceType', form) ?? 'SALES';
@@ -403,34 +387,34 @@ function CreateInvoiceModal({ onClose }: { onClose: () => void }) {
     mutationFn: (values: { invoiceType: 'SALES' | 'PURCHASE'; sourceOrderId: string; invoiceDate: string; remark?: string }) =>
       financeApi.createInvoice({ ...values, remark: values.remark ?? '' }),
     onSuccess: async (inv) => {
-      message.success(`发票 ${inv.invoiceNo} 已开具`);
+      message.success(t('invoice.create.success', { no: inv.invoiceNo }));
       await qc.invalidateQueries({ queryKey: ['finance', 'invoices'] });
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '开票失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('invoice.create.failed')),
   });
   return (
-    <Modal open title="开具发票" okText="确认开票" onOk={form.submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('invoice.create.title')} okText={t('invoice.create.ok')} onOk={form.submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ invoiceType: 'SALES', invoiceDate: today() }} onFinish={(v) => create.mutate(v)}>
-        <Form.Item name="invoiceType" label="发票类型" rules={[{ required: true }]}>
-          <Select options={[{ value: 'SALES', label: '销售发票' }, { value: 'PURCHASE', label: '采购发票' }]} />
+        <Form.Item name="invoiceType" label={t('invoice.create.type')} rules={[{ required: true }]}>
+          <Select options={[{ value: 'SALES', label: t('invoice.create.typeSALES') }, { value: 'PURCHASE', label: t('invoice.create.typePURCHASE') }]} />
         </Form.Item>
-        <Form.Item name="sourceOrderId" label="来源订单" rules={[{ required: true, message: '请选择订单' }]}>
+        <Form.Item name="sourceOrderId" label={t('invoice.create.source')} rules={[{ required: true, message: t('invoice.create.sourceRequired') }]}>
           <Select
             showSearch
             optionFilterProp="label"
             loading={orders.isLoading}
-            placeholder="选择已批准/完成的订单"
+            placeholder={t('invoice.create.sourcePlaceholder')}
             options={(orders.data?.items ?? []).map((o) => ({
               value: o.id,
               label: `${o.documentNo} · ${o.partyName ?? ''} · ${decimalText(o.totalAmount)}`,
             }))}
           />
         </Form.Item>
-        <Form.Item name="invoiceDate" label="开票日期" rules={[{ required: true }]}>
+        <Form.Item name="invoiceDate" label={t('invoice.create.date')} rules={[{ required: true }]}>
           <Input type="date" />
         </Form.Item>
-        <Form.Item name="remark" label="备注"><Input maxLength={1000} /></Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}><Input maxLength={1000} /></Form.Item>
       </Form>
     </Modal>
   );
@@ -438,6 +422,7 @@ function CreateInvoiceModal({ onClose }: { onClose: () => void }) {
 
 export function InvoiceTab() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const { me, can } = usePermissions();
   const allowed = can(PERMISSIONS.FINANCE_INVOICE_VIEW);
@@ -461,19 +446,19 @@ export function InvoiceTab() {
   const voidMut = useMutation({
     mutationFn: (id: string) => financeApi.voidInvoice(id),
     onSuccess: async () => {
-      message.success('发票已作废');
+      message.success(t('invoice.voided'));
       await qc.invalidateQueries({ queryKey: ['finance', 'invoices'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '作废失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('invoice.voidFailed')),
   });
   if (me.isLoading) return null;
-  if (!allowed) return <Result status="403" title="没有发票查看权限" />;
+  if (!allowed) return <Result status="403" title={t('invoice.noPermission')} />;
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-        <Input.Search key={keyword} defaultValue={keyword} placeholder="搜索发票号 / 订单号 / 往来单位" allowClear style={{ width: 280 }} onSearch={(v) => setInvoiceQuery({ keyword: v.trim() || undefined, invoicePage: undefined })} />
+        <Input.Search key={keyword} defaultValue={keyword} placeholder={t('invoice.search')} allowClear style={{ width: 280 }} onSearch={(v) => setInvoiceQuery({ keyword: v.trim() || undefined, invoicePage: undefined })} />
         <div style={{ flex: 1 }} />
-        {canManage && <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>开具发票</Button>}
+        {canManage && <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('invoice.new')}</Button>}
       </div>
       <Table<InvoiceItem>
         size="small"
@@ -481,37 +466,37 @@ export function InvoiceTab() {
         loading={q.isFetching}
         dataSource={q.data?.items ?? []}
         scroll={{ x: 960 }}
-        pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, showSizeChanger: false, onChange: (p: number) => setInvoiceQuery({ invoicePage: p > 1 ? String(p) : undefined }), showTotal: (n) => `共 ${n} 条` }}
+        pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, showSizeChanger: false, onChange: (p: number) => setInvoiceQuery({ invoicePage: p > 1 ? String(p) : undefined }), showTotal: (n) => t('common.total', { n }) }}
         columns={[
-          { title: '发票号', dataIndex: 'invoiceNo', width: 140 },
-          { title: '类型', dataIndex: 'invoiceType', width: 80, render: (v: string) => (v === 'SALES' ? '销售' : '采购') },
-          { title: '来源订单', dataIndex: 'sourceOrderNo', width: 140, render: (v: string, r: InvoiceItem) => r.sourceOrderId
+          { title: t('invoice.column.invoiceNo'), dataIndex: 'invoiceNo', width: 140 },
+          { title: t('invoice.column.type'), dataIndex: 'invoiceType', width: 80, render: (v: string) => t(`invoice.type.${v}`) },
+          { title: t('invoice.column.sourceOrder'), dataIndex: 'sourceOrderNo', width: 140, render: (v: string, r: InvoiceItem) => r.sourceOrderId
             ? <Link to={`${r.invoiceType === 'SALES' ? '/sales/orders' : '/purchase/orders'}?detail=${r.sourceOrderId}`}>{v}</Link>
             : v },
-          { title: '往来单位', dataIndex: 'partyName', render: (v: string | null) => v ?? '—' },
-          { title: '未税金额', dataIndex: 'amount', width: 100, align: 'right', className: 'num', render: decimalText },
-          { title: '税额', dataIndex: 'taxAmount', width: 90, align: 'right', className: 'num', render: decimalText },
-          { title: '价税合计', dataIndex: 'totalAmount', width: 110, align: 'right', className: 'num', render: decimalText },
-          { title: '开票日期', dataIndex: 'invoiceDate', width: 100 },
+          { title: t('invoice.column.party'), dataIndex: 'partyName', render: (v: string | null) => v ?? '—' },
+          { title: t('invoice.column.amount'), dataIndex: 'amount', width: 100, align: 'right', className: 'num', render: decimalText },
+          { title: t('invoice.column.tax'), dataIndex: 'taxAmount', width: 90, align: 'right', className: 'num', render: decimalText },
+          { title: t('invoice.column.total'), dataIndex: 'totalAmount', width: 110, align: 'right', className: 'num', render: decimalText },
+          { title: t('invoice.column.date'), dataIndex: 'invoiceDate', width: 100 },
           {
-            title: '状态',
+            title: t('invoice.column.status'),
             dataIndex: 'status',
             width: 84,
             render: (v: string) => (
               <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'ISSUED' ? 'success' : 'neutral'] }}>
-                {v === 'ISSUED' ? '已开具' : '已作废'}
+                {t(`invoice.status.${v}`)}
               </Tag>
             ),
           },
           ...(canManage
             ? [
                 {
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 70,
                   render: (_: unknown, r: InvoiceItem) =>
                     r.status === 'ISSUED' ? (
-                      <Popconfirm title="确认作废该发票？" okText="作废" cancelText="返回" onConfirm={() => voidMut.mutate(r.id)}>
-                        <Button size="small" type="link" danger>作废</Button>
+                      <Popconfirm title={t('invoice.voidConfirm')} okText={t('invoice.void')} cancelText={t('common.back')} onConfirm={() => voidMut.mutate(r.id)}>
+                        <Button size="small" type="link" danger>{t('invoice.void')}</Button>
                       </Popconfirm>
                     ) : (
                       <span style={{ color: '#CBD5E1' }}>—</span>

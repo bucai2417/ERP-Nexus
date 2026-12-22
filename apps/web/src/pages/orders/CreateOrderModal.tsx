@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Alert, Button, Col, Form, Input, Modal, Row, Select, Typography } from 'antd';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { formatOrderAmount, previewOrderAmounts } from './orderAmounts';
+import { useI18n } from '../../i18n';
 import {
   masterdataApi,
   type CustomerItem,
@@ -33,6 +34,7 @@ interface LookupProps {
 }
 
 function OrderLookup({ source, onMaterial, ...control }: LookupProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -66,7 +68,7 @@ function OrderLookup({ source, onMaterial, ...control }: LookupProps) {
       showSearch
       labelInValue
       filterOption={false}
-      placeholder="搜索编码或名称"
+      placeholder={t('orderForm.lookup.placeholder')}
       searchValue={search}
       onSearch={setSearch}
       onOpenChange={(visible) => {
@@ -75,7 +77,7 @@ function OrderLookup({ source, onMaterial, ...control }: LookupProps) {
       }}
       options={options}
       loading={waiting || query.isFetching}
-      notFoundContent={waiting || query.isFetching ? '加载中…' : query.isError ? '查询失败' : '暂无可选的启用记录'}
+      notFoundContent={waiting || query.isFetching ? t('orderForm.lookup.loading') : query.isError ? t('orderForm.lookup.failed') : t('orderForm.lookup.empty')}
       onSelect={(_, option) => { if (option.material) onMaterial?.(option.material); }}
       onPopupScroll={({ currentTarget: list }) => {
         if (!query.isError && list.scrollHeight - list.scrollTop - list.clientHeight < 32) loadMore();
@@ -89,7 +91,7 @@ function OrderLookup({ source, onMaterial, ...control }: LookupProps) {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => query.isError && !query.isFetchNextPageError ? void query.refetch() : loadMore()}
             >
-              {query.isError ? '加载失败，点击重试' : '加载更多'}
+              {query.isError ? t('orderForm.lookup.retry') : t('orderForm.lookup.loadMore')}
             </Button>
           )}
         </>
@@ -117,14 +119,6 @@ interface CreateOrderProps {
   onClose: () => void;
 }
 
-const decimalRule = {
-  pattern: /^\d{1,14}(?:\.\d{1,6})?$/,
-  message: '请输入非负数，最多 14 位整数、6 位小数',
-};
-const rateRule = {
-  pattern: /^(?:0(?:\.\d{1,6})?|1(?:\.0{1,6})?)$/,
-  message: '税率须在 0 至 1 之间，最多 6 位小数',
-};
 const maxLines = 200;
 
 function localDate() {
@@ -134,10 +128,13 @@ function localDate() {
 }
 
 export function CreateOrderModal({ title, partnerLabel, source, saving, initialValues, documentNo, onSave, onClose }: CreateOrderProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<OrderFormValues>();
   const lines = Form.useWatch('lines', form) as OrderFormValues['lines'] | undefined;
   const currency = Form.useWatch('currency', form) as string | undefined;
   const preview = previewOrderAmounts(lines ?? []);
+  const decimalRule = { pattern: /^\d{1,14}(?:\.\d{1,6})?$/, message: t('orderForm.decimalRule') };
+  const rateRule = { pattern: /^(?:0(?:\.\d{1,6})?|1(?:\.0{1,6})?)$/, message: t('orderForm.rateRule') };
   const focusNext = (event: KeyboardEvent<HTMLInputElement>, row: number, field: string) => {
     if (event.nativeEvent.isComposing) return;
     event.preventDefault();
@@ -146,7 +143,7 @@ export function CreateOrderModal({ title, partnerLabel, source, saving, initialV
   const moneyText = (value: string | undefined) => value === undefined ? '—' : formatOrderAmount(value);
   return (
     <Modal
-      open title={documentNo ? `编辑${title} · ${documentNo}` : `新建${title}`} width={1000} okText="保存草稿" cancelText="取消"
+      open title={documentNo ? t('orderForm.titleEdit', { title, no: documentNo }) : t('orderForm.titleNew', { title })} width={1000} okText={t('orderForm.ok')} cancelText={t('common.cancel')}
       onOk={form.submit} confirmLoading={saving} onCancel={onClose} maskClosable={false}
       closable={!saving} keyboard={!saving} cancelButtonProps={{ disabled: saving }}
       styles={{ body: { maxHeight: '62vh', overflowY: 'auto', overflowX: 'hidden' } }}
@@ -158,42 +155,42 @@ export function CreateOrderModal({ title, partnerLabel, source, saving, initialV
       >
         <Row gutter={12}>
           <Col xs={24} md={12}>
-            <Form.Item name="partner" label={partnerLabel} rules={[{ required: true, message: `请选择${partnerLabel}` }]}>
+            <Form.Item name="partner" label={partnerLabel} rules={[{ required: true, message: t('orderForm.partnerRequired', { partner: partnerLabel }) }]}>
               <OrderLookup source={source} />
             </Form.Item>
           </Col>
           <Col xs={14} md={6}>
-            <Form.Item name="businessDate" label="业务日期" rules={[
-              { required: true, message: '请选择业务日期' },
-              { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请输入有效的业务日期' },
+            <Form.Item name="businessDate" label={t('orderForm.businessDate')} rules={[
+              { required: true, message: t('orderForm.businessDateRequired') },
+              { pattern: /^\d{4}-\d{2}-\d{2}$/, message: t('orderForm.businessDatePattern') },
             ]}>
               <Input type="date" max="9999-12-31" />
             </Form.Item>
           </Col>
           <Col xs={10} md={6}>
-            <Form.Item name="currency" label="币种" normalize={(v: string) => v.toUpperCase()} rules={[
-              { required: true, message: '请输入币种' },
-              { pattern: /^[A-Z]{3}$/, message: '请输入三位字母币种代码' },
+            <Form.Item name="currency" label={t('orderForm.currency')} normalize={(v: string) => v.toUpperCase()} rules={[
+              { required: true, message: t('orderForm.currencyRequired') },
+              { pattern: /^[A-Z]{3}$/, message: t('orderForm.currencyPattern') },
             ]}>
               <Input maxLength={3} />
             </Form.Item>
           </Col>
         </Row>
-        <Form.Item name="remark" label="订单备注"><Input maxLength={1000} /></Form.Item>
+        <Form.Item name="remark" label={t('orderForm.remark')}><Input maxLength={1000} /></Form.Item>
         <Form.List name="lines" rules={[{
           validator: async (_, lines) => {
-            if (!lines?.length || lines.length > maxLines) throw new Error(`请填写 1 至 ${maxLines} 条明细`);
-            if (previewOrderAmounts(lines).exceedsLimit) throw new Error('订单未税金额或税额超过允许范围，请调整数量或单价');
+            if (!lines?.length || lines.length > maxLines) throw new Error(t('orderForm.linesCount', { max: maxLines }));
+            if (previewOrderAmounts(lines).exceedsLimit) throw new Error(t('orderForm.exceedsLimit'));
           },
         }]}>
           {(fields, { add, remove }, { errors }) => (
             <>
-              <Typography.Paragraph strong>订单明细（{fields.length}）</Typography.Paragraph>
+              <Typography.Paragraph strong>{t('orderForm.linesTitle', { n: fields.length })}</Typography.Paragraph>
               {fields.map(({ key, name }) => (
                 <div key={key} style={{ borderBottom: '1px solid #EEF2F7', marginBottom: 16 }}>
                 <Row gutter={12}>
                   <Col xs={24} lg={7}>
-                    <Form.Item name={[name, 'material']} label={`物料 ${name + 1}`} rules={[{ required: true, message: '请选择物料' }]}>
+                    <Form.Item name={[name, 'material']} label={t('orderForm.materialLabel', { n: name + 1 })} rules={[{ required: true, message: t('orderForm.materialRequired') }]}>
                       <OrderLookup source="materials" onMaterial={(material) => {
                         form.setFieldValue(['lines', name, 'unitPrice'], material.standardPrice);
                         form.setFieldValue(['lines', name, 'taxRate'], material.taxRate);
@@ -201,60 +198,60 @@ export function CreateOrderModal({ title, partnerLabel, source, saving, initialV
                     </Form.Item>
                   </Col>
                   <Col xs={8} lg={4}>
-                    <Form.Item name={[name, 'quantity']} label="数量" validateFirst rules={[
-                      { required: true, message: '请输入数量' }, decimalRule,
-                      { pattern: /[1-9]/, message: '数量必须大于 0' },
+                    <Form.Item name={[name, 'quantity']} label={t('orderForm.quantity')} validateFirst rules={[
+                      { required: true, message: t('orderForm.quantityRequired') }, decimalRule,
+                      { pattern: /[1-9]/, message: t('orderForm.quantityPositive') },
                     ]}>
                       <Input className="num" inputMode="decimal" onPressEnter={event => focusNext(event, name, 'unitPrice')} />
                     </Form.Item>
                   </Col>
                   <Col xs={8} lg={4}>
-                    <Form.Item name={[name, 'unitPrice']} label="单价" rules={[{ required: true, message: '请输入单价' }, decimalRule]}>
+                    <Form.Item name={[name, 'unitPrice']} label={t('orderForm.unitPrice')} rules={[{ required: true, message: t('orderForm.unitPriceRequired') }, decimalRule]}>
                       <Input className="num" inputMode="decimal" onPressEnter={event => focusNext(event, name, 'taxRate')} />
                     </Form.Item>
                   </Col>
                   <Col xs={8} lg={3}>
-                    <Form.Item name={[name, 'taxRate']} label="税率" rules={[{ required: true, message: '请输入税率' }, rateRule]}>
-                      <Input className="num" inputMode="decimal" placeholder="0 至 1" onPressEnter={event => focusNext(event, name, 'remark')} />
+                    <Form.Item name={[name, 'taxRate']} label={t('orderForm.taxRate')} rules={[{ required: true, message: t('orderForm.taxRateRequired') }, rateRule]}>
+                      <Input className="num" inputMode="decimal" placeholder={t('orderForm.taxRatePlaceholder')} onPressEnter={event => focusNext(event, name, 'remark')} />
                     </Form.Item>
                   </Col>
                   <Col xs={18} lg={4}>
-                    <Form.Item name={[name, 'remark']} label="行备注"><Input maxLength={200} /></Form.Item>
+                    <Form.Item name={[name, 'remark']} label={t('orderForm.lineRemark')}><Input maxLength={200} /></Form.Item>
                   </Col>
                   <Col xs={6} lg={2}>
-                    <Form.Item label="操作">
-                      <Button type="text" danger disabled={fields.length === 1 || saving} aria-label={`删除第 ${name + 1} 行`} onClick={() => remove(name)}>删除</Button>
+                    <Form.Item label={t('common.actions')}>
+                      <Button type="text" danger disabled={fields.length === 1 || saving} aria-label={t('orderForm.removeAria', { n: name + 1 })} onClick={() => remove(name)}>{t('orderForm.remove')}</Button>
                     </Form.Item>
                   </Col>
                 </Row>
-                <div aria-label={`第 ${name + 1} 行金额预览`} style={{ display: 'flex', flexWrap: 'wrap', gap: 20, paddingBottom: 12, fontSize: 13 }}>
-                  <span>行未税金额：<Typography.Text className="num">{moneyText(preview.lines[name]?.amount)}</Typography.Text></span>
-                  <span>行税额：<Typography.Text className="num">{moneyText(preview.lines[name]?.taxAmount)}</Typography.Text></span>
-                  <span>行含税金额：<Typography.Text className="num">{moneyText(preview.lines[name]?.totalAmount)}</Typography.Text></span>
+                <div aria-label={t('orderForm.previewAria', { n: name + 1 })} style={{ display: 'flex', flexWrap: 'wrap', gap: 20, paddingBottom: 12, fontSize: 13 }}>
+                  <span>{t('orderForm.lineAmount')}<Typography.Text className="num">{moneyText(preview.lines[name]?.amount)}</Typography.Text></span>
+                  <span>{t('orderForm.lineTax')}<Typography.Text className="num">{moneyText(preview.lines[name]?.taxAmount)}</Typography.Text></span>
+                  <span>{t('orderForm.lineTotal')}<Typography.Text className="num">{moneyText(preview.lines[name]?.totalAmount)}</Typography.Text></span>
                 </div>
                 </div>
               ))}
               <Form.ErrorList errors={errors} />
               <Button type="dashed" block icon={<PlusOutlined />} disabled={fields.length >= maxLines || saving} onClick={() => add({ quantity: '1' })}>
-                {fields.length >= maxLines ? `最多 ${maxLines} 条明细` : '添加明细'}
+                {fields.length >= maxLines ? t('orderForm.maxLines', { max: maxLines }) : t('orderForm.addLine')}
               </Button>
             </>
           )}
         </Form.List>
-        <section aria-label="订单金额合计" style={{ marginTop: 16, padding: 14, borderRadius: 10, background: '#F8FAFC' }}>
+        <section aria-label={t('orderForm.totalsAria')} style={{ marginTop: 16, padding: 14, borderRadius: 10, background: '#F8FAFC' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-            <span>未税合计：<Typography.Text strong className="num">{moneyText(preview.totals?.amount)}</Typography.Text></span>
-            <span>税额合计：<Typography.Text strong className="num">{moneyText(preview.totals?.taxAmount)}</Typography.Text></span>
-            <span>含税合计：<Typography.Text strong className="num">{moneyText(preview.totals?.totalAmount)}</Typography.Text></span>
+            <span>{t('orderForm.totalAmount')}<Typography.Text strong className="num">{moneyText(preview.totals?.amount)}</Typography.Text></span>
+            <span>{t('orderForm.totalTax')}<Typography.Text strong className="num">{moneyText(preview.totals?.taxAmount)}</Typography.Text></span>
+            <span>{t('orderForm.totalWithTax')}<Typography.Text strong className="num">{moneyText(preview.totals?.totalAmount)}</Typography.Text></span>
             <Typography.Text type="secondary">{currency ?? '—'}</Typography.Text>
           </div>
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8, marginBottom: 0 }}>
-            每行先计算未税金额，再计算税额，均四舍五入到 6 位小数后汇总；保存时仍由服务端校验并计算。数量、单价、税率框按 Enter 移到下一项。
+            {t('orderForm.note')}
           </Typography.Paragraph>
           {preview.invalidLineCount > 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {preview.invalidLineCount} 行金额字段未填完整或格式不正确，暂不显示整单合计。
+            {t('orderForm.invalidLines', { n: preview.invalidLineCount })}
           </Typography.Text>}
-          {preview.exceedsLimit && <Alert type="error" showIcon style={{ marginTop: 8 }} message="订单未税金额或税额超过允许范围，请调整数量或单价" />}
+          {preview.exceedsLimit && <Alert type="error" showIcon style={{ marginTop: 8 }} message={t('orderForm.exceedsLimit')} />}
         </section>
       </Form>
     </Modal>

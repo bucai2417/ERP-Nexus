@@ -10,6 +10,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AttachmentsPanel } from '../../components/AttachmentsPanel';
 import { ChangeLogPanel } from '../../components/ChangeLogPanel';
 import { PrintModal } from '../../components/PrintModal';
+import { useI18n } from '../../i18n';
 import {
   ApiError, authApi, inventoryApi, purchaseApi, salesApi,
   type FulfillmentRecord, type PagedResult, type PurchaseOrderDetail, type PurchaseOrderListItem,
@@ -20,39 +21,41 @@ import { CreateOrderModal, type OrderFormValues } from './CreateOrderModal';
 
 const orderTypes = {
   sales: {
-    title: '销售订单', api: salesApi, businessType: 'SALES_ORDER',
-    partnerLabel: '客户', source: 'customers', partnerId: 'customerId',
+    api: salesApi, businessType: 'SALES_ORDER',
+    source: 'customers', partnerId: 'customerId',
     view: PERMISSIONS.SALES_ORDER_VIEW, create: PERMISSIONS.SALES_ORDER_CREATE,
     partnerView: PERMISSIONS.MASTERDATA_CUSTOMER_VIEW,
-    fulfillLabel: '销售发货', fulfillPerm: PERMISSIONS.SALES_DELIVERY_MANAGE, returnLabel: '销售退货',
+    fulfillPerm: PERMISSIONS.SALES_DELIVERY_MANAGE,
   },
   purchase: {
-    title: '采购订单', api: purchaseApi, businessType: 'PURCHASE_ORDER',
-    partnerLabel: '供应商', source: 'suppliers', partnerId: 'supplierId',
+    api: purchaseApi, businessType: 'PURCHASE_ORDER',
+    source: 'suppliers', partnerId: 'supplierId',
     view: PERMISSIONS.PURCHASE_ORDER_VIEW, create: PERMISSIONS.PURCHASE_ORDER_CREATE,
     partnerView: PERMISSIONS.MASTERDATA_SUPPLIER_VIEW,
-    fulfillLabel: '采购收货', fulfillPerm: PERMISSIONS.PURCHASE_RECEIPT_MANAGE, returnLabel: '采购退货',
+    fulfillPerm: PERMISSIONS.PURCHASE_RECEIPT_MANAGE,
   },
 } as const;
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 type OrderItem = SalesOrderListItem | PurchaseOrderListItem;
 type OrderDetail = SalesOrderDetail | PurchaseOrderDetail;
 type OrderLine = OrderDetail['lines'][number];
 type Action = 'submit' | 'cancel' | 'complete';
-const successText = { submit: '已提交审批', cancel: '订单已取消', complete: '订单已完成' };
-const statuses = [
-  { value: 'DRAFT', label: '草稿', tone: 'neutral' },
-  { value: 'PENDING_APPROVAL', label: '审批中', tone: 'info' },
-  { value: 'APPROVED', label: '已批准', tone: 'success' },
-  { value: 'REJECTED', label: '已驳回', tone: 'danger' },
-  { value: 'COMPLETED', label: '已完成', tone: 'success' },
-  { value: 'CANCELLED', label: '已取消', tone: 'neutral' },
-];
+const successKey = { submit: 'orders.success.submit', cancel: 'orders.success.cancel', complete: 'orders.success.complete' } as const;
+const STATUS_CODES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'COMPLETED', 'CANCELLED'] as const;
+const STATUS_TONE: Record<string, string> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'info',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  COMPLETED: 'success',
+  CANCELLED: 'neutral',
+};
 const orderSortFields = ['documentNo', 'businessDate', 'totalAmount', 'status', 'createdAt'] as const;
 
-function statusTag(status: string) {
-  const meta = statuses.find((item) => item.value === status);
-  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[meta?.tone ?? 'neutral'] }}>{meta?.label ?? status}</Tag>;
+function statusTag(status: string, t: Translate) {
+  return <Tag bordered={false} style={{ margin: 0, ...statusToneStyle[STATUS_TONE[status] ?? 'neutral'] }}>{t(`orderStatus.${status}`)}</Tag>;
 }
 
 function partnerName(order: OrderItem) {
@@ -66,8 +69,8 @@ function decimalText(value: string) {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (decimals ? `.${decimals}` : '');
 }
 
-function errorText(error: unknown, fallback: string) {
-  return error instanceof ApiError && error.status < 500 ? error.message : `${fallback}，请稍后重试`;
+function errorText(error: unknown, fallback: string, t: Translate) {
+  return error instanceof ApiError && error.status < 500 ? error.message : t('orders.retryLater', { text: fallback });
 }
 
 function toMicro(value: string) {
@@ -107,34 +110,34 @@ function hasReturnable(order: OrderDetail): boolean {
   return order.lines.some((line) => returnableMicro(line) > 0n);
 }
 
-function OrderDetails({ order, partnerLabel }: { order: OrderDetail; partnerLabel: string }) {
+function OrderDetails({ order, partnerLabel, t }: { order: OrderDetail; partnerLabel: string; t: Translate }) {
   return (
     <Flex vertical gap={16}>
       <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
-        <Descriptions.Item label="订单号">{order.documentNo}</Descriptions.Item>
-        <Descriptions.Item label="状态">{statusTag(order.status)}</Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.orderNo')}>{order.documentNo}</Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.status')}>{statusTag(order.status, t)}</Descriptions.Item>
         <Descriptions.Item label={partnerLabel}>{partnerName(order)}</Descriptions.Item>
-        <Descriptions.Item label="业务日期">{order.businessDate}</Descriptions.Item>
-        <Descriptions.Item label="未税金额"><span className="num">{decimalText(order.totalAmount)} {order.currency}</span></Descriptions.Item>
-        <Descriptions.Item label="税额"><span className="num">{decimalText(order.taxAmount)} {order.currency}</span></Descriptions.Item>
-        <Descriptions.Item label="订单备注" span={2}>{order.remark || '—'}</Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.businessDate')}>{order.businessDate}</Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.amount')}><span className="num">{decimalText(order.totalAmount)} {order.currency}</span></Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.tax')}><span className="num">{decimalText(order.taxAmount)} {order.currency}</span></Descriptions.Item>
+        <Descriptions.Item label={t('orders.detail.remark')} span={2}>{order.remark || '—'}</Descriptions.Item>
       </Descriptions>
       <Table<OrderLine>
         size="small" rowKey="id" pagination={false} dataSource={order.lines} scroll={{ x: 'max-content' }}
         columns={[
-          { title: '行号', dataIndex: 'lineNo', width: 56 },
-          { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-          { title: '规格', dataIndex: 'spec', render: (v) => v || '—' },
-          { title: '单位', dataIndex: 'uomCode', render: (v) => v || '—' },
-          { title: '数量', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
-          { title: '已发/已收', align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
-          { title: '已退', align: 'right', className: 'num', render: (_, line) => decimalText(line.returnedQty ?? '0') },
-          { title: '未完成', align: 'right', className: 'num', render: (_, line) => decimalText(outstandingOf(line)) },
-          { title: '单价', dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
-          { title: '税率', dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
-          { title: '未税金额', dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
-          { title: '税额', dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
-          { title: '行备注', dataIndex: 'remark', render: (v) => v || '—' },
+          { title: t('orders.line.lineNo'), dataIndex: 'lineNo', width: 56 },
+          { title: t('orders.line.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+          { title: t('orders.line.spec'), dataIndex: 'spec', render: (v) => v || '—' },
+          { title: t('orders.line.unit'), dataIndex: 'uomCode', render: (v) => v || '—' },
+          { title: t('orders.line.quantity'), dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.line.done'), align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
+          { title: t('orders.line.returned'), align: 'right', className: 'num', render: (_, line) => decimalText(line.returnedQty ?? '0') },
+          { title: t('orders.line.outstanding'), align: 'right', className: 'num', render: (_, line) => decimalText(outstandingOf(line)) },
+          { title: t('orders.line.unitPrice'), dataIndex: 'unitPrice', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.line.taxRate'), dataIndex: 'taxRate', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.line.amount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.line.taxAmount'), dataIndex: 'taxAmount', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.line.remark'), dataIndex: 'remark', render: (v) => v || '—' },
         ]}
       />
     </Flex>
@@ -155,10 +158,10 @@ function FulfillModal({
   onClose: () => void;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const cache = useQueryClient();
   const isDelivery = kind === 'sales';
-  const label = isDelivery ? '销售发货' : '采购收货';
-  const config = orderTypes[kind];
+  const label = t(`orders.${kind}.fulfill`);
   const warehouses = useQuery({
     queryKey: ['inventory', 'warehouses', 'fulfill'],
     queryFn: () => inventoryApi.warehouses({ page: 1, size: 100 }),
@@ -183,10 +186,10 @@ function FulfillModal({
           ...(isDelivery ? {} : { expiryDate: (expiries[lineId] ?? '').trim() }),
         }))
         .filter((l) => l.quantity !== '');
-      if (!warehouseId) throw new Error('请选择仓库');
-      if (!lines.length) throw new Error('请至少填写一行本次数量');
+      if (!warehouseId) throw new Error(t('orders.fulfill.warehouseRequired'));
+      if (!lines.length) throw new Error(t('orders.fulfill.noLines'));
       if (lines.some((l) => !/^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/.test(l.quantity))) {
-        throw new Error('数量须大于 0，最多 6 位小数');
+        throw new Error(t('orders.fulfill.qtyPattern'));
       }
       const body: Record<string, unknown> = {
         warehouseId,
@@ -198,7 +201,7 @@ function FulfillModal({
     },
     onSuccess: async (result) => {
       const docNo = result.delivery?.documentNo ?? result.receipt?.documentNo ?? '';
-      message.success(`${label} ${docNo} 已过账${result.orderStatus === 'COMPLETED' ? '，订单已完成' : ''}`);
+      message.success(t(result.orderStatus === 'COMPLETED' ? 'orders.fulfill.successCompleted' : 'orders.fulfill.success', { label, no: docNo }));
       await Promise.all([
         cache.invalidateQueries({ queryKey: [kind] }),
         cache.invalidateQueries({ queryKey: ['inventory'] }),
@@ -206,15 +209,15 @@ function FulfillModal({
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '操作失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('orders.fulfill.failed')),
   });
 
   return (
     <Modal
       open
-      title={`${label} · ${order.documentNo}`}
+      title={t('orders.fulfill.title', { label, no: order.documentNo })}
       width={760}
-      okText={`确认${label}`}
+      okText={t('orders.fulfill.ok', { label })}
       confirmLoading={submit.isPending}
       onOk={() => submit.mutate()}
       onCancel={onClose}
@@ -223,16 +226,14 @@ function FulfillModal({
     >
       <Flex vertical gap={12}>
         <Typography.Text type="secondary">
-          {isDelivery
-            ? '确认后按所选仓库扣减可用库存（不能动用预留量），全部发完时订单自动变为已完成。'
-            : '确认后按所选仓库增加库存并记录采购入库流水，全部收完时订单自动变为已完成。'}
+          {t(isDelivery ? 'orders.fulfill.noticeDelivery' : 'orders.fulfill.noticeReceipt')}
         </Typography.Text>
         <Flex gap={10} wrap>
           <div style={{ width: 300 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>仓库</div>
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.fulfill.warehouse')}</div>
             <Select
               style={{ width: '100%' }}
-              placeholder="选择仓库"
+              placeholder={t('orders.fulfill.warehousePlaceholder')}
               value={warehouseId}
               onChange={setWarehouseId}
               loading={warehouses.isLoading}
@@ -240,16 +241,16 @@ function FulfillModal({
             />
           </div>
           <div style={{ width: 170 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>日期</div>
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.fulfill.date')}</div>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div style={{ flex: 1, minWidth: 180 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>备注</div>
-            <Input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} placeholder="可选" />
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('common.remark')}</div>
+            <Input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} placeholder={t('orders.fulfill.optional')} />
           </div>
         </Flex>
         {!warehouses.isLoading && activeWarehouses.length === 0 && (
-          <Alert type="warning" showIcon message="暂无可用的启用仓库，请先到库存管理新建仓库" />
+          <Alert type="warning" showIcon message={t('orders.fulfill.noWarehouse')} />
         )}
         <Table<OrderLine>
           size="small"
@@ -257,32 +258,32 @@ function FulfillModal({
           pagination={false}
           dataSource={order.lines}
           columns={[
-            { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-            { title: '订购', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
-            { title: isDelivery ? '已发' : '已收', align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
-            { title: '未完成', align: 'right', className: 'num', render: (_, line) => decimalText(outstandingOf(line)) },
+            { title: t('orders.line.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+            { title: t('orders.fulfill.ordered'), dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+            { title: t(isDelivery ? 'orders.fulfill.doneDelivery' : 'orders.fulfill.doneReceipt'), align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
+            { title: t('orders.line.outstanding'), align: 'right', className: 'num', render: (_, line) => decimalText(outstandingOf(line)) },
             {
-              title: `本次${isDelivery ? '发货' : '收货'}`,
+              title: t('orders.fulfill.thisTime', { label }),
               width: 150,
               render: (_, line) => (
                 <Input
                   className="num"
                   inputMode="decimal"
                   disabled={outstandingOf(line) === '0'}
-                  placeholder={outstandingOf(line) === '0' ? '已完成' : '数量'}
+                  placeholder={outstandingOf(line) === '0' ? t('orders.fulfill.completed') : t('orders.line.quantity')}
                   value={quantities[line.id] ?? ''}
                   onChange={(e) => setQuantities((prev) => ({ ...prev, [line.id]: e.target.value }))}
                 />
               ),
             },
             {
-              title: '批次号 / 序列号',
+              title: t('orders.fulfill.batchNo'),
               width: 160,
               render: (_, line) => (
                 <Input
                   maxLength={100}
                   disabled={outstandingOf(line) === '0'}
-                  placeholder="批次物料必填"
+                  placeholder={t('orders.fulfill.batchPlaceholder')}
                   value={batchNos[line.id] ?? ''}
                   onChange={(e) => setBatchNos((prev) => ({ ...prev, [line.id]: e.target.value }))}
                 />
@@ -292,7 +293,7 @@ function FulfillModal({
               ? []
               : [
                   {
-                    title: '有效期',
+                    title: t('orders.fulfill.expiryDate'),
                     width: 150,
                     render: (_: unknown, line: OrderLine) => (
                       <Input
@@ -312,6 +313,7 @@ function FulfillModal({
 }
 
 function ReturnHistory({ kind, orderId }: { kind: 'sales' | 'purchase'; orderId: string }) {
+  const { t } = useI18n();
   const records = useQuery<ReturnRecord[]>({
     queryKey: [kind, 'returns', orderId],
     queryFn: () => (kind === 'sales' ? salesApi.returns(orderId) : purchaseApi.returns(orderId)),
@@ -319,7 +321,7 @@ function ReturnHistory({ kind, orderId }: { kind: 'sales' | 'purchase'; orderId:
   if (!records.data?.length) return null;
   return (
     <Flex vertical gap={8}>
-      <Typography.Text strong>退货记录</Typography.Text>
+      <Typography.Text strong>{t('orders.return.history')}</Typography.Text>
       <Table<ReturnRecord>
         size="small"
         rowKey="id"
@@ -327,14 +329,14 @@ function ReturnHistory({ kind, orderId }: { kind: 'sales' | 'purchase'; orderId:
         dataSource={records.data}
         scroll={{ x: 'max-content' }}
         columns={[
-          { title: '退货单号', dataIndex: 'documentNo' },
-          { title: '退货日期', dataIndex: 'returnDate' },
-          { title: '原因', dataIndex: 'reason', render: (v: string | null) => v || '—' },
-          { title: '价税合计', dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
+          { title: t('orders.return.docNo'), dataIndex: 'documentNo' },
+          { title: t('orders.return.returnDate'), dataIndex: 'returnDate' },
+          { title: t('orders.return.reason'), dataIndex: 'reason', render: (v: string | null) => v || '—' },
+          { title: t('orders.return.total'), dataIndex: 'totalAmount', align: 'right', className: 'num', render: decimalText },
           {
-            title: '明细',
+            title: t('orders.return.lines'),
             render: (_: unknown, r: ReturnRecord) =>
-              r.lines.map((l) => `${l.materialName ?? '物料'} × ${decimalText(l.quantity)}`).join('、'),
+              r.lines.map((l) => `${l.materialName ?? t('orders.return.defaultMaterial')} × ${decimalText(l.quantity)}`).join('、'),
           },
         ]}
       />
@@ -352,9 +354,10 @@ function ReturnModal({
   onClose: () => void;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const cache = useQueryClient();
   const isSales = kind === 'sales';
-  const label = orderTypes[kind].returnLabel;
+  const label = t(`orders.${kind}.return`);
   const warehouses = useQuery({
     queryKey: ['inventory', 'warehouses', 'return'],
     queryFn: () => inventoryApi.warehouses({ page: 1, size: 100 }),
@@ -376,20 +379,20 @@ function ReturnModal({
           batchNo: (batchNos[lineId] ?? '').trim(),
         }))
         .filter((l) => l.quantity !== '');
-      if (!warehouseId) throw new Error('请选择仓库');
-      if (!lines.length) throw new Error('请至少填写一行本次退货数量');
+      if (!warehouseId) throw new Error(t('orders.fulfill.warehouseRequired'));
+      if (!lines.length) throw new Error(t('orders.return.noLines'));
       if (lines.some((l) => !/^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/.test(l.quantity))) {
-        throw new Error('数量须大于 0，最多 6 位小数');
+        throw new Error(t('orders.fulfill.qtyPattern'));
       }
       for (const l of lines) {
         const line = order.lines.find((x) => x.id === l.lineId);
-        if (line && toMicro(l.quantity) > returnableMicro(line)) throw new Error('退货数量不能超过可退数量');
+        if (line && toMicro(l.quantity) > returnableMicro(line)) throw new Error(t('orders.return.exceed'));
       }
       const body = { warehouseId, returnDate: date, reason, remark, lines };
       return isSales ? await salesApi.createReturn(order.id, body) : await purchaseApi.createReturn(order.id, body);
     },
     onSuccess: async (ret) => {
-      message.success(`${label} ${ret.documentNo} 已过账`);
+      message.success(t('orders.fulfill.success', { label, no: ret.documentNo }));
       await Promise.all([
         cache.invalidateQueries({ queryKey: [kind] }),
         cache.invalidateQueries({ queryKey: ['inventory'] }),
@@ -398,15 +401,15 @@ function ReturnModal({
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '操作失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('orders.fulfill.failed')),
   });
 
   return (
     <Modal
       open
-      title={`${label} · ${order.documentNo}`}
+      title={t('orders.fulfill.title', { label, no: order.documentNo })}
       width={780}
-      okText={`确认${label}`}
+      okText={t('orders.fulfill.ok', { label })}
       confirmLoading={submit.isPending}
       onOk={() => submit.mutate()}
       onCancel={onClose}
@@ -415,16 +418,14 @@ function ReturnModal({
     >
       <Flex vertical gap={12}>
         <Typography.Text type="secondary">
-          {isSales
-            ? '确认后按所选仓库回补库存并生成冲减收入/应收的红字凭证，退货数量不得超过已发未退数量。'
-            : '确认后按所选仓库扣减库存并生成冲回应付/库存的红字凭证，退货数量不得超过已收未退数量。'}
+          {t(isSales ? 'orders.return.noticeSales' : 'orders.return.noticePurchase')}
         </Typography.Text>
         <Flex gap={10} wrap>
           <div style={{ width: 250 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>仓库</div>
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.fulfill.warehouse')}</div>
             <Select
               style={{ width: '100%' }}
-              placeholder="选择仓库"
+              placeholder={t('orders.fulfill.warehousePlaceholder')}
               value={warehouseId}
               onChange={setWarehouseId}
               loading={warehouses.isLoading}
@@ -432,17 +433,17 @@ function ReturnModal({
             />
           </div>
           <div style={{ width: 150 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>退货日期</div>
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.return.returnDate')}</div>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div style={{ flex: 1, minWidth: 160 }}>
-            <div style={{ fontSize: 13, marginBottom: 4 }}>退货原因</div>
-            <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="如：质量问题 / 型号不符" />
+            <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.return.reason')}</div>
+            <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder={t('orders.return.reasonPlaceholder')} />
           </div>
         </Flex>
-        <Input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} placeholder="备注（可选）" />
+        <Input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} placeholder={t('orders.return.remarkPlaceholder')} />
         {!warehouses.isLoading && activeWarehouses.length === 0 && (
-          <Alert type="warning" showIcon message="暂无可用的启用仓库，请先到库存管理新建仓库" />
+          <Alert type="warning" showIcon message={t('orders.fulfill.noWarehouse')} />
         )}
         <Table<OrderLine>
           size="small"
@@ -450,32 +451,32 @@ function ReturnModal({
           pagination={false}
           dataSource={order.lines}
           columns={[
-            { title: '物料', render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
-            { title: isSales ? '已发' : '已收', align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
-            { title: '已退', align: 'right', className: 'num', render: (_, line) => decimalText(line.returnedQty ?? '0') },
-            { title: '可退', align: 'right', className: 'num', render: (_, line) => decimalText(returnableOf(line)) },
+            { title: t('orders.line.material'), render: (_, line) => [line.materialCode, line.materialName].filter(Boolean).join(' ') || '—' },
+            { title: t(isSales ? 'orders.fulfill.doneDelivery' : 'orders.fulfill.doneReceipt'), align: 'right', className: 'num', render: (_, line) => decimalText(doneQty(line) ?? '0') },
+            { title: t('orders.line.returned'), align: 'right', className: 'num', render: (_, line) => decimalText(line.returnedQty ?? '0') },
+            { title: t('orders.return.returnable'), align: 'right', className: 'num', render: (_, line) => decimalText(returnableOf(line)) },
             {
-              title: '本次退货',
+              title: t('orders.return.thisReturn'),
               width: 140,
               render: (_, line) => (
                 <Input
                   className="num"
                   inputMode="decimal"
                   disabled={returnableMicro(line) === 0n}
-                  placeholder={returnableMicro(line) === 0n ? '无可退数量' : '数量'}
+                  placeholder={returnableMicro(line) === 0n ? t('orders.return.noReturnable') : t('orders.line.quantity')}
                   value={quantities[line.id] ?? ''}
                   onChange={(e) => setQuantities((prev) => ({ ...prev, [line.id]: e.target.value }))}
                 />
               ),
             },
             {
-              title: '批次号 / 序列号',
+              title: t('orders.fulfill.batchNo'),
               width: 160,
               render: (_, line) => (
                 <Input
                   maxLength={100}
                   disabled={returnableMicro(line) === 0n}
-                  placeholder="批次物料必填"
+                  placeholder={t('orders.fulfill.batchPlaceholder')}
                   value={batchNos[line.id] ?? ''}
                   onChange={(e) => setBatchNos((prev) => ({ ...prev, [line.id]: e.target.value }))}
                 />
@@ -490,7 +491,13 @@ function ReturnModal({
 
 export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
   const config = orderTypes[kind];
-  const { title, partnerLabel, api } = config;
+  const { t, locale } = useI18n();
+  const { api } = config;
+  const title = t(`orders.${kind}.title`);
+  const label = t(`orders.${kind}.label`);
+  const partnerLabel = t(`orders.${kind}.partner`);
+  const fulfillLabel = t(`orders.${kind}.fulfill`);
+  const returnLabel = t(`orders.${kind}.return`);
   const documentEntityType = (kind === 'sales' ? 'sales-order' : 'purchase-order') as 'sales-order' | 'purchase-order';
   const { message } = App.useApp();
   const cache = useQueryClient();
@@ -506,7 +513,7 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const keyword = searchParams.get('keyword') ?? '';
   const statusParam = searchParams.get('status');
-  const status = statuses.some((item) => item.value === statusParam) ? statusParam! : undefined;
+  const status = STATUS_CODES.some((value) => value === statusParam) ? statusParam! : undefined;
   const detailId = searchParams.get('detail') ?? '';
   const sortParam = searchParams.get('sort') ?? '';
   const sort = orderSortFields.includes(sortParam as (typeof orderSortFields)[number])
@@ -533,6 +540,7 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
   const [fulfillOrder, setFulfillOrder] = useState<OrderDetail | null>(null);
   const [returnOrder, setReturnOrder] = useState<OrderDetail | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const statusOptions = STATUS_CODES.map((value) => ({ value, label: t(`orderStatus.${value}`) }));
 
   const filters = { page, size: 20, keyword, status, sort, order: sortOrder };
   const list = useQuery<PagedResult<OrderItem>>({
@@ -555,12 +563,12 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
       lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
     }),
     onSuccess: (order) => {
-      message.success(`${title}已保存为草稿`);
+      message.success(t(`orders.${kind}.created`));
       setCreating(false);
       setDetailId(order.id);
       return refreshList();
     },
-    onError: (error) => message.error(errorText(error, '创建订单失败')),
+    onError: (error) => message.error(errorText(error, t('orders.create.createFailed'), t)),
   });
   const edit = useMutation({
     mutationFn: ({ order, values: { partner, lines, ...header } }: { order: OrderDetail; values: OrderFormValues }): Promise<OrderDetail> => api.updateOrder(order.id, {
@@ -570,7 +578,7 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
       lines: lines.map(({ material, ...fields }) => ({ materialId: material.value, ...fields })),
     }),
     onSuccess: async (order) => {
-      message.success(`${title}草稿已更新`);
+      message.success(t(`orders.${kind}.updated`));
       setEditing(null);
       cache.setQueryData([kind, 'order', order.id], order);
       await Promise.all([
@@ -578,17 +586,17 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
         cache.invalidateQueries({ queryKey: ['changelog', documentEntityType, order.id] }),
       ]);
     },
-    onError: (error) => message.error(errorText(error, '保存草稿失败')),
+    onError: (error) => message.error(errorText(error, t('orders.create.updateFailed'), t)),
   });
   const update = useMutation({
     mutationFn: async ({ id, action }: { id: string; action: Action }) => {
       if (action === 'submit') return api.submitOrder(id);
       if (action === 'cancel') return api.cancelOrder(id);
       if (canComplete) return salesApi.completeOrder(id);
-      throw new Error('无权完成订单');
+      throw new Error(t('orders.action.noCompletePerm'));
     },
     onSuccess: async (order, { action }) => {
-      message.success(successText[action]);
+      message.success(t(successKey[action]));
       cache.setQueryData([kind, 'order', order.id], order);
       if (status && page > 1 && list.data?.items.length === 1 && list.data.items[0].id === order.id) setPage(page - 1);
       await Promise.all([
@@ -596,25 +604,30 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
         action === 'submit' && cache.invalidateQueries({ queryKey: ['workflow'] }),
       ]);
     },
-    onError: (error) => message.error(errorText(error, '订单操作失败')),
+    onError: (error) => message.error(errorText(error, t('orders.create.actionFailed'), t)),
   });
   const batch = useMutation({
     mutationFn: ({ ids, action }: { ids: string[]; action: 'submit' | 'cancel' }) => api.batchAction({ ids, action }),
     onSuccess: async (result, { action }) => {
-      const actionLabel = action === 'submit' ? '提交审批' : '取消订单';
-      if (result.failed === 0) message.success(`批量${actionLabel}成功 ${result.succeeded} 张`);
-      else message.warning(`批量${actionLabel}：成功 ${result.succeeded} 张，失败 ${result.failed} 张（${result.items.filter((item) => !item.ok).slice(0, 2).map((item) => item.message).join('；')}）`);
+      const actionLabel = action === 'submit' ? t('orders.create.batchSubmitLabel') : t('orders.create.batchCancelLabel');
+      if (result.failed === 0) message.success(t('orders.create.batchSuccess', { label: actionLabel, n: result.succeeded }));
+      else message.warning(t('orders.create.batchPartial', {
+        label: actionLabel,
+        ok: result.succeeded,
+        fail: result.failed,
+        messages: result.items.filter((item) => !item.ok).slice(0, 2).map((item) => item.message).join('；'),
+      }));
       setSelectedIds([]);
       await Promise.all([
         refreshList(),
         action === 'submit' ? cache.invalidateQueries({ queryKey: ['workflow'] }) : Promise.resolve(),
       ]);
     },
-    onError: (error) => message.error(errorText(error, '批量操作失败')),
+    onError: (error) => message.error(errorText(error, t('orders.create.batchFailed'), t)),
   });
 
   if (me.isLoading) return <Spin />;
-  if (!canView) return <Result status="403" title="无权限" subTitle={`当前账号没有${title}查看权限。`} />;
+  if (!canView) return <Result status="403" title={t('orders.noPermission')} subTitle={t(`orders.${kind}.noPermissionSub`)} />;
 
   function actions(order: OrderItem, inDrawer = false) {
     const { id, documentNo } = order;
@@ -624,19 +637,19 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
       return (
         <Space>
           {inDrawer && detail.data && (
-            <Tooltip title={canPick ? undefined : `编辑订单需要${partnerLabel}和物料的查看权限`}>
+            <Tooltip title={canPick ? undefined : t('orders.action.editNeedPerm', { partner: partnerLabel })}>
               <Button icon={<EditOutlined />} disabled={busy || !canPick || detail.isFetching || detail.isError}
-                onClick={() => setEditing(detail.data!)}>编辑草稿</Button>
+                onClick={() => setEditing(detail.data!)}>{t('orders.action.editDraft')}</Button>
             </Tooltip>
           )}
           <Button type={inDrawer ? 'primary' : 'link'} size={inDrawer ? 'middle' : 'small'}
             disabled={busy} loading={pending('submit')} onClick={() => update.mutate({ id, action: 'submit' })}>
-            提交审批
+            {t('orders.action.submit')}
           </Button>
           {inDrawer && (
-            <Popconfirm title={`确认取消订单 ${documentNo}？`} okText="取消订单" cancelText="返回"
+            <Popconfirm title={t('orders.action.cancelConfirm', { no: documentNo })} okText={t('orders.action.cancel')} cancelText={t('common.back')}
               onConfirm={() => update.mutate({ id, action: 'cancel' })}>
-              <Button danger disabled={busy} loading={pending('cancel')}>取消订单</Button>
+              <Button danger disabled={busy} loading={pending('cancel')}>{t('orders.action.cancel')}</Button>
             </Popconfirm>
           )}
         </Space>
@@ -647,16 +660,16 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
         <Space wrap>
           {canFulfill && detail.data && (
             <Button type="primary" onClick={() => setFulfillOrder(detail.data)}>
-              {config.fulfillLabel}
+              {fulfillLabel}
             </Button>
           )}
           {canFulfill && detail.data && hasReturnable(detail.data) && (
-            <Button onClick={() => setReturnOrder(detail.data)}>{config.returnLabel}</Button>
+            <Button onClick={() => setReturnOrder(detail.data)}>{returnLabel}</Button>
           )}
           {canComplete && (
-            <Popconfirm title={`确认完成订单 ${documentNo}？`} okText="完成订单" cancelText="返回"
+            <Popconfirm title={t('orders.action.completeConfirm', { no: documentNo })} okText={t('orders.action.complete')} cancelText={t('common.back')}
               onConfirm={() => update.mutate({ id, action: 'complete' })}>
-              <Button disabled={busy} loading={pending('complete')}>完成订单</Button>
+              <Button disabled={busy} loading={pending('complete')}>{t('orders.action.complete')}</Button>
             </Popconfirm>
           )}
         </Space>
@@ -665,7 +678,7 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
     if (inDrawer && order.status === 'COMPLETED') {
       return canFulfill && detail.data && hasReturnable(detail.data) ? (
         <Space wrap>
-          <Button onClick={() => setReturnOrder(detail.data)}>{config.returnLabel}</Button>
+          <Button onClick={() => setReturnOrder(detail.data)}>{returnLabel}</Button>
         </Space>
       ) : null;
     }
@@ -678,39 +691,39 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>{title}</Typography.Title>
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-            {kind === 'sales' ? '销售接单、工作流审批、发货出库、退货红冲与财务应收全链路管理' : '采购下单、工作流审批、收货入库、退货冲减与财务应付全链路管理'}
+            {t(`orders.${kind}.subtitle`)}
           </Typography.Text>
         </div>
         {canCreate && (
-          <Tooltip title={canPick ? undefined : `新建订单需要${partnerLabel}和物料的查看权限`}>
+          <Tooltip title={canPick ? undefined : t('orders.create.newNeedPerm', { partner: partnerLabel })}>
             <Button type="primary" icon={<PlusOutlined />} disabled={!canPick || create.isPending} onClick={() => setCreating(true)}>
-              新建{title}
+              {t(`orders.${kind}.newButton`)}
             </Button>
           </Tooltip>
         )}
       </div>
       <Card size="small" className="nx-table">
         <Flex wrap gap={8} style={{ marginBottom: 12 }}>
-          <Input.Search key={keyword} defaultValue={keyword} allowClear aria-label={`搜索订单号或${partnerLabel}`} placeholder={`搜索订单号 / ${partnerLabel}`}
+          <Input.Search key={keyword} defaultValue={keyword} allowClear aria-label={t('orders.list.searchAria', { partner: partnerLabel })} placeholder={t('orders.list.search', { partner: partnerLabel })}
             style={{ width: 280, maxWidth: '100%' }} onSearch={(v) => setQuery({ keyword: v.trim() || undefined, page: undefined })} />
-          <Select allowClear aria-label="订单状态" placeholder="全部状态" style={{ width: 136 }}
-            value={status} options={statuses} onChange={(v) => setQuery({ status: v ?? undefined, page: undefined })} />
+          <Select allowClear aria-label={t('orders.list.statusAria')} placeholder={t('orders.list.allStatus')} style={{ width: 136 }}
+            value={status} options={statusOptions} onChange={(v) => setQuery({ status: v ?? undefined, page: undefined })} />
           {selectedIds.length > 0 && (
             <Space wrap>
-              <Typography.Text type="secondary">已选 {selectedIds.length} 张草稿</Typography.Text>
+              <Typography.Text type="secondary">{t('orders.list.selected', { n: selectedIds.length })}</Typography.Text>
               <Button size="small" loading={batch.isPending && batch.variables?.action === 'submit'}
-                onClick={() => batch.mutate({ ids: selectedIds, action: 'submit' })}>批量提交审批</Button>
-              <Popconfirm title={`确认取消选中的 ${selectedIds.length} 张订单？`} okText="批量取消" cancelText="返回"
+                onClick={() => batch.mutate({ ids: selectedIds, action: 'submit' })}>{t('orders.list.batchSubmit')}</Button>
+              <Popconfirm title={t('orders.list.batchCancelConfirm', { n: selectedIds.length })} okText={t('orders.list.batchCancel')} cancelText={t('common.back')}
                 onConfirm={() => batch.mutate({ ids: selectedIds, action: 'cancel' })}>
-                <Button size="small" danger loading={batch.isPending && batch.variables?.action === 'cancel'}>批量取消</Button>
+                <Button size="small" danger loading={batch.isPending && batch.variables?.action === 'cancel'}>{t('orders.list.batchCancel')}</Button>
               </Popconfirm>
-              <Button size="small" type="link" disabled={batch.isPending} onClick={() => setSelectedIds([])}>清空选择</Button>
+              <Button size="small" type="link" disabled={batch.isPending} onClick={() => setSelectedIds([])}>{t('orders.list.clearSelection')}</Button>
             </Space>
           )}
         </Flex>
         {list.isError ? (
-          <Alert type="error" showIcon message={errorText(list.error, '订单列表加载失败')}
-            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(list.error, t('orders.list.loadFailed'), t)}
+            action={<Button size="small" loading={list.isFetching} onClick={() => void list.refetch()}>{t('orders.list.retry')}</Button>} />
         ) : (
           <Table<OrderItem>
             size="small" rowKey="id" loading={list.isFetching} dataSource={list.data?.items} scroll={{ x: 'max-content' }}
@@ -728,26 +741,26 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
               }
             }}
             locale={{ emptyText: (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? '未找到符合条件的订单' : `暂无${title}`}>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={keyword || status ? t('orders.list.notFound') : t(`orders.${kind}.empty`)}>
                 {keyword || status
-                  ? <Button size="small" onClick={() => setQuery({ keyword: undefined, status: undefined, page: undefined })}>清除筛选</Button>
-                  : canCreate && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>新建{title}</Button> : null}
+                  ? <Button size="small" onClick={() => setQuery({ keyword: undefined, status: undefined, page: undefined })}>{t('orders.list.clearFilter')}</Button>
+                  : canCreate && canPick ? <Button size="small" type="primary" onClick={() => setCreating(true)}>{t(`orders.${kind}.newButton`)}</Button> : null}
               </Empty>
             ) }}
             pagination={{ current: page, pageSize: filters.size, showSizeChanger: false, total: list.data?.total, onChange: setPage }}
             columns={[
-              { title: '订单号', dataIndex: 'documentNo', key: 'documentNo', sorter: true, sortOrder: sortOrderFor('documentNo'), render: (v, row) => (
+              { title: t('orders.list.columnOrderNo'), dataIndex: 'documentNo', key: 'documentNo', sorter: true, sortOrder: sortOrderFor('documentNo'), render: (v, row) => (
                 <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{v}</Button>
               ) },
               { title: partnerLabel, render: (_, row) => partnerName(row) },
-              { title: '业务日期', dataIndex: 'businessDate', key: 'businessDate', sorter: true, sortOrder: sortOrderFor('businessDate') },
-              { title: '币种', dataIndex: 'currency' },
-              { title: '未税金额', dataIndex: 'totalAmount', key: 'totalAmount', sorter: true, sortOrder: sortOrderFor('totalAmount'), align: 'right', className: 'num', render: decimalText },
-              { title: '状态', dataIndex: 'status', key: 'status', sorter: true, sortOrder: sortOrderFor('status'), render: statusTag },
-              { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', sorter: true, sortOrder: sortOrderFor('createdAt'), render: (v) => new Date(v).toLocaleString('zh-CN', { hour12: false }) },
-              { title: '操作', fixed: 'right', render: (_, row) => (
+              { title: t('orders.detail.businessDate'), dataIndex: 'businessDate', key: 'businessDate', sorter: true, sortOrder: sortOrderFor('businessDate') },
+              { title: t('orders.list.columnCurrency'), dataIndex: 'currency' },
+              { title: t('orders.list.columnAmount'), dataIndex: 'totalAmount', key: 'totalAmount', sorter: true, sortOrder: sortOrderFor('totalAmount'), align: 'right', className: 'num', render: decimalText },
+              { title: t('orders.list.columnStatus'), dataIndex: 'status', key: 'status', sorter: true, sortOrder: sortOrderFor('status'), render: (v: string) => statusTag(v, t) },
+              { title: t('orders.list.columnCreatedAt'), dataIndex: 'createdAt', key: 'createdAt', sorter: true, sortOrder: sortOrderFor('createdAt'), render: (v) => new Date(v).toLocaleString(locale, { hour12: false }) },
+              { title: t('common.actions'), fixed: 'right', render: (_, row) => (
                 <Space size={0}>
-                  <Button type="link" size="small" onClick={() => setDetailId(row.id)}>查看</Button>
+                  <Button type="link" size="small" onClick={() => setDetailId(row.id)}>{t('orders.list.view')}</Button>
                   {actions(row)}
                 </Space>
               ) },
@@ -756,7 +769,7 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
         )}
       </Card>
       {creating && canCreate && canPick && (
-        <CreateOrderModal title={title} partnerLabel={partnerLabel} source={config.source}
+        <CreateOrderModal title={label} partnerLabel={partnerLabel} source={config.source}
           saving={create.isPending} onSave={create.mutate} onClose={() => setCreating(false)} />
       )}
       {editing && canCreate && canPick && (
@@ -779,29 +792,30 @@ export function OrdersPage({ kind }: { kind: keyof typeof orderTypes }) {
       )}
       <Drawer
         open={!!detailId}
-        title={`${title}详情`}
+        title={t(`orders.${kind}.detailTitle`)}
         width={940}
         onClose={() => setDetailId('')}
         destroyOnHidden
         extra={detail.data ? (
-          <Button icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>打印</Button>
+          <Button icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>{t('orders.drawer.print')}</Button>
         ) : undefined}
       >
         {detail.isError ? (
-          <Alert type="error" showIcon message={errorText(detail.error, '订单详情加载失败')}
-            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>重试</Button>} />
+          <Alert type="error" showIcon message={errorText(detail.error, t('orders.drawer.detailFailed'), t)}
+            action={<Button size="small" loading={detail.isFetching} onClick={() => void detail.refetch()}>{t('orders.list.retry')}</Button>} />
         ) : (
           <Spin spinning={detail.isFetching}>
             {detail.data && (
               <Flex vertical gap={16}>
-                <OrderDetails order={detail.data} partnerLabel={partnerLabel} />
+                <OrderDetails order={detail.data} partnerLabel={partnerLabel} t={t} />
                 <ReturnHistory kind={kind} orderId={detailId} />
                 <ChangeLogPanel entityType={documentEntityType} entityId={detail.data.id} />
                 <AttachmentsPanel entityType={documentEntityType} entityId={detail.data.id} />
                 {detail.data.status === 'DRAFT' && canCreate && (
                   <Typography.Text type="secondary">
-                    提交人不能自审。请在{permissions.has(PERMISSIONS.WORKFLOW_DEFINITION_MANAGE)
-                      ? <Link to="/workflow">审批中心</Link> : '审批中心'}为{title}（{config.businessType}）指定其他审批人并发布流程。
+                    {t('orders.drawer.approvalBefore')}{permissions.has(PERMISSIONS.WORKFLOW_DEFINITION_MANAGE)
+                      ? <Link to="/workflow">{t('orders.drawer.approvalLink')}</Link> : t('orders.drawer.approvalLink')}
+                    {t('orders.drawer.approvalAfter', { title: label, type: config.businessType })}
                   </Typography.Text>
                 )}
                 {actions(detail.data, true)}
