@@ -15,6 +15,8 @@ import { useI18n } from '../../i18n';
 
 const { Title, Text } = Typography;
 
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
 interface Option {
   value: string;
   label: string;
@@ -42,213 +44,213 @@ interface UiConfig {
 const o = (pairs: [string, string, string?][]): Option[] =>
   pairs.map(([value, label, tone]) => ({ value, label, ...(tone ? { tone } : {}) }));
 
-const CONFIGS: Record<string, UiConfig> = {
+const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
   contracts: {
-    title: '合同管理', subtitle: '登记合同并跟踪生效、完成与终止状态。', entity: 'contracts', permission: 'contract',
+    title: t('ext.contract-management'), subtitle: t('ext.register-contracts-and-track-their-active-co'), entity: 'contracts', permission: 'contract',
     fields: [
-      { name: 'contractCode', label: '合同编码', required: true },
-      { name: 'title', label: '合同名称', required: true },
-      { name: 'partyType', label: '相对方类型', kind: 'select', options: o([['CUSTOMER', '客户'], ['SUPPLIER', '供应商']]), defaultValue: 'CUSTOMER' },
-      { name: 'partyName', label: '相对方名称' },
-      { name: 'amount', label: '合同金额', kind: 'decimal' },
-      { name: 'startDate', label: '开始日期', kind: 'date' },
-      { name: 'endDate', label: '结束日期', kind: 'date' },
+      { name: 'contractCode', label: t('ext.contract-code'), required: true },
+      { name: 'title', label: t('ext.contract-name'), required: true },
+      { name: 'partyType', label: t('ext.counterparty-type'), kind: 'select', options: o([['CUSTOMER', t('ext.customer')], ['SUPPLIER', t('ext.supplier')]]), defaultValue: 'CUSTOMER' },
+      { name: 'partyName', label: t('ext.counterparty-name') },
+      { name: 'amount', label: t('ext.contract-amount'), kind: 'decimal' },
+      { name: 'startDate', label: t('ext.start-date'), kind: 'date' },
+      { name: 'endDate', label: t('ext.end-date'), kind: 'date' },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'DRAFT',
-        options: o([['DRAFT', '草稿', 'neutral'], ['ACTIVE', '生效中', 'success'], ['COMPLETED', '已完成', 'info'], ['TERMINATED', '已终止', 'danger']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'DRAFT',
+        options: o([['DRAFT', t('ext.draft'), 'neutral'], ['ACTIVE', t('ext.active'), 'success'], ['COMPLETED', t('ext.completed'), 'info'], ['TERMINATED', t('ext.terminated'), 'danger']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   projects: {
-    title: '项目管理', subtitle: '管理项目周期、预算与进度。', entity: 'projects', permission: 'project',
+    title: t('ext.project-management'), subtitle: t('ext.manage-project-schedule-budget-and-progress'), entity: 'projects', permission: 'project',
     fields: [
-      { name: 'projectCode', label: '项目编码', required: true },
-      { name: 'projectName', label: '项目名称', required: true },
-      { name: 'managerName', label: '负责人' },
-      { name: 'startDate', label: '开始日期', kind: 'date' },
-      { name: 'endDate', label: '结束日期', kind: 'date' },
-      { name: 'budgetAmount', label: '预算金额', kind: 'decimal' },
-      { name: 'progress', label: '进度(%)', kind: 'int' },
+      { name: 'projectCode', label: t('ext.project-code'), required: true },
+      { name: 'projectName', label: t('ext.project-name'), required: true },
+      { name: 'managerName', label: t('ext.owner') },
+      { name: 'startDate', label: t('ext.start-date'), kind: 'date' },
+      { name: 'endDate', label: t('ext.end-date'), kind: 'date' },
+      { name: 'budgetAmount', label: t('ext.budget-amount'), kind: 'decimal' },
+      { name: 'progress', label: t('ext.progress'), kind: 'int' },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNING',
-        options: o([['PLANNING', '规划中', 'neutral'], ['IN_PROGRESS', '进行中', 'info'], ['PAUSED', '已暂停', 'warning'], ['COMPLETED', '已完成', 'success']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'PLANNING',
+        options: o([['PLANNING', t('ext.planning'), 'neutral'], ['IN_PROGRESS', t('ext.in-progress'), 'info'], ['PAUSED', t('ext.paused'), 'warning'], ['COMPLETED', t('ext.completed'), 'success']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   budgets: {
-    title: '预算管理', subtitle: '按年度登记预算总额与已用金额。', entity: 'budgets', permission: 'budget',
+    title: t('ext.budget-management'), subtitle: t('ext.register-the-total-budget-and-the-used-amoun'), entity: 'budgets', permission: 'budget',
     fields: [
-      { name: 'budgetCode', label: '预算编码', required: true },
-      { name: 'budgetName', label: '预算名称', required: true },
-      { name: 'fiscalYear', label: '预算年度', kind: 'int', required: true },
-      { name: 'totalAmount', label: '预算总额', kind: 'decimal' },
-      { name: 'usedAmount', label: '已用金额', kind: 'decimal' },
+      { name: 'budgetCode', label: t('ext.budget-code'), required: true },
+      { name: 'budgetName', label: t('ext.budget-name'), required: true },
+      { name: 'fiscalYear', label: t('ext.fiscal-year'), kind: 'int', required: true },
+      { name: 'totalAmount', label: t('ext.total-budget'), kind: 'decimal' },
+      { name: 'usedAmount', label: t('ext.used-amount'), kind: 'decimal' },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'DRAFT',
-        options: o([['DRAFT', '草稿', 'neutral'], ['ACTIVE', '生效', 'success'], ['CLOSED', '已关闭', 'neutral']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'DRAFT',
+        options: o([['DRAFT', t('ext.draft'), 'neutral'], ['ACTIVE', t('ext.active-2'), 'success'], ['CLOSED', t('ext.closed'), 'neutral']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   inspections: {
-    title: '质量检验', subtitle: '来料 / 过程 / 出货检验记录与判定。', entity: 'inspections', permission: 'quality',
+    title: t('ext.quality-inspection'), subtitle: t('ext.incoming-in-process-and-outgoing-inspection-'), entity: 'inspections', permission: 'quality',
     fields: [
-      { name: 'inspectionNo', label: '检验单号', required: true },
-      { name: 'inspectionType', label: '检验类型', kind: 'select', defaultValue: 'IQC', options: o([['IQC', '来料检验'], ['FQC', '过程检验'], ['OQC', '出货检验']]) },
-      { name: 'materialName', label: '物料/产品' },
-      { name: 'batchNo', label: '批次号' },
-      { name: 'quantity', label: '送检数量', kind: 'decimal' },
-      { name: 'qualifiedQty', label: '合格数量', kind: 'decimal' },
+      { name: 'inspectionNo', label: t('ext.inspection-no'), required: true },
+      { name: 'inspectionType', label: t('ext.inspection-type'), kind: 'select', defaultValue: 'IQC', options: o([['IQC', t('ext.incoming-inspection')], ['FQC', t('ext.in-process-inspection')], ['OQC', t('ext.outgoing-inspection')]]) },
+      { name: 'materialName', label: t('ext.material-product') },
+      { name: 'batchNo', label: t('ext.batch-no') },
+      { name: 'quantity', label: t('ext.submitted-quantity'), kind: 'decimal' },
+      { name: 'qualifiedQty', label: t('ext.qualified-quantity'), kind: 'decimal' },
       {
-        name: 'result', label: '判定', kind: 'select', defaultValue: 'PENDING',
-        options: o([['PENDING', '待判定', 'neutral'], ['PASS', '合格', 'success'], ['FAIL', '不合格', 'danger'], ['CONCESSION', '让步接收', 'warning']]),
+        name: 'result', label: t('ext.result'), kind: 'select', defaultValue: 'PENDING',
+        options: o([['PENDING', t('ext.pending'), 'neutral'], ['PASS', t('ext.pass'), 'success'], ['FAIL', t('ext.fail'), 'danger'], ['CONCESSION', t('ext.concession'), 'warning']]),
       },
-      { name: 'inspectorName', label: '检验员' },
-      { name: 'inspectedDate', label: '检验日期', kind: 'date' },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'inspectorName', label: t('ext.inspector') },
+      { name: 'inspectedDate', label: t('ext.inspection-date'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   assets: {
-    title: '固定资产', subtitle: '资产卡片登记、使用状态与保管信息。', entity: 'assets', permission: 'asset',
+    title: t('ext.fixed-assets'), subtitle: t('ext.asset-cards-with-usage-status-and-custody-in'), entity: 'assets', permission: 'asset',
     fields: [
-      { name: 'assetCode', label: '资产编码', required: true },
-      { name: 'assetName', label: '资产名称', required: true },
-      { name: 'category', label: '类别' },
-      { name: 'originalValue', label: '原值', kind: 'decimal' },
-      { name: 'usefulLifeMonths', label: '使用月数', kind: 'int' },
-      { name: 'purchaseDate', label: '购置日期', kind: 'date' },
-      { name: 'department', label: '使用部门' },
-      { name: 'custodian', label: '保管人' },
+      { name: 'assetCode', label: t('ext.asset-code'), required: true },
+      { name: 'assetName', label: t('ext.asset-name'), required: true },
+      { name: 'category', label: t('ext.category') },
+      { name: 'originalValue', label: t('ext.original-value'), kind: 'decimal' },
+      { name: 'usefulLifeMonths', label: t('ext.useful-life-months'), kind: 'int' },
+      { name: 'purchaseDate', label: t('ext.purchase-date'), kind: 'date' },
+      { name: 'department', label: t('ext.using-department') },
+      { name: 'custodian', label: t('ext.custodian') },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'IN_USE',
-        options: o([['IN_USE', '在用', 'success'], ['IDLE', '闲置', 'warning'], ['DISPOSED', '已处置', 'neutral']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'IN_USE',
+        options: o([['IN_USE', t('ext.in-use'), 'success'], ['IDLE', t('ext.idle'), 'warning'], ['DISPOSED', t('ext.disposed'), 'neutral']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   employees: {
-    title: '人力资源', subtitle: '员工基础档案（不含薪酬等敏感信息）。', entity: 'employees', permission: 'hr',
+    title: t('ext.human-resources'), subtitle: t('ext.basic-employee-records-no-salary-or-other-se'), entity: 'employees', permission: 'hr',
     fields: [
-      { name: 'employeeNo', label: '工号', required: true },
-      { name: 'employeeName', label: '姓名', required: true },
-      { name: 'department', label: '部门' },
-      { name: 'position', label: '岗位' },
-      { name: 'phone', label: '电话' },
-      { name: 'email', label: '邮箱' },
-      { name: 'hireDate', label: '入职日期', kind: 'date' },
-      { name: 'status', label: '状态', kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', '在职', 'success'], ['LEFT', '离职', 'neutral']]) },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'employeeNo', label: t('ext.employee-no'), required: true },
+      { name: 'employeeName', label: t('ext.name'), required: true },
+      { name: 'department', label: t('ext.department') },
+      { name: 'position', label: t('ext.position') },
+      { name: 'phone', label: t('ext.phone') },
+      { name: 'email', label: t('ext.email') },
+      { name: 'hireDate', label: t('ext.hire-date'), kind: 'date' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', t('ext.active-3'), 'success'], ['LEFT', t('ext.left'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   boms: {
-    title: 'BOM 物料清单', subtitle: '产品配方与版本管理，维护组成物料与单位用量后可供生产领料。', entity: 'boms', permission: 'manufacturing',
+    title: t('ext.bom'), subtitle: t('ext.product-recipes-and-versions-maintain-compon'), entity: 'boms', permission: 'manufacturing',
     fields: [
-      { name: 'bomCode', label: 'BOM 编码', required: true },
-      { name: 'productName', label: '产品名称', required: true },
-      { name: 'version', label: '版本', defaultValue: 'V1' },
-      { name: 'lineCount', label: '物料行数', kind: 'int', hideInForm: true },
+      { name: 'bomCode', label: t('ext.bom-code'), required: true },
+      { name: 'productName', label: t('ext.product-name'), required: true },
+      { name: 'version', label: t('ext.version'), defaultValue: 'V1' },
+      { name: 'lineCount', label: t('ext.material-lines'), kind: 'int', hideInForm: true },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'ACTIVE',
-        options: o([['DRAFT', '草稿', 'neutral'], ['ACTIVE', '生效', 'success'], ['DISABLED', '停用', 'neutral']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'ACTIVE',
+        options: o([['DRAFT', t('ext.draft'), 'neutral'], ['ACTIVE', t('ext.active-2'), 'success'], ['DISABLED', t('ext.disabled'), 'neutral']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   'production-orders': {
-    title: '生产工单', subtitle: '按 BOM 下达生产工单；领料自动扣减原料库存，完工入库自动增加产成品库存。', entity: 'production-orders', permission: 'manufacturing',
+    title: t('ext.production-orders'), subtitle: t('ext.release-production-orders-from-a-bom-issuing'), entity: 'production-orders', permission: 'manufacturing',
     fields: [
-      { name: 'productionNo', label: '工单号', required: true },
-      { name: 'productName', label: '产品名称', required: true },
-      { name: 'bomCode', label: 'BOM 编码', kind: 'bom' },
-      { name: 'materialId', label: '产成品物料', kind: 'material', required: true, hideInTable: true },
-      { name: 'materialName', label: '产成品物料', hideInForm: true },
-      { name: 'warehouseId', label: '生产仓库', kind: 'warehouse', required: true, hideInTable: true },
-      { name: 'warehouseName', label: '生产仓库', hideInForm: true },
-      { name: 'quantity', label: '计划数量', kind: 'decimal' },
-      { name: 'completedQty', label: '完工数量', kind: 'decimal', hideInForm: true },
-      { name: 'materialCost', label: '领料成本', kind: 'decimal', hideInForm: true },
-      { name: 'completedCost', label: '完工成本', kind: 'decimal', hideInForm: true },
-      { name: 'unitCost', label: '单位成本', kind: 'decimal', hideInForm: true },
+      { name: 'productionNo', label: t('ext.order-no'), required: true },
+      { name: 'productName', label: t('ext.product-name'), required: true },
+      { name: 'bomCode', label: t('ext.bom-code'), kind: 'bom' },
+      { name: 'materialId', label: t('ext.finished-material'), kind: 'material', required: true, hideInTable: true },
+      { name: 'materialName', label: t('ext.finished-material'), hideInForm: true },
+      { name: 'warehouseId', label: t('ext.production-warehouse'), kind: 'warehouse', required: true, hideInTable: true },
+      { name: 'warehouseName', label: t('ext.production-warehouse'), hideInForm: true },
+      { name: 'quantity', label: t('ext.planned-quantity'), kind: 'decimal' },
+      { name: 'completedQty', label: t('ext.completed-quantity'), kind: 'decimal', hideInForm: true },
+      { name: 'materialCost', label: t('ext.issued-cost'), kind: 'decimal', hideInForm: true },
+      { name: 'completedCost', label: t('ext.completed-cost'), kind: 'decimal', hideInForm: true },
+      { name: 'unitCost', label: t('ext.unit-cost'), kind: 'decimal', hideInForm: true },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNED', hideInForm: true,
-        options: o([['PLANNED', '已计划', 'neutral'], ['IN_PROGRESS', '生产中', 'info'], ['COMPLETED', '已完工', 'success'], ['CANCELLED', '已取消', 'danger']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'PLANNED', hideInForm: true,
+        options: o([['PLANNED', t('ext.planned'), 'neutral'], ['IN_PROGRESS', t('ext.in-production'), 'info'], ['COMPLETED', t('ext.completed-2'), 'success'], ['CANCELLED', t('ext.cancelled'), 'danger']]),
       },
-      { name: 'plannedStartDate', label: '计划开工', kind: 'date' },
-      { name: 'plannedEndDate', label: '计划完工', kind: 'date' },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'plannedStartDate', label: t('ext.planned-start'), kind: 'date' },
+      { name: 'plannedEndDate', label: t('ext.planned-end'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   stores: {
-    title: '零售门店', subtitle: '零售门店基础信息与营业状态。', entity: 'stores', permission: 'retail',
+    title: t('ext.retail-stores'), subtitle: t('ext.basic-store-information-and-operating-status'), entity: 'stores', permission: 'retail',
     fields: [
-      { name: 'storeCode', label: '门店编码', required: true },
-      { name: 'storeName', label: '门店名称', required: true },
-      { name: 'address', label: '地址' },
-      { name: 'managerName', label: '店长' },
-      { name: 'phone', label: '电话' },
-      { name: 'status', label: '状态', kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', '营业中', 'success'], ['DISABLED', '已停用', 'neutral']]) },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'storeCode', label: t('ext.store-code'), required: true },
+      { name: 'storeName', label: t('ext.store-name'), required: true },
+      { name: 'address', label: t('ext.address') },
+      { name: 'managerName', label: t('ext.store-manager') },
+      { name: 'phone', label: t('ext.phone') },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', t('ext.open'), 'success'], ['DISABLED', t('ext.disabled-2'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   'ecommerce-orders': {
-    title: '电商订单', subtitle: '多平台电商订单汇总与履约状态。', entity: 'ecommerce-orders', permission: 'ecommerce',
+    title: t('ext.e-commerce-orders'), subtitle: t('ext.consolidated-multi-platform-e-commerce-order'), entity: 'ecommerce-orders', permission: 'ecommerce',
     fields: [
-      { name: 'orderNo', label: '订单号', required: true },
-      { name: 'channel', label: '渠道', kind: 'select', defaultValue: 'OTHER', options: o([['TAOBAO', '淘宝'], ['JD', '京东'], ['DOUYIN', '抖音'], ['OTHER', '其他']]) },
-      { name: 'platformOrderNo', label: '平台单号' },
-      { name: 'customerName', label: '买家' },
-      { name: 'amount', label: '订单金额', kind: 'decimal' },
-      { name: 'orderDate', label: '下单日期', kind: 'date' },
+      { name: 'orderNo', label: t('ext.order-no-2'), required: true },
+      { name: 'channel', label: t('ext.channel'), kind: 'select', defaultValue: 'OTHER', options: o([['TAOBAO', t('ext.taobao')], ['JD', t('ext.jd')], ['DOUYIN', t('ext.douyin')], ['OTHER', t('ext.other')]]) },
+      { name: 'platformOrderNo', label: t('ext.platform-order-no') },
+      { name: 'customerName', label: t('ext.buyer') },
+      { name: 'amount', label: t('ext.order-amount'), kind: 'decimal' },
+      { name: 'orderDate', label: t('ext.order-date'), kind: 'date' },
       {
-        name: 'status', label: '状态', kind: 'select', defaultValue: 'PENDING',
-        options: o([['PENDING', '待发货', 'warning'], ['SHIPPED', '已发货', 'info'], ['COMPLETED', '已完成', 'success'], ['REFUNDED', '已退款', 'danger']]),
+        name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'PENDING',
+        options: o([['PENDING', t('ext.awaiting-shipment'), 'warning'], ['SHIPPED', t('ext.shipped'), 'info'], ['COMPLETED', t('ext.completed'), 'success'], ['REFUNDED', t('ext.refunded'), 'danger']]),
       },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   'crm-leads': {
-    title: '线索管理', subtitle: '线索登记、跟进与转化为客户主数据。', entity: 'crm-leads', permission: 'crm',
+    title: t('ext.lead-management'), subtitle: t('ext.register-and-follow-up-leads-then-convert-th'), entity: 'crm-leads', permission: 'crm',
     fields: [
-      { name: 'leadCode', label: '线索编码', required: true },
-      { name: 'leadName', label: '线索名称', required: true },
-      { name: 'companyName', label: '公司名称' },
-      { name: 'contactName', label: '联系人' },
-      { name: 'phone', label: '电话' },
-      { name: 'email', label: '邮箱' },
-      { name: 'source', label: '来源', kind: 'select', defaultValue: 'OTHER', options: o([['WALK_IN', '主动上门'], ['REFERRAL', '转介绍'], ['ONLINE', '线上'], ['EXHIBITION', '展会'], ['OTHER', '其他']]) },
-      { name: 'status', label: '状态', kind: 'select', defaultValue: 'NEW', options: o([['NEW', '新建', 'info'], ['CONTACTED', '已联系', 'info'], ['QUALIFIED', '已确认意向', 'warning'], ['CONVERTED', '已转化为客户', 'success'], ['CLOSED', '已关闭', 'neutral']]) },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'leadCode', label: t('ext.lead-code'), required: true },
+      { name: 'leadName', label: t('ext.lead-name'), required: true },
+      { name: 'companyName', label: t('ext.company-name') },
+      { name: 'contactName', label: t('ext.contact') },
+      { name: 'phone', label: t('ext.phone') },
+      { name: 'email', label: t('ext.email') },
+      { name: 'source', label: t('ext.source'), kind: 'select', defaultValue: 'OTHER', options: o([['WALK_IN', t('ext.walk-in')], ['REFERRAL', t('ext.referral')], ['ONLINE', t('ext.online')], ['EXHIBITION', t('ext.exhibition')], ['OTHER', t('ext.other')]]) },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'NEW', options: o([['NEW', t('ext.new'), 'info'], ['CONTACTED', t('ext.contacted'), 'info'], ['QUALIFIED', t('ext.qualified'), 'warning'], ['CONVERTED', t('ext.converted'), 'success'], ['CLOSED', t('ext.closed'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   'crm-opportunities': {
-    title: '商机管理', subtitle: '商机阶段、预计成交金额与日期。', entity: 'crm-opportunities', permission: 'crm',
+    title: t('ext.opportunity-management'), subtitle: t('ext.opportunity-stage-expected-amount-and-closin'), entity: 'crm-opportunities', permission: 'crm',
     fields: [
-      { name: 'opportunityCode', label: '商机编码', required: true },
-      { name: 'opportunityName', label: '商机名称', required: true },
-      { name: 'customerName', label: '客户名称' },
-      { name: 'amount', label: '预计金额', kind: 'decimal' },
-      { name: 'stage', label: '阶段', kind: 'select', defaultValue: 'INITIAL', options: o([['INITIAL', '初步接触', 'neutral'], ['QUALIFICATION', '需求确认', 'info'], ['PROPOSAL', '方案报价', 'info'], ['NEGOTIATION', '商务谈判', 'warning'], ['WON', '赢单', 'success'], ['LOST', '输单', 'danger']]) },
-      { name: 'expectedCloseDate', label: '预计成交日期', kind: 'date' },
-      { name: 'ownerName', label: '负责人' },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'opportunityCode', label: t('ext.opportunity-code'), required: true },
+      { name: 'opportunityName', label: t('ext.opportunity-name'), required: true },
+      { name: 'customerName', label: t('ext.customer-name') },
+      { name: 'amount', label: t('ext.expected-amount'), kind: 'decimal' },
+      { name: 'stage', label: t('ext.stage'), kind: 'select', defaultValue: 'INITIAL', options: o([['INITIAL', t('ext.initial-contact'), 'neutral'], ['QUALIFICATION', t('ext.qualification'), 'info'], ['PROPOSAL', t('ext.proposal'), 'info'], ['NEGOTIATION', t('ext.negotiation'), 'warning'], ['WON', t('ext.won'), 'success'], ['LOST', t('ext.lost'), 'danger']]) },
+      { name: 'expectedCloseDate', label: t('ext.expected-close-date'), kind: 'date' },
+      { name: 'ownerName', label: t('ext.owner') },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
   'crm-activities': {
-    title: '客户活动', subtitle: '拜访、电话、会议等跟进活动记录。', entity: 'crm-activities', permission: 'crm',
+    title: t('ext.customer-activities'), subtitle: t('ext.follow-up-activity-records-such-as-visits-ca'), entity: 'crm-activities', permission: 'crm',
     fields: [
-      { name: 'activityCode', label: '活动编码', required: true },
-      { name: 'activityType', label: '活动类型', kind: 'select', defaultValue: 'CALL', options: o([['CALL', '电话'], ['VISIT', '拜访'], ['EMAIL', '邮件'], ['MEETING', '会议'], ['OTHER', '其他']]) },
-      { name: 'subject', label: '主题', required: true },
-      { name: 'customerName', label: '客户名称' },
-      { name: 'ownerName', label: '负责人' },
-      { name: 'activityDate', label: '活动日期', kind: 'date' },
-      { name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNED', options: o([['PLANNED', '计划中', 'info'], ['DONE', '已完成', 'success'], ['CANCELLED', '已取消', 'neutral']]) },
-      { name: 'remark', label: '备注', kind: 'textarea', hideInTable: true },
+      { name: 'activityCode', label: t('ext.activity-code'), required: true },
+      { name: 'activityType', label: t('ext.activity-type'), kind: 'select', defaultValue: 'CALL', options: o([['CALL', t('ext.phone')], ['VISIT', t('ext.visit')], ['EMAIL', t('ext.email-2')], ['MEETING', t('ext.meeting')], ['OTHER', t('ext.other')]]) },
+      { name: 'subject', label: t('ext.subject'), required: true },
+      { name: 'customerName', label: t('ext.customer-name') },
+      { name: 'ownerName', label: t('ext.owner') },
+      { name: 'activityDate', label: t('ext.activity-date'), kind: 'date' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'PLANNED', options: o([['PLANNED', t('ext.planned-2'), 'info'], ['DONE', t('ext.completed'), 'success'], ['CANCELLED', t('ext.cancelled'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
-};
+});
 
 function decimalText(value: string) {
   const [whole, rest] = value.split('.');
@@ -283,6 +285,7 @@ function RecordModal({
   onClose: () => void;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const formFields = config.fields.filter((f) => !f.hideInForm);
@@ -324,14 +327,14 @@ function RecordModal({
       return saved;
     },
     onSuccess: async () => {
-      message.success(editing ? '记录已更新' : '记录已创建');
+      message.success(t(editing ? 'ext.recordUpdated' : 'ext.recordCreated'));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', config.entity] }),
         qc.invalidateQueries({ queryKey: ['customfields'] }),
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '保存失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.saveFailed')),
   });
 
   const initial: Record<string, unknown> = {};
@@ -407,9 +410,9 @@ function RecordModal({
   return (
     <Modal
       open
-      title={editing ? `编辑 · ${config.title}` : `新建 · ${config.title}`}
+      title={t(editing ? 'ext.editTitle' : 'ext.newTitle', { title: config.title })}
       width={720}
-      okText="保存"
+      okText={t('common.save')}
       onOk={form.submit}
       confirmLoading={save.isPending}
       onCancel={onClose}
@@ -423,11 +426,11 @@ function RecordModal({
               name={f.name}
               label={f.label}
               rules={[
-                ...(f.required ? [{ required: true, message: `请填写${f.label}` }] : []),
+                ...(f.required ? [{ required: true, message: t('ext.fieldRequired', { label: f.label }) }] : []),
                 ...(f.kind === 'decimal'
-                  ? [{ pattern: /^\d{1,14}(\.\d{1,6})?$/, message: '非负数字，最多 6 位小数' }]
+                  ? [{ pattern: /^\d{1,14}(\.\d{1,6})?$/, message: t('ext.decimalPattern') }]
                   : []),
-                ...(f.kind === 'int' ? [{ pattern: /^-?\d+$/, message: '请输入整数' }] : []),
+                ...(f.kind === 'int' ? [{ pattern: /^-?\d+$/, message: t('ext.intRequired') }] : []),
               ]}
               style={f.kind === 'textarea' ? { gridColumn: '1 / -1' } : undefined}
             >
@@ -443,6 +446,7 @@ function RecordModal({
 
 function DepreciationModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [period, setPeriod] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()).slice(0, 7));
   const q = useQuery({
@@ -454,40 +458,40 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
   const post = useMutation({
     mutationFn: () => extendedApi.postAssetDepreciation(period),
     onSuccess: async (result) => {
-      message.success(`已生成折旧凭证 ${result.voucherNo}，金额 ${decimalText(result.totalAmount)}`);
+      message.success(t('ext.depPosted', { no: result.voucherNo, amount: decimalText(result.totalAmount) }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'assets', 'depreciation'] }),
         qc.invalidateQueries({ queryKey: ['finance'] }),
       ]);
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '折旧入账失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.depPostFailed')),
   });
   return (
-    <Modal open title="固定资产折旧试算" width={1060} footer={null} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('ext.depTitle')} width={1060} footer={null} onCancel={onClose} destroyOnHidden>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Input aria-label="折旧期间" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
-        <Text type="secondary">直线法、无残值，购入次月起计提，月折旧额 = 原值 / 使用月数（保留 6 位小数）。</Text>
+        <Input aria-label={t('ext.depPeriod')} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+        <Text type="secondary">{t('ext.depHint')}</Text>
       </Space>
       {q.error && (
-        <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : '折旧试算失败'} style={{ marginBottom: 12 }} />
+        <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : t('ext.depFailed')} style={{ marginBottom: 12 }} />
       )}
       {data && (
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-          <span>原值合计：<b className="num">{decimalText(data.totalOriginalValue)}</b></span>
-          <span>累计折旧合计：<b className="num">{decimalText(data.totalAccumulatedDepreciation)}</b></span>
-          <span>净值合计：<b className="num">{decimalText(data.totalNetValue)}</b></span>
+          <span>{t('ext.depTotalOriginal')}：<b className="num">{decimalText(data.totalOriginalValue)}</b></span>
+          <span>{t('ext.depTotalAccumulated')}：<b className="num">{decimalText(data.totalAccumulatedDepreciation)}</b></span>
+          <span>{t('ext.depTotalNet')}：<b className="num">{decimalText(data.totalNetValue)}</b></span>
           <div style={{ flex: 1 }} />
           {data.posted ? (
-            <Tag color="blue">该期间已生成折旧凭证</Tag>
+            <Tag color="blue">{t('ext.depAlreadyPosted')}</Tag>
           ) : (
             <Popconfirm
-              title={`确认对 ${period} 计提折旧并生成记账凭证？`}
-              description="按本期累计折旧减去上期累计折旧入账，同一期间只能入账一次。"
-              okText="生成折旧凭证"
-              cancelText="返回"
+              title={t('ext.depConfirm', { period })}
+              description={t('ext.depConfirmDesc')}
+              okText={t('ext.depOk')}
+              cancelText={t('common.back')}
               onConfirm={() => post.mutate()}
             >
-              <Button type="primary" loading={post.isPending}>折旧入账</Button>
+              <Button type="primary" loading={post.isPending}>{t('ext.depPost')}</Button>
             </Popconfirm>
           )}
         </div>
@@ -499,17 +503,17 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
         dataSource={data?.items ?? []}
         pagination={false}
         scroll={{ x: 'max-content' }}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无固定资产" /> }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.depEmpty')} /> }}
         columns={[
-          { title: '资产编码', dataIndex: 'assetCode', width: 110 },
-          { title: '资产名称', dataIndex: 'assetName' },
-          { title: '原值', dataIndex: 'originalValue', align: 'right', className: 'num', render: decimalText },
-          { title: '购置日期', dataIndex: 'purchaseDate', width: 100, render: (v: string | null) => v || '—' },
-          { title: '使用月数', dataIndex: 'usefulLifeMonths', width: 80, align: 'right' },
-          { title: '已折旧月数', dataIndex: 'monthsUsed', width: 90, align: 'right' },
-          { title: '月折旧额', dataIndex: 'monthlyDepreciation', align: 'right', className: 'num', render: decimalText },
-          { title: '累计折旧', dataIndex: 'accumulatedDepreciation', align: 'right', className: 'num', render: decimalText },
-          { title: '净值', dataIndex: 'netValue', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.assetCode'), dataIndex: 'assetCode', width: 110 },
+          { title: t('ext.assetName'), dataIndex: 'assetName' },
+          { title: t('ext.originalValue'), dataIndex: 'originalValue', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.purchaseDate'), dataIndex: 'purchaseDate', width: 100, render: (v: string | null) => v || '—' },
+          { title: t('ext.usefulLifeMonths'), dataIndex: 'usefulLifeMonths', width: 80, align: 'right' },
+          { title: t('ext.monthsUsed'), dataIndex: 'monthsUsed', width: 90, align: 'right' },
+          { title: t('ext.monthlyDepreciation'), dataIndex: 'monthlyDepreciation', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.accumulatedDepreciation'), dataIndex: 'accumulatedDepreciation', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.netValue'), dataIndex: 'netValue', align: 'right', className: 'num', render: decimalText },
         ]}
       />
     </Modal>
@@ -525,6 +529,7 @@ interface BomRowDraft {
 
 function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknown>; canManage: boolean; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const bomId = String(bom.id);
   const [rows, setRows] = useState<BomRowDraft[]>([]);
@@ -566,35 +571,35 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
           quantity: (row.quantity ?? '').trim(),
           remark: (row.remark ?? '').trim(),
         }));
-      if (payload.some((row) => !row.materialId)) throw new Error('请为每一行选择物料');
+      if (payload.some((row) => !row.materialId)) throw new Error(t('ext.bomSelectMaterial'));
       if (payload.some((row) => !/^\d{1,14}(\.\d{1,6})?$/.test(row.quantity) || !/[1-9]/.test(row.quantity))) {
-        throw new Error('单位用量应为大于 0 的数字，最多 6 位小数');
+        throw new Error(t('ext.bomQtyPattern'));
       }
       const seen = new Set<string>();
       for (const row of payload) {
-        if (seen.has(row.materialId)) throw new Error('同一物料不能重复出现在 BOM 明细中');
+        if (seen.has(row.materialId)) throw new Error(t('ext.bomDuplicate'));
         seen.add(row.materialId);
       }
       return extendedApi.replaceBomLines(bomId, payload);
     },
     onSuccess: async (res) => {
-      message.success(`BOM 物料明细已保存（${res.items.length} 行）`);
+      message.success(t('ext.bomSaved', { n: res.items.length }));
       await qc.invalidateQueries({ queryKey: ['extended', 'boms'] });
       onClose();
     },
     onError: (err) =>
-      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '保存失败'),
+      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('ext.saveFailed')),
   });
 
   return (
     <Modal
       open
-      title={`BOM 物料明细 · ${String(bom.bomCode ?? '')} ${String(bom.productName ?? '')}`}
+      title={t('ext.bomLinesTitle', { code: String(bom.bomCode ?? ''), name: String(bom.productName ?? '') })}
       width={900}
       onCancel={onClose}
       destroyOnHidden
       footer={[
-        <Button key="cancel" onClick={onClose}>关闭</Button>,
+        <Button key="cancel" onClick={onClose}>{t('common.close')}</Button>,
         ...(canManage
           ? [
               <Button
@@ -602,7 +607,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
                 icon={<PlusOutlined />}
                 onClick={() => setRows((prev) => [...prev, { key: `new-${Date.now()}-${prev.length}`, quantity: '1' }])}
               >
-                添加物料
+                {t('ext.bomAddLine')}
               </Button>,
               <Button
                 key="save"
@@ -611,7 +616,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
                 disabled={!hydrated}
                 onClick={() => save.mutate()}
               >
-                保存明细
+                {t('ext.bomSaveLines')}
               </Button>,
             ]
           : []),
@@ -622,7 +627,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={linesQ.error instanceof ApiError ? linesQ.error.message : '加载 BOM 明细失败'}
+          message={linesQ.error instanceof ApiError ? linesQ.error.message : t('ext.bomLoadFailed') }
         />
       )}
       {canManage ? (
@@ -632,18 +637,18 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
           loading={linesQ.isLoading || !hydrated}
           dataSource={rows}
           pagination={false}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无物料明细，点击「添加物料」开始配置" /> }}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.bomEmptyDraft')} /> }}
           columns={[
-            { title: '行号', width: 60, render: (_: unknown, _r: BomRowDraft, index: number) => index + 1 },
+            { title: t('ext.lineNo'), width: 60, render: (_: unknown, _r: BomRowDraft, index: number) => index + 1 },
             {
-              title: '物料',
+              title: t('inventory.column.material'),
               width: 300,
               render: (_: unknown, row: BomRowDraft) => (
                 <Select
                   style={{ width: '100%' }}
                   showSearch
                   optionFilterProp="label"
-                  placeholder="选择物料"
+                  placeholder={t('ext.selectMaterial')}
                   value={row.materialId}
                   options={materialOptions}
                   loading={materialsQ.isLoading}
@@ -654,13 +659,13 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
               ),
             },
             {
-              title: '单位用量',
+              title: t('ext.unitUsage'),
               width: 140,
               render: (_: unknown, row: BomRowDraft) => (
                 <Input
                   className="num"
                   inputMode="decimal"
-                  placeholder="每单位产品用量"
+                  placeholder={t('ext.unitUsagePlaceholder')}
                   value={row.quantity ?? ''}
                   onChange={(e) =>
                     setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, quantity: e.target.value } : item)))
@@ -669,7 +674,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
               ),
             },
             {
-              title: '备注',
+              title: t('common.remark'),
               render: (_: unknown, row: BomRowDraft) => (
                 <Input
                   maxLength={1000}
@@ -681,7 +686,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
               ),
             },
             {
-              title: '操作',
+              title: t('common.actions'),
               width: 84,
               render: (_: unknown, row: BomRowDraft) => (
                 <Button
@@ -691,7 +696,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
                   icon={<DeleteOutlined />}
                   onClick={() => setRows((prev) => prev.filter((item) => item.key !== row.key))}
                 >
-                  删除
+                  {t('common.delete')}
                 </Button>
               ),
             },
@@ -704,14 +709,14 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
           loading={linesQ.isLoading}
           dataSource={linesQ.data?.items ?? []}
           pagination={false}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无物料明细" /> }}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.bomEmpty')} /> }}
           columns={[
-            { title: '行号', dataIndex: 'lineNo', width: 60 },
-            { title: '物料编码', dataIndex: 'materialCode', width: 120 },
-            { title: '物料名称', dataIndex: 'materialName' },
-            { title: '单位', dataIndex: 'uomCode', width: 70 },
-            { title: '单位用量', dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
-            { title: '备注', dataIndex: 'remark', render: (v: string | null) => v || '—' },
+            { title: t('ext.lineNo'), dataIndex: 'lineNo', width: 60 },
+            { title: t('inventory.column.materialCode'), dataIndex: 'materialCode', width: 120 },
+            { title: t('inventory.column.materialName'), dataIndex: 'materialName' },
+            { title: t('inventory.column.unit'), dataIndex: 'uomCode', width: 70 },
+            { title: t('ext.unitUsage'), dataIndex: 'quantity', align: 'right', className: 'num', render: decimalText },
+            { title: t('common.remark'), dataIndex: 'remark', render: (v: string | null) => v || '—' },
           ]}
         />
       )}
@@ -721,6 +726,7 @@ function BomLinesModal({ bom, canManage, onClose }: { bom: Record<string, unknow
 
 function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const orderId = String(order.id);
   const [batchMap, setBatchMap] = useState<Record<string, string>>({});
@@ -736,11 +742,11 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
   const blockedReason = !data
     ? ''
     : data.bom.status !== 'ACTIVE'
-      ? 'BOM 未生效或已停用，无法领料'
+      ? t('ext.issueBomInactive')
       : data.lines.length === 0
-        ? 'BOM 未配置物料明细，请先维护 BOM 物料清单'
+        ? t('ext.issueBomEmpty')
         : !data.warehouseId
-          ? '工单未指定生产仓库，无法领料'
+          ? t('ext.issueNoWarehouse')
           : '';
   const issue = useMutation({
     mutationFn: () =>
@@ -751,7 +757,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
           .map(([materialId, batchNo]) => ({ materialId, batchNo })),
       }),
     onSuccess: async (res) => {
-      message.success(`领料完成：已按 ${res.issuedLineCount} 条 BOM 明细生成库存出库流水，领料成本 ${decimalText(res.materialCost)}`);
+      message.success(t('ext.issueDone', { n: res.issuedLineCount, cost: decimalText(res.materialCost) }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
         qc.invalidateQueries({ queryKey: ['inventory'] }),
@@ -759,18 +765,18 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
       ]);
       onClose();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '领料失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.issueFailed')),
   });
 
   return (
     <Modal
       open
-      title={`生产领料 · ${String(order.productionNo ?? '')}`}
+      title={t('ext.issueTitle', { no: String(order.productionNo ?? '') })}
       width={920}
       onCancel={onClose}
       destroyOnHidden
       footer={[
-        <Button key="cancel" onClick={onClose}>取消</Button>,
+        <Button key="cancel" onClick={onClose}>{t('common.cancel')}</Button>,
         <Button
           key="ok"
           type="primary"
@@ -778,7 +784,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
           disabled={!data || Boolean(blockedReason) || missingBatch.length > 0}
           onClick={() => issue.mutate()}
         >
-          确认领料
+          {t('ext.issueConfirm')}
         </Button>,
       ]}
     >
@@ -786,7 +792,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
         <Alert
           type="error"
           showIcon
-          message={preview.error instanceof ApiError ? preview.error.message : '加载领料清单失败'}
+          message={preview.error instanceof ApiError ? preview.error.message : t('ext.issueLoadFailed') }
         />
       )}
       {blockedReason && <Alert type="warning" showIcon message={blockedReason} style={{ marginBottom: 12 }} />}
@@ -801,19 +807,19 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message={`将从仓库「${data.warehouseName ?? '—'}」按 BOM 单位用量 × 计划数量 ${decimalText(data.order.quantity)} 领用下列物料，每个 BOM 行生成一条生产领料出库流水。`}
+            message={t('ext.issueHint', { warehouse: data.warehouseName ?? '—', qty: decimalText(data.order.quantity) })}
           />
           <Space style={{ marginBottom: 12 }} wrap>
-            <span>领料日期</span>
+            <span>{t('ext.issueDate')}</span>
             <Input
               type="date"
-              aria-label="领料日期"
+              aria-label={t('ext.issueDate')}
               value={businessDate}
               onChange={(e) => setBusinessDate(e.target.value)}
               style={{ width: 160 }}
             />
             {missingBatch.length > 0 && (
-              <Text type="warning">批次/序列号物料需选择批次后才能领料</Text>
+              <Text type="warning">{t('ext.issueBatchWarning')}</Text>
             )}
           </Space>
           <Table<ProductionIssuePreviewLine>
@@ -822,22 +828,22 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
             dataSource={data.lines}
             pagination={false}
             scroll={{ x: 'max-content' }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="BOM 尚未配置物料明细" /> }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.issueBomEmpty')} /> }}
             columns={[
-              { title: '行号', dataIndex: 'lineNo', width: 56 },
+              { title: t('ext.lineNo'), dataIndex: 'lineNo', width: 56 },
               {
-                title: '物料',
+                title: t('inventory.column.material'),
                 render: (_: unknown, line: ProductionIssuePreviewLine) => (
                   <span>
-                    {line.materialCode ?? '—'} · {line.materialName ?? '未知物料'}
+                    {line.materialCode ?? '—'} · {line.materialName ?? t('ext.unknownMaterial')}
                     {line.materialStatus && line.materialStatus !== 'ACTIVE' && (
-                      <Tag color="red" style={{ marginLeft: 6 }}>已停用</Tag>
+                      <Tag color="red" style={{ marginLeft: 6 }}>{t('ext.tagDisabled')}</Tag>
                     )}
                   </span>
                 ),
               },
               {
-                title: '单位用量',
+                title: t('ext.unitUsage'),
                 dataIndex: 'unitQuantity',
                 align: 'right',
                 className: 'num',
@@ -845,31 +851,31 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
                 width: 90,
               },
               {
-                title: '领用数量',
+                title: t('ext.issueQty'),
                 align: 'right',
                 className: 'num',
                 render: (_: unknown, line: ProductionIssuePreviewLine) => <b>{decimalText(line.requiredQty)}</b>,
                 width: 110,
               },
-              { title: '单位', dataIndex: 'uomCode', width: 64, render: (v: string | null) => v ?? '—' },
+              { title: t('inventory.column.unit'), dataIndex: 'uomCode', width: 64, render: (v: string | null) => v ?? '—' },
               {
-                title: '批次 / 序列号',
+                title: t('ext.batchOrSerial'),
                 width: 240,
                 render: (_: unknown, line: ProductionIssuePreviewLine) => {
                   if (!line.trackingType || line.trackingType === 'NONE') {
-                    return <Text type="secondary">无需批次</Text>;
+                    return <Text type="secondary">{t('ext.noBatchNeeded')}</Text>;
                   }
                   if (line.batches.length === 0) {
-                    return <Text type="danger">该物料暂无可用批次库存</Text>;
+                    return <Text type="danger">{t('ext.noBatchStock')}</Text>;
                   }
                   return (
                     <Select
                       style={{ width: 220 }}
-                      placeholder="选择出库批次"
+                      placeholder={t('ext.selectBatch')}
                       value={batchMap[line.materialId]}
                       options={line.batches.map((batch) => ({
                         value: batch.batchNo,
-                        label: `${batch.batchNo}（可用 ${decimalText(batch.quantity)}）`,
+                        label: t('ext.batchOption', { no: batch.batchNo, qty: decimalText(batch.quantity) }),
                       }))}
                       onChange={(value) => setBatchMap((prev) => ({ ...prev, [line.materialId]: value }))}
                     />
@@ -886,6 +892,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
 
 function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const orderId = String(order.id);
   const [quantity, setQuantity] = useState(String(order.quantity ?? ''));
@@ -898,10 +905,10 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
     mutationFn: () => {
       const qty = quantity.trim();
       if (!/^\d{1,14}(\.\d{1,6})?$/.test(qty) || !/[1-9]/.test(qty)) {
-        throw new Error('完工数量必须大于 0 且最多 6 位小数');
+        throw new Error(t('ext.completeQtyPattern'));
       }
       if (needBatch && !batchNo.trim()) {
-        throw new Error(`产成品物料需${tracking === 'SERIAL' ? '序列号' : '批次号'}，请填写`);
+        throw new Error(t('ext.completeBatchRequired', { kind: t(tracking === 'SERIAL' ? 'ext.serialNo' : 'ext.batchNo') }));
       }
       return extendedApi.completeProductionOrder(orderId, {
         quantity: qty,
@@ -911,7 +918,7 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
       });
     },
     onSuccess: async (res) => {
-      message.success(`完工入库完成：完工成本 ${decimalText(res.completedCost)}，单位成本 ${decimalText(res.unitCost)}`);
+      message.success(t('ext.completeDone', { cost: decimalText(res.completedCost), unitCost: decimalText(res.unitCost) }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
         qc.invalidateQueries({ queryKey: ['inventory'] }),
@@ -920,43 +927,43 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
       onClose();
     },
     onError: (err) =>
-      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '完工入库失败'),
+      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('ext.completeFailed')),
   });
 
   return (
     <Modal
       open
-      title={`完工入库 · ${String(order.productionNo ?? '')}`}
+      title={t('ext.completeTitle', { no: String(order.productionNo ?? '') })}
       width={560}
       onCancel={onClose}
       destroyOnHidden
       footer={[
-        <Button key="cancel" onClick={onClose}>取消</Button>,
-        <Button key="ok" type="primary" loading={complete.isPending} onClick={() => complete.mutate()}>确认入库</Button>,
+        <Button key="cancel" onClick={onClose}>{t('common.cancel')}</Button>,
+        <Button key="ok" type="primary" loading={complete.isPending} onClick={() => complete.mutate()}>{t('ext.completeConfirm')}</Button>,
       ]}
     >
       <Alert
         type="info"
         showIcon
         style={{ marginBottom: 14 }}
-        message={`产成品「${String(order.materialName ?? order.productName ?? '')}」将入库到仓库「${String(order.warehouseName ?? '—')}」，并生成生产入库流水。`}
+        message={t('ext.completeHint', { material: String(order.materialName ?? order.productName ?? ''), warehouse: String(order.warehouseName ?? '—') })}
       />
       <Form layout="vertical">
-        <Form.Item label="完工数量" required>
+        <Form.Item label={t('ext.completedQty')} required>
           <Input className="num" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </Form.Item>
-        <Form.Item label="完工日期">
+        <Form.Item label={t('ext.completedDate')}>
           <Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />
         </Form.Item>
-        <Form.Item label={tracking === 'SERIAL' ? '序列号' : '批次号'} required={needBatch}>
+        <Form.Item label={t(tracking === 'SERIAL' ? 'ext.serialNo' : 'ext.batchNo')} required={needBatch}>
           <Input
             maxLength={100}
             value={batchNo}
-            placeholder={needBatch ? '必填：产成品批次/序列号' : '可选'}
+            placeholder={t(needBatch ? 'ext.completeBatchPlaceholder' : 'ext.optional')}
             onChange={(e) => setBatchNo(e.target.value)}
           />
         </Form.Item>
-        <Form.Item label="有效期（可选）">
+        <Form.Item label={t('ext.expiryDateOptional')}>
           <Input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
         </Form.Item>
       </Form>
@@ -966,7 +973,7 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
 
 export function ExtendedPage({ entity }: { entity: string }) {
   const { t } = useI18n();
-  const config = CONFIGS[entity];
+  const config = buildConfigs(t)[entity];
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
   const isAdmin = (me.data?.user.roles ?? []).includes('ADMIN');
@@ -989,21 +996,21 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const cancelOrder = useMutation({
     mutationFn: (id: string) => extendedApi.update('production-orders', id, { status: 'CANCELLED' }),
     onSuccess: async () => {
-      message.success('生产工单已取消');
+      message.success(t('ext.orderCancelled'));
       await qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '取消工单失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.orderCancelFailed')),
   });
   const convertLead = useMutation({
     mutationFn: (id: string) => crmApi.convertLead(id),
     onSuccess: async (c) => {
-      message.success(`已转化为客户：${c.customerCode} ${c.customerName}`);
+      message.success(t('ext.leadConverted', { code: c.customerCode, name: c.customerName }));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', config.entity] }),
         qc.invalidateQueries({ queryKey: ['masterdata'] }),
       ]);
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '转化失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.convertFailed')),
   });
 
   const statusField = config.fields.find((f) => f.name === 'status' || f.name === 'stage');
@@ -1014,7 +1021,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
   });
 
   if (me.isLoading) return null;
-  if (!canView) return <Result status="403" title="没有该模块查看权限" />;
+  if (!canView) return <Result status="403" title={t('ext.noPermission')} />;
 
   const tableFields = config.fields.filter((f) => !f.hideInTable);
 
@@ -1027,11 +1034,11 @@ export function ExtendedPage({ entity }: { entity: string }) {
         </div>
         <Space>
           {config.entity === 'assets' && (
-            <Button onClick={() => setDepOpen(true)}>折旧试算</Button>
+            <Button onClick={() => setDepOpen(true)}>{t('ext.depCalc')}</Button>
           )}
           {canManage && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
-              新建
+              {t('ext.create')}
             </Button>
           )}
         </Space>
@@ -1039,7 +1046,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
       <Card size="small" className="nx-table">
         <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
           <Input.Search
-            placeholder="搜索编码 / 名称"
+            placeholder={t('ext.search')}
             allowClear
             style={{ width: 260 }}
             onSearch={(v) => { setPage(1); setKeyword(v.trim()); }}
@@ -1047,7 +1054,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
           {statusField?.options && (
             <Select
               allowClear
-              placeholder="全部状态"
+              placeholder={t('ext.allStatus')}
               style={{ width: 130 }}
               value={status}
               options={statusField.options.map((x) => ({ value: x.value, label: x.label }))}
@@ -1056,7 +1063,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
           )}
         </div>
         {list.isError ? (
-          <Alert type="error" showIcon message={list.error instanceof ApiError ? list.error.message : '加载失败'} />
+          <Alert type="error" showIcon message={list.error instanceof ApiError ? list.error.message : t('ext.loadFailed')} />
         ) : (
           <Table<Record<string, unknown>>
             size="small"
@@ -1064,8 +1071,8 @@ export function ExtendedPage({ entity }: { entity: string }) {
             loading={list.isFetching}
             dataSource={list.data?.items ?? []}
             scroll={{ x: 'max-content' }}
-            pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => `共 ${n} 条` }}
-            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`暂无${config.title}记录`} /> }}
+            pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => t('common.total', { n }) }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.emptyRecords', { title: config.title })} /> }}
             columns={[
               ...tableFields.map((f) => ({
                 title: f.label,
@@ -1075,7 +1082,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
               })),
               ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
               {
-                title: '操作',
+                title: t('common.actions'),
                 key: '__actions',
                 fixed: 'right' as const,
                 width: !canManage
@@ -1091,24 +1098,24 @@ export function ExtendedPage({ entity }: { entity: string }) {
                   <Space size={0}>
                     {config.entity === 'boms' && (
                       <Button size="small" type="link" onClick={() => setBomRow(record)}>
-                        物料明细
+                        {t('ext.bomLines')}
                       </Button>
                     )}
                     {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'PLANNED' && (
                       <Button size="small" type="link" onClick={() => setIssueRow(record)}>
-                        领料
+                        {t('ext.issue')}
                       </Button>
                     )}
                     {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'IN_PROGRESS' && (
                       <Button size="small" type="link" onClick={() => setCompleteRow(record)}>
-                        完工入库
+                        {t('ext.complete')}
                       </Button>
                     )}
                     {config.entity === 'production-orders' && canManage && record.status === 'PLANNED' && (
                       <Popconfirm
-                        title="确认取消该生产工单？"
-                        okText="确认取消"
-                        cancelText="再想想"
+                        title={t('ext.cancelOrderConfirm')}
+                        okText={t('ext.cancelOrderOk')}
+                        cancelText={t('ext.cancelOrderCancel')}
                         onConfirm={() => cancelOrder.mutate(String(record.id))}
                       >
                         <Button
@@ -1117,7 +1124,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
                           danger
                           loading={cancelOrder.isPending && cancelOrder.variables === String(record.id)}
                         >
-                          取消工单
+                          {t('ext.cancelOrder')}
                         </Button>
                       </Popconfirm>
                     )}
@@ -1128,16 +1135,16 @@ export function ExtendedPage({ entity }: { entity: string }) {
                         loading={convertLead.isPending && convertLead.variables === String(record.id)}
                         onClick={() => convertLead.mutate(String(record.id))}
                       >
-                        转化客户
+                        {t('ext.convertLead')}
                       </Button>
                     )}
                     {canManage && (
                       <Button size="small" type="link" onClick={() => setEditing(record)}>
-                        编辑
+                        {t('common.edit')}
                       </Button>
                     )}
                     <Button size="small" type="link" onClick={() => setAttachRow(record)}>
-                      附件
+                      {t('ext.attachments')}
                     </Button>
                   </Space>
                 ),
@@ -1157,7 +1164,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {attachRow && objectType && (
         <AttachmentDrawer
-          title={`附件 · ${config.title} · ${String(attachRow[config.fields[0]?.name ?? ''] ?? '')}`}
+          title={t('ext.attachmentsTitle', { title: config.title, no: String(attachRow[config.fields[0]?.name ?? ''] ?? '') })}
           entityType={objectType}
           entityId={String(attachRow.id)}
           onClose={() => setAttachRow(null)}
