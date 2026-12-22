@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Empty, Input, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '../../i18n';
 import { ApiError, auditApi, type AuditEventItem } from '../../services/api';
 
 const { Text } = Typography;
 
 export function AuditTab() {
+  const { t } = useI18n();
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const q = useQuery({
@@ -17,7 +19,7 @@ export function AuditTab() {
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input.Search
-          placeholder="搜索动作 / 资源类型 / 资源 ID"
+          placeholder={t('audit.search')}
           allowClear
           style={{ width: 300 }}
           onSearch={(v) => {
@@ -27,15 +29,15 @@ export function AuditTab() {
         />
         <div style={{ flex: 1 }} />
         <Text type="secondary" style={{ fontSize: 12, alignSelf: 'center' }}>
-          审计事件与业务写入同事务落库，由 Outbox 异步投递；仅展示当前租户。
+          {t('audit.hint')}
         </Text>
       </div>
       {q.isError ? (
         <Alert
           type="error"
           showIcon
-          message={q.error instanceof ApiError ? q.error.message : '审计日志加载失败'}
-          action={<Button size="small" onClick={() => void q.refetch()}>重试</Button>}
+          message={q.error instanceof ApiError ? q.error.message : t('audit.loadFailed')}
+          action={<Button size="small" onClick={() => void q.refetch()}>{t('audit.retry')}</Button>}
         />
       ) : (
         <Table<AuditEventItem>
@@ -50,9 +52,9 @@ export function AuditTab() {
             showSizeChanger: false,
             total: q.data?.total ?? 0,
             onChange: setPage,
-            showTotal: (n) => `共 ${n} 条`,
+            showTotal: (n) => t('common.total', { n }),
           }}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无审计事件" /> }}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('audit.empty')} /> }}
           expandable={{
             rowExpandable: (r) => Boolean(r.payload && Object.keys(r.payload).length),
             expandedRowRender: (r) => (
@@ -63,21 +65,21 @@ export function AuditTab() {
           }}
           columns={[
             {
-              title: '时间',
+              title: t('audit.column.time'),
               dataIndex: 'occurredAt',
               width: 160,
               render: (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false }),
             },
-            { title: '操作人', dataIndex: 'userName', width: 110, render: (v: string | null) => v ?? '系统' },
+            { title: t('audit.column.operator'), dataIndex: 'userName', width: 110, render: (v: string | null) => v ?? t('audit.system') },
             {
-              title: '动作',
+              title: t('audit.column.action'),
               dataIndex: 'action',
               width: 220,
               render: (v: string) => <Tag style={{ margin: 0 }} color="geekblue">{v}</Tag>,
             },
-            { title: '资源类型', dataIndex: 'resourceType', width: 150 },
-            { title: '资源 ID', dataIndex: 'resourceId', render: (v: string | null) => v || '—' },
-            { title: '请求 ID', dataIndex: 'requestId', width: 110, render: (v: string | null) => v || '—' },
+            { title: t('audit.column.resourceType'), dataIndex: 'resourceType', width: 150 },
+            { title: t('audit.column.resourceId'), dataIndex: 'resourceId', render: (v: string | null) => v || '—' },
+            { title: t('audit.column.requestId'), dataIndex: 'requestId', width: 110, render: (v: string | null) => v || '—' },
           ]}
         />
       )}

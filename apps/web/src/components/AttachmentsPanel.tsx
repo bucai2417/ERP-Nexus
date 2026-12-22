@@ -4,6 +4,7 @@ import { App, Button, Drawer, Empty, Popconfirm, Table, Typography } from 'antd'
 import { useRef, useState } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
 import { usePermissions } from '../hooks/usePermissions';
+import { useI18n } from '../i18n';
 import { ApiError, attachmentApi, type AttachmentEntityType, type AttachmentItem } from '../services/api';
 
 function sizeText(bytes: number) {
@@ -39,6 +40,7 @@ export function AttachmentsPanel({
   entityId: string;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const { can } = usePermissions();
   const canManage = can(PERMISSIONS.ATTACHMENT_MANAGE);
@@ -51,16 +53,16 @@ export function AttachmentsPanel({
   const remove = useMutation({
     mutationFn: (id: string) => attachmentApi.remove(id),
     onSuccess: async () => {
-      message.success('附件已删除');
+      message.success(t('attachments.deleted'));
       await qc.invalidateQueries({ queryKey: ['attachments', entityType, entityId] });
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('attachments.deleteFailed')),
   });
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      message.error('附件大小不能超过 5MB');
+      message.error(t('attachments.tooLarge'));
       return;
     }
     setUploading(true);
@@ -68,7 +70,7 @@ export function AttachmentsPanel({
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('读取文件失败'));
+        reader.onerror = () => reject(new Error(t('attachments.readFailed')));
         reader.readAsDataURL(file);
       });
       const contentBase64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
@@ -79,10 +81,10 @@ export function AttachmentsPanel({
         mimeType: file.type || undefined,
         contentBase64,
       });
-      message.success(`附件「${file.name}」已上传`);
+      message.success(t('attachments.uploaded', { name: file.name }));
       await qc.invalidateQueries({ queryKey: ['attachments', entityType, entityId] });
     } catch (err) {
-      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : '上传失败');
+      message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('attachments.uploadFailed'));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -92,7 +94,7 @@ export function AttachmentsPanel({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <Typography.Text strong><PaperClipOutlined /> 附件</Typography.Text>
+        <Typography.Text strong><PaperClipOutlined /> {t('attachments.title')}</Typography.Text>
         <div style={{ flex: 1 }} />
         {canManage && (
           <>
@@ -103,7 +105,7 @@ export function AttachmentsPanel({
               onChange={(e) => void onFile(e.target.files?.[0])}
             />
             <Button size="small" icon={<UploadOutlined />} loading={uploading} onClick={() => inputRef.current?.click()}>
-              上传附件
+              {t('attachments.upload')}
             </Button>
           </>
         )}
@@ -114,19 +116,19 @@ export function AttachmentsPanel({
         pagination={false}
         loading={list.isLoading}
         dataSource={list.data?.items ?? []}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无附件" /> }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('attachments.empty')} /> }}
         columns={[
           {
-            title: '文件名',
+            title: t('attachments.column.name'),
             dataIndex: 'fileName',
             render: (v: string, r) => (
               <a href={attachmentApi.downloadUrl(r.id)} target="_blank" rel="noreferrer">{v}</a>
             ),
           },
-          { title: '大小', dataIndex: 'size', width: 90, align: 'right', className: 'num', render: sizeText },
-          { title: '上传人', dataIndex: 'uploadedByName', width: 100, render: (v: string | null) => v ?? '—' },
+          { title: t('attachments.column.size'), dataIndex: 'size', width: 90, align: 'right', className: 'num', render: sizeText },
+          { title: t('attachments.column.uploader'), dataIndex: 'uploadedByName', width: 100, render: (v: string | null) => v ?? '—' },
           {
-            title: '上传时间',
+            title: t('attachments.column.uploadedAt'),
             dataIndex: 'createdAt',
             width: 160,
             render: (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false }),
@@ -134,11 +136,11 @@ export function AttachmentsPanel({
           ...(canManage
             ? [
                 {
-                  title: '操作',
+                  title: t('common.actions'),
                   width: 70,
                   render: (_: unknown, r: AttachmentItem) => (
-                    <Popconfirm title={`确认删除附件 ${r.fileName}？`} okText="删除" onConfirm={() => remove.mutate(r.id)}>
-                      <Button size="small" type="link" danger icon={<DeleteOutlined />} aria-label="删除附件" />
+                    <Popconfirm title={t('attachments.deleteConfirm', { name: r.fileName })} okText={t('attachments.delete')} onConfirm={() => remove.mutate(r.id)}>
+                      <Button size="small" type="link" danger icon={<DeleteOutlined />} aria-label={t('attachments.deleteAria')} />
                     </Popconfirm>
                   ),
                 },

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { HistoryOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Empty, Table, Typography } from 'antd';
@@ -6,6 +7,7 @@ import { auditApi, type ChangeLogItem } from '../services/api';
 type ChangeEntityType = 'sales-order' | 'purchase-order' | 'expense-claim' | 'journal-entry' | 'customer' | 'supplier' | 'material';
 
 export function ChangeLogPanel({ entityType, entityId }: { entityType: ChangeEntityType; entityId: string }) {
+  const { t } = useI18n();
   const q = useQuery({
     queryKey: ['changelog', entityType, entityId],
     queryFn: () => auditApi.changes({ entityType, entityId, page: 1, size: 50 }),
@@ -14,7 +16,7 @@ export function ChangeLogPanel({ entityType, entityId }: { entityType: ChangeEnt
   return (
     <div>
       <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-        <HistoryOutlined /> 变更历史
+        <HistoryOutlined /> {t('changelog.title')}
       </Typography.Text>
       <Table<ChangeLogItem>
         size="small"
@@ -22,18 +24,18 @@ export function ChangeLogPanel({ entityType, entityId }: { entityType: ChangeEnt
         pagination={false}
         loading={q.isLoading}
         dataSource={q.data?.items ?? []}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无变更记录" /> }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('changelog.empty')} /> }}
         columns={[
           {
-            title: '时间',
+            title: t('changelog.column.time'),
             dataIndex: 'changedAt',
             width: 160,
             render: (v: string) => new Date(v).toLocaleString('zh-CN', { hour12: false }),
           },
-          { title: '字段', width: 110, render: (_, r) => r.fieldLabel ?? r.field },
-          { title: '原值', dataIndex: 'oldValue', render: (v: string | null) => v ?? '—' },
-          { title: '新值', dataIndex: 'newValue', render: (v: string | null) => <b>{v ?? '—'}</b> },
-          { title: '操作人', dataIndex: 'changedByName', width: 100, render: (v: string | null) => v ?? '系统' },
+          { title: t('changelog.column.field'), width: 110, render: (_, r) => r.fieldLabel ?? r.field },
+          { title: t('changelog.column.oldValue'), dataIndex: 'oldValue', render: (v: string | null) => v ?? '—' },
+          { title: t('changelog.column.newValue'), dataIndex: 'newValue', render: (v: string | null) => <b>{v ?? '—'}</b> },
+          { title: t('changelog.column.operator'), dataIndex: 'changedByName', width: 100, render: (v: string | null) => v ?? t('changelog.system') },
         ]}
       />
     </div>

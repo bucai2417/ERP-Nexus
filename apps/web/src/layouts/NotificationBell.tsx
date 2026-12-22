@@ -1,9 +1,9 @@
+import { useI18n } from '../i18n';
 import { BellOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Empty, Popover } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../i18n';
 import { notificationApi, type NotificationItem } from '../services/api';
 
 export function NotificationBell() {
@@ -67,11 +67,11 @@ export function NotificationBell() {
           )}
         </div>
         <Button size="small" type="link" disabled={!unreadCount} loading={markAll.isPending} onClick={() => markAll.mutate()}>
-          全部已读
+          {t('notification.markAllRead')}
         </Button>
       </div>
       {(list.data?.items ?? []).length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无通知" style={{ margin: '18px 0' }} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('notification.empty')} style={{ margin: '18px 0' }} />
       ) : (
         <div style={{ maxHeight: 380, overflow: 'auto' }}>
           {(list.data?.items ?? []).map((item) => (

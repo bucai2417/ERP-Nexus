@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useI18n } from '../../i18n';
 import { Result, Tabs, Typography } from 'antd';
 import { PERMISSIONS } from '@nexus/shared';
 import { authApi } from '../../services/api';
@@ -15,6 +16,7 @@ import { UsersTab } from './UsersTab';
 const { Title } = Typography;
 
 export function SettingsPage() {
+  const { t } = useI18n();
   const { data } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
   const permissions = new Set(data?.user.permissions ?? []);
 
@@ -29,24 +31,24 @@ export function SettingsPage() {
   const canManageIntegrations = permissions.has(PERMISSIONS.INTEGRATION_MANAGE);
 
   const items = [
-    ...(canViewOrg ? [{ key: 'org', label: '组织管理', children: <OrgTab /> }] : []),
-    ...(canManageUsers ? [{ key: 'users', label: '用户管理', children: <UsersTab /> }] : []),
-    ...(canManageRoles ? [{ key: 'roles', label: '角色权限', children: <RolesTab /> }] : []),
-    ...(canManageChannel ? [{ key: 'channel', label: '消息通道', children: <ChannelTab /> }] : []),
-    ...(canManagePrint ? [{ key: 'print', label: '打印模板', children: <PrintTemplatesTab /> }] : []),
-    ...(canManageCustomFields ? [{ key: 'customfields', label: '自定义字段', children: <CustomFieldsTab /> }] : []),
-    ...(canManageIntegrations ? [{ key: 'integrations', label: '第三方集成', children: <IntegrationsTab /> }] : []),
-    ...(canViewJobs ? [{ key: 'jobs', label: '调度任务', children: <JobsTab /> }] : []),
-    ...(canViewAudit ? [{ key: 'audit', label: '审计日志', children: <AuditTab /> }] : []),
+    ...(canViewOrg ? [{ key: 'org', label: t('settings.tab.org'), children: <OrgTab /> }] : []),
+    ...(canManageUsers ? [{ key: 'users', label: t('settings.tab.users'), children: <UsersTab /> }] : []),
+    ...(canManageRoles ? [{ key: 'roles', label: t('settings.tab.roles'), children: <RolesTab /> }] : []),
+    ...(canManageChannel ? [{ key: 'channel', label: t('settings.tab.channel'), children: <ChannelTab /> }] : []),
+    ...(canManagePrint ? [{ key: 'print', label: t('settings.tab.print'), children: <PrintTemplatesTab /> }] : []),
+    ...(canManageCustomFields ? [{ key: 'customfields', label: t('settings.tab.customfields'), children: <CustomFieldsTab /> }] : []),
+    ...(canManageIntegrations ? [{ key: 'integrations', label: t('settings.tab.integrations'), children: <IntegrationsTab /> }] : []),
+    ...(canViewJobs ? [{ key: 'jobs', label: t('settings.tab.jobs'), children: <JobsTab /> }] : []),
+    ...(canViewAudit ? [{ key: 'audit', label: t('settings.tab.audit'), children: <AuditTab /> }] : []),
   ];
 
   return (
     <div>
       <Title level={4} style={{ marginTop: 0, marginBottom: 16 }}>
-        系统设置
+        {t('settings.title')}
       </Title>
       {items.length === 0 ? (
-        <Result status="403" title="无权限" subTitle="当前账号没有系统设置相关权限。" />
+        <Result status="403" title={t('settings.noPermission')} subTitle={t('settings.noPermissionSub')} />
       ) : (
         <Tabs items={items} />
       )}

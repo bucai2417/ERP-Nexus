@@ -11,6 +11,7 @@ import {
   type CustomFieldObjectType, type ProductionIssuePreviewLine,
 } from '../../services/api';
 import { statusToneStyle } from '../../theme';
+import { useI18n } from '../../i18n';
 
 const { Title, Text } = Typography;
 
@@ -964,6 +965,7 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
 }
 
 export function ExtendedPage({ entity }: { entity: string }) {
+  const { t } = useI18n();
   const config = CONFIGS[entity];
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
@@ -1071,7 +1073,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
                 key: f.name,
                 render: (value: unknown) => renderCell(f, value),
               })),
-              ...(customFieldColumn(customDefs) ? [customFieldColumn(customDefs)!] : []),
+              ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
               {
                 title: '操作',
                 key: '__actions',

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { PrinterOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Modal, Select, Space, Spin } from 'antd';
@@ -8,6 +9,7 @@ import {
 } from '../services/api';
 
 function PrintPreview({ template, doc }: { template: PrintTemplateItem; doc: RenderedDocument }) {
+  const { t, locale } = useI18n();
   const cfg = template.config;
   const columns = cfg.lineColumns ?? [];
   return (
@@ -17,7 +19,7 @@ function PrintPreview({ template, doc }: { template: PrintTemplateItem; doc: Ren
           <div style={{ fontSize: 13, letterSpacing: 2, color: '#334155' }}>{cfg.companyName}</div>
         )}
         <div style={{ fontSize: 22, fontWeight: 700, margin: '6px 0' }}>{cfg.title || template.name}</div>
-        <div style={{ fontSize: 12, color: '#64748B' }}>单据编号：{doc.entityNo}</div>
+        <div style={{ fontSize: 12, color: '#64748B' }}>{t('print.docNo')}{doc.entityNo}</div>
       </div>
       <div className="nx-print-grid">
         {(cfg.headerFields ?? []).map((f) => (
@@ -59,7 +61,7 @@ function PrintPreview({ template, doc }: { template: PrintTemplateItem; doc: Ren
         <div style={{ marginTop: 12, fontSize: 12, color: '#475569', whiteSpace: 'pre-wrap' }}>{cfg.note}</div>
       )}
       <div style={{ marginTop: 18, fontSize: 11, color: '#94A3B8', textAlign: 'right' }}>
-        预览时间：{new Date().toLocaleString('zh-CN', { hour12: false })}
+        {t('print.previewTime')}{new Date().toLocaleString(locale, { hour12: false })}
       </div>
     </div>
   );
@@ -75,6 +77,7 @@ export function PrintModal({
   onClose: () => void;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const templates = useQuery({
     queryKey: ['print', 'templates', entityType],
     queryFn: () => printApi.templates(entityType),
@@ -95,7 +98,7 @@ export function PrintModal({
 
   const record = useMutation({
     mutationFn: () => {
-      if (!template || !render.data) throw new Error('打印数据未就绪');
+      if (!template || !render.data) throw new Error(t('print.notReady'));
       return printApi.record({
         entityType,
         entityId,
@@ -106,7 +109,7 @@ export function PrintModal({
     onSuccess: () => {
       window.print();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '打印记录失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('print.recordFailed')),
   });
 
   const error = templates.error ?? render.error;
@@ -114,25 +117,25 @@ export function PrintModal({
   return (
     <Modal
       open
-      title={`打印预览${render.data ? ` · ${render.data.entityNo}` : ''}`}
+      title={`${t('print.title')}${render.data ? ` · ${render.data.entityNo}` : ''}`}
       width={920}
       footer={null}
       onCancel={onClose}
       destroyOnHidden
     >
       {error ? (
-        <Alert type="error" showIcon message={error instanceof ApiError ? error.message : '打印数据加载失败'} />
+        <Alert type="error" showIcon message={error instanceof ApiError ? error.message : t('print.loadFailed')} />
       ) : (
         <Spin spinning={templates.isLoading || render.isLoading}>
           <Space style={{ marginBottom: 12 }} wrap>
-            <span>打印模板：</span>
+            <span>{t('print.template')}</span>
             <Select
               style={{ width: 280 }}
               value={template ? (template.id ?? 'default') : 'default'}
               onChange={setSelected}
-              options={list.map((t) => ({
-                value: t.id ?? 'default',
-                label: `${t.name}${t.isSystem ? '（系统）' : ''}`,
+              options={list.map((item) => ({
+                value: item.id ?? 'default',
+                label: `${item.name}${item.isSystem ? t('print.system') : ''}`,
               }))}
             />
             <Button
@@ -142,7 +145,7 @@ export function PrintModal({
               disabled={!template || !render.data}
               onClick={() => record.mutate()}
             >
-              打印
+              {t('print.print')}
             </Button>
           </Space>
           {template && render.data && <PrintPreview template={template} doc={render.data} />}

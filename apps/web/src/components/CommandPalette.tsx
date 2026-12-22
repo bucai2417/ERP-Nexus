@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { ArrowRightOutlined, CompassOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Empty, Input, Modal, Spin, Tag } from 'antd';
@@ -19,6 +20,7 @@ interface Row {
 }
 
 export function CommandPalette({ open, onClose, pages }: { open: boolean; onClose: () => void; pages: PalettePage[] }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -51,14 +53,14 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
         key: `quick:${p.path}`,
         title: p.label,
         subtitle: p.path,
-        tag: '快捷入口',
+        tag: t('palette.tagShortcut'),
         link: p.path,
       }));
     }
     const pageRows: Row[] = pages
       .filter((p) => p.label.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))
       .slice(0, 5)
-      .map((p) => ({ key: `page:${p.path}`, title: p.label, subtitle: p.path, tag: '页面', link: p.path }));
+      .map((p) => ({ key: `page:${p.path}`, title: p.label, subtitle: p.path, tag: t('palette.tagPage'), link: p.path }));
     const hitRows: Row[] = (result.data?.groups ?? []).flatMap((g) =>
       g.items.map((h) => ({ key: `${h.kind}:${h.id}`, title: h.title, subtitle: h.subtitle, tag: h.kindLabel, link: h.link })),
     );
@@ -109,7 +111,7 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
           variant="borderless"
           size="large"
           prefix={<FileSearchOutlined style={{ color: '#4F46E5', fontSize: 17 }} />}
-          placeholder="搜索订单、客户、供应商、物料、发票，或跳转页面…"
+          placeholder={t('palette.placeholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -124,7 +126,7 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
         ) : rows.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={result.isFetching ? '搜索中…' : `没有找到与「${keyword}」匹配的结果`}
+            description={result.isFetching ? t('palette.searching') : t('palette.noResult', { keyword })}
             style={{ padding: '24px 0' }}
           />
         ) : (
@@ -143,7 +145,7 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
                 }}
               >
                 <CompassOutlined />
-                已授权常用页面
+                {t('palette.authorizedPages')}
               </div>
             )}
             {rows.map((row, i) => (
@@ -210,13 +212,13 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span className="nx-kbd">↑</span>
           <span className="nx-kbd">↓</span>
-          选择
+          {t('palette.select')}
           <span className="nx-kbd">Enter</span>
-          跳转
+          {t('palette.jump')}
           <span className="nx-kbd">Esc</span>
-          关闭
+          {t('palette.close')}
         </span>
-        <span>{showResult && result.data ? `共 ${result.data.total} 条业务结果` : '仅检索当前账号有权限的数据'}</span>
+        <span>{showResult && result.data ? t('palette.total', { n: result.data.total }) : t('palette.permissionOnly')}</span>
       </div>
     </Modal>
   );
