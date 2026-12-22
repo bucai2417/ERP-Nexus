@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Result, Space, Spin, Table, Tabs, Tag, Typography } from 'antd';
@@ -11,36 +12,47 @@ import {
 
 const { Title, Text } = Typography;
 
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: '#cbd5e1' },
-  PENDING_APPROVAL: { label: '审批中', color: '#818cf8' },
-  APPROVED: { label: '已批准', color: '#34d399' },
-  REJECTED: { label: '已驳回', color: '#fb7185' },
-  COMPLETED: { label: '已完成', color: '#22c55e' },
-  CANCELLED: { label: '已取消', color: '#94a3b8' },
+const STATUS_COLOR: Record<string, string> = {
+  DRAFT: '#cbd5e1',
+  PENDING_APPROVAL: '#818cf8',
+  APPROVED: '#34d399',
+  REJECTED: '#fb7185',
+  COMPLETED: '#22c55e',
+  CANCELLED: '#94a3b8',
 };
 
 const SALES_COLOR = '#6366f1';
 const PURCHASE_COLOR = '#06b6d4';
 
-const MATCH_STATUS: Record<string, { label: string; color: string }> = {
-  MATCHED: { label: '已匹配', color: 'green' },
-  RECEIPT_PENDING: { label: '未收齐', color: 'blue' },
-  RECEIPT_OVER: { label: '超收', color: 'orange' },
-  INVOICE_PENDING: { label: '未开票', color: 'default' },
-  INVOICE_VARIANCE: { label: '发票差异', color: 'red' },
+const MATCH_COLOR: Record<string, string> = {
+  MATCHED: 'green',
+  RECEIPT_PENDING: 'blue',
+  RECEIPT_OVER: 'orange',
+  INVOICE_PENDING: 'default',
+  INVOICE_VARIANCE: 'red',
 };
+
+function currentLocale(): string {
+  return typeof localStorage !== 'undefined' && localStorage.getItem('nx_locale') === 'en-US' ? 'en-US' : 'zh-CN';
+}
 
 function shortMoney(value: string | number): string {
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) >= 100000000) return `${(n / 100000000).toFixed(2)}亿`;
-  if (Math.abs(n) >= 10000) return `${(n / 10000).toFixed(1)}万`;
-  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+  const locale = currentLocale();
+  if (locale.startsWith('zh')) {
+    if (Math.abs(n) >= 100000000) return `${(n / 100000000).toFixed(2)}亿`;
+    if (Math.abs(n) >= 10000) return `${(n / 10000).toFixed(1)}万`;
+  } else {
+    if (Math.abs(n) >= 1000000000) return `${(n / 1000000000).toFixed(2)}B`;
+    if (Math.abs(n) >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+    if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  }
+  return n.toLocaleString(locale, { maximumFractionDigits: 2 });
 }
 
 function money(value: string | number): string {
-  return Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return Number(value).toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function share(value: number, total: number): string {
@@ -61,6 +73,7 @@ function TrendChart({ months, sales, purchase }: {
   sales: BiTrendPoint[] | null;
   purchase: BiTrendPoint[] | null;
 }) {
+  const { t } = useI18n();
   const [active, setActive] = useState<number | null>(null);
   const salesByMonth = new Map((sales ?? []).map((p) => [p.month, Number(p.amount)]));
   const purchaseByMonth = new Map((purchase ?? []).map((p) => [p.month, Number(p.amount)]));
@@ -100,7 +113,7 @@ function TrendChart({ months, sales, purchase }: {
 
   return (
     <div className="nx-bi-chart-wrap">
-      <svg className="nx-bi-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="销售与采购趋势"
+      <svg className="nx-bi-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('bi.trendAria')}
         onMouseMove={onMove} onMouseLeave={() => setActive(null)}>
         <defs>
           <linearGradient id="biSalesArea" x1="0" y1="0" x2="0" y2="1">
@@ -120,7 +133,7 @@ function TrendChart({ months, sales, purchase }: {
         ))}
         {months.map((month, i) => showLabel(i) && (
           <text key={month} x={x(i)} y={H - 12} textAnchor="middle" fontSize="10" fill="#94a3b8">
-            {Number(month.slice(5))}月
+            {t('reports.monthLabel', { n: Number(month.slice(5)) })}
           </text>
         ))}
         {purchase && <path d={areaPath(purchaseValues)} fill="url(#biPurchaseArea)" />}
@@ -138,8 +151,8 @@ function TrendChart({ months, sales, purchase }: {
       {active !== null && activeMonth && (
         <div className="nx-bi-tooltip" style={{ left: `${(x(active) / W) * 100}%` }}>
           <div style={{ fontWeight: 700, color: '#0f172a' }}>{activeMonth}</div>
-          {sales && <div><span style={{ color: '#4F46E5', fontWeight: 600 }}>● 销售</span> {money(salesValues[active])}</div>}
-          {purchase && <div><span style={{ color: '#0891B2', fontWeight: 600 }}>● 采购</span> {money(purchaseValues[active])}</div>}
+          {sales && <div><span style={{ color: '#4F46E5', fontWeight: 600 }}>● {t('bi.sales')}</span> {money(salesValues[active])}</div>}
+          {purchase && <div><span style={{ color: '#0891B2', fontWeight: 600 }}>● {t('bi.purchase')}</span> {money(purchaseValues[active])}</div>}
         </div>
       )}
     </div>
@@ -188,13 +201,14 @@ function SegmentDonut({ segments, centerLabel }: {
 }
 
 function DonutChart({ statuses }: { statuses: BiStatusCount[] }) {
+  const { t } = useI18n();
   return (
     <SegmentDonut
-      centerLabel="订单总数"
+      centerLabel={t('bi.orderTotal')}
       segments={statuses.map((row) => ({
-        label: STATUS_META[row.status]?.label ?? row.status,
+        label: STATUS_COLOR[row.status] ? t('orderStatus.' + row.status) : row.status,
         count: row.count,
-        color: STATUS_META[row.status]?.color ?? '#cbd5e1',
+        color: STATUS_COLOR[row.status] ?? '#cbd5e1',
       }))}
     />
   );
@@ -255,21 +269,22 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: 
 }
 
 function LowStockTable({ rows }: { rows: { warehouseName: string | null; materialCode: string | null; materialName: string | null; qty: string; reservedQty: string; available: string }[] }) {
+  const { t } = useI18n();
   return (
     <Table
       size="small"
       rowKey={(row) => `${row.warehouseName ?? ''}-${row.materialCode ?? ''}`}
       pagination={false}
       dataSource={rows}
-      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="库存状况良好，暂无低库存项" /> }}
+      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.lowStockEmpty')} /> }}
       columns={[
-        { title: '仓库', dataIndex: 'warehouseName', render: (v: string | null) => v || '—' },
-        { title: '物料编码', dataIndex: 'materialCode', render: (v: string | null) => v || '—' },
-        { title: '物料名称', dataIndex: 'materialName', render: (v: string | null) => v || '—' },
-        { title: '结存数量', dataIndex: 'qty', align: 'right' as const, className: 'num', render: money },
-        { title: '预留数量', dataIndex: 'reservedQty', align: 'right' as const, className: 'num', render: money },
+        { title: t('inventory.column.warehouse'), dataIndex: 'warehouseName', render: (v: string | null) => v || '—' },
+        { title: t('inventory.column.materialCode'), dataIndex: 'materialCode', render: (v: string | null) => v || '—' },
+        { title: t('inventory.column.materialName'), dataIndex: 'materialName', render: (v: string | null) => v || '—' },
+        { title: t('inventory.column.balanceQty'), dataIndex: 'qty', align: 'right' as const, className: 'num', render: money },
+        { title: t('bi.column.reservedQty'), dataIndex: 'reservedQty', align: 'right' as const, className: 'num', render: money },
         {
-          title: '可用数量',
+          title: t('bi.column.available'),
           dataIndex: 'available',
           align: 'right' as const,
           className: 'num',
@@ -298,6 +313,7 @@ function ChartCard({ title, extra, children, className }: {
 }
 
 export function BiPage() {
+  const { t } = useI18n();
   const { me, can } = usePermissions();
   const allowed = can(PERMISSIONS.REPORT_DASHBOARD_VIEW);
   const canAlerts = can(PERMISSIONS.ALERT_VIEW);
@@ -340,12 +356,12 @@ export function BiPage() {
   });
 
   if (me.isLoading) return <Spin />;
-  if (!allowed) return <Result status="403" title="没有 BI 分析查看权限" />;
+  if (!allowed) return <Result status="403" title={t('bi.noPermission')} />;
   if (q.isError) {
     return (
-      <Result status="error" title="BI 数据加载失败"
+      <Result status="error" title={t('bi.loadFailed')}
         subTitle={q.error instanceof Error ? q.error.message : undefined}
-        extra={<Button onClick={() => void q.refetch()}>重试</Button>} />
+        extra={<Button onClick={() => void q.refetch()}>{t('bi.retry')}</Button>} />
     );
   }
   if (!data) return <Spin />;
@@ -367,38 +383,38 @@ export function BiPage() {
   const insights: string[] = [];
   if (data.sales) {
     insights.push(salesRate === null
-      ? '本月销售额与上月无可比数据'
-      : `本月销售额 ${shortMoney(salesCurrent)}，环比${salesRate >= 0 ? '增长' : '下降'} ${Math.abs(salesRate).toFixed(1)}%`);
+      ? t('bi.insight.noCompare')
+      : t('bi.insight.salesRate', { amount: shortMoney(salesCurrent), direction: t(salesRate >= 0 ? 'bi.insight.up' : 'bi.insight.down'), rate: Math.abs(salesRate).toFixed(1) }));
   }
   if (topCustomer && sales12 > 0) {
-    insights.push(`第一大客户 ${topCustomer.name} 近 12 个月贡献 ${share(Number(topCustomer.amount), sales12)} 销售额`);
+    insights.push(t('bi.insight.topCustomer', { name: topCustomer.name, share: share(Number(topCustomer.amount), sales12) }));
   }
   if (data.finance) {
-    insights.push(`应收未收 ${shortMoney(Number(data.finance.receivableOutstanding))}，回款率 ${data.finance.collectionRate}%`);
+    insights.push(t('bi.insight.receivable', { amount: shortMoney(Number(data.finance.receivableOutstanding)), rate: data.finance.collectionRate }));
   }
   if (data.inventory?.lowStock.length) {
-    insights.push(`有 ${data.inventory.lowStock.length} 个仓库物料组合可用量为零或为负`);
+    insights.push(t('bi.insight.lowStock', { n: data.inventory.lowStock.length }));
   }
 
   const kpis = (
     <div className="nx-bi-kpis">
       {data.sales && (
-        <Kpi label="本月销售额（未税）" value={shortMoney(salesCurrent)}
-          sub={salesRate === null ? '上月无有效销售' : `环比 ${salesRate >= 0 ? '↑' : '↓'} ${Math.abs(salesRate).toFixed(1)}%`}
+        <Kpi label={t('bi.kpi.salesMonth')} value={shortMoney(salesCurrent)}
+          sub={salesRate === null ? t('bi.kpi.noPrevSales') : t('bi.kpi.mom', { arrow: salesRate >= 0 ? '↑' : '↓', rate: Math.abs(salesRate).toFixed(1) })}
           tone={salesRate === null ? undefined : salesRate >= 0 ? '#15803d' : '#b91c1c'} />
       )}
       {data.purchase && (
-        <Kpi label="本月采购额（未税）" value={shortMoney(purchaseCurrent)}
-          sub={purchaseRate === null ? '上月无有效采购' : `环比 ${purchaseRate >= 0 ? '↑' : '↓'} ${Math.abs(purchaseRate).toFixed(1)}%`}
+        <Kpi label={t('bi.kpi.purchaseMonth')} value={shortMoney(purchaseCurrent)}
+          sub={purchaseRate === null ? t('bi.kpi.noPrevPurchase') : t('bi.kpi.mom', { arrow: purchaseRate >= 0 ? '↑' : '↓', rate: Math.abs(purchaseRate).toFixed(1) })}
           tone={purchaseRate === null ? undefined : purchaseRate >= 0 ? '#15803d' : '#b91c1c'} />
       )}
       {data.finance && (
-        <Kpi label="应收账款回款率" value={`${data.finance.collectionRate}%`}
-          sub={`未收 ${shortMoney(Number(data.finance.receivableOutstanding))} · 未付 ${shortMoney(Number(data.finance.payableOutstanding))}`} />
+        <Kpi label={t('bi.kpi.collectionRate')} value={`${data.finance.collectionRate}%`}
+          sub={t('bi.kpi.receivablePayable', { unpaid: shortMoney(Number(data.finance.receivableOutstanding)), payable: shortMoney(Number(data.finance.payableOutstanding)) })} />
       )}
       {data.inventory && (
-        <Kpi label="库存估值（移动加权）" value={shortMoney(Number(data.inventory.totalValue))}
-          sub={`${data.inventory.summary.warehouseCount} 个仓库 · 低库存 ${data.inventory.summary.lowStockCount} 项`} />
+        <Kpi label={t('bi.kpi.inventoryValue')} value={shortMoney(Number(data.inventory.totalValue))}
+          sub={t('bi.kpi.warehouseLowStock', { warehouses: data.inventory.summary.warehouseCount, lowStock: data.inventory.summary.lowStockCount })} />
       )}
     </div>
   );
@@ -407,22 +423,22 @@ export function BiPage() {
     <div>
       {kpis}
       <div className="nx-bi-grid">
-        <ChartCard className="nx-bi-span-8" title="销售 / 采购 12 个月趋势"
+        <ChartCard className="nx-bi-span-8" title={t('bi.card.trend')}
           extra={
             <Space size={14}>
-              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: SALES_COLOR }}>●</span> 销售（未税）</span>
-              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: PURCHASE_COLOR }}>●</span> 采购（未税）</span>
+              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: SALES_COLOR }}>●</span> {t('bi.card.salesExclTax')}</span>
+              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: PURCHASE_COLOR }}>●</span> {t('bi.card.purchaseExclTax')}</span>
             </Space>
           }>
           {data.sales || data.purchase
             ? <TrendChart months={months} sales={data.sales?.trend ?? null} purchase={data.purchase?.trend ?? null} />
-            : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="当前账号没有销售或采购查看权限" />}
+            : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noSalesOrPurchase')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="资金与应收应付">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.funds')}>
           {data.finance ? (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748b' }}>应收回款进度</span>
+                <span style={{ color: '#64748b' }}>{t('bi.receivableProgress')}</span>
                 <strong className="num" style={{ color: SALES_COLOR }}>{data.finance.collectionRate}%</strong>
               </div>
               <div className="nx-bi-progress">
@@ -430,10 +446,10 @@ export function BiPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 {[
-                  ['应收总额', data.finance.receivableTotal, '#0f172a'],
-                  ['已收金额', data.finance.receivedTotal, '#15803d'],
-                  ['应收未收', data.finance.receivableOutstanding, '#b45309'],
-                  ['应付未付', data.finance.payableOutstanding, '#be123c'],
+                  [t('bi.fin.receivableTotal'), data.finance.receivableTotal, '#0f172a'],
+                  [t('bi.fin.receivedTotal'), data.finance.receivedTotal, '#15803d'],
+                  [t('bi.fin.receivableOutstanding'), data.finance.receivableOutstanding, '#b45309'],
+                  [t('bi.fin.payableOutstanding'), data.finance.payableOutstanding, '#be123c'],
                 ].map(([label, value, color]) => (
                   <div key={label}>
                     <div style={{ fontSize: 11, color: '#94a3b8' }}>{label}</div>
@@ -441,51 +457,51 @@ export function BiPage() {
                   </div>
                 ))}
               </div>
-              {data.finance.mixedCurrency && <Text type="secondary" style={{ fontSize: 11 }}>含多币种，未做汇率折算。</Text>}
+              {data.finance.mixedCurrency && <Text type="secondary" style={{ fontSize: 11 }}>{t('bi.mixedCurrency')}</Text>}
               <div className="nx-bi-insight-list">
-                <div className="nx-bi-insight">应付合计 {shortMoney(Number(data.finance.payableTotal))}，已付 {shortMoney(Number(data.finance.paidTotal))}</div>
+                <div className="nx-bi-insight">{t('bi.payableInsight', { total: shortMoney(Number(data.finance.payableTotal)), paid: shortMoney(Number(data.finance.paidTotal)) })}</div>
               </div>
             </div>
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无财务台账查看权限" />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noLedgerPermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="销售订单状态结构">
-          {data.sales ? <DonutChart statuses={data.sales.statusCounts} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无销售订单查看权限" />}
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.salesStatus')}>
+          {data.sales ? <DonutChart statuses={data.sales.statusCounts} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noSalesPermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="采购订单状态结构">
-          {data.purchase ? <DonutChart statuses={data.purchase.statusCounts} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无采购订单查看权限" />}
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.purchaseStatus')}>
+          {data.purchase ? <DonutChart statuses={data.purchase.statusCounts} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noPurchasePermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="库存估值分布">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.inventoryValue')}>
           {data.inventory ? (
             <RankBars
-              rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: `数量 ${money(row.qty)}` }))}
+              rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: t('bi.qtyExtra', { qty: money(row.qty) }) }))}
               color="linear-gradient(90deg, #0ea5e9, #67e8f9)"
-              emptyText="暂无库存估值数据"
+              emptyText={t('bi.noInventoryValue')}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无库存查看权限" />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noInventoryPermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-6" title="大客户排行（近 12 个月）"
-          extra={<Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>按已批准 / 完成订单未税金额</Text>}>
+        <ChartCard className="nx-bi-span-6" title={t('bi.card.topCustomers')}
+          extra={<Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{t('bi.rankBasis')}</Text>}>
           {data.sales ? (
             <RankBars
-              rows={data.sales.topCustomers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: `${row.orders} 笔订单` }))}
+              rows={data.sales.topCustomers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
               color="linear-gradient(90deg, #6366f1, #a5b4fc)"
-              emptyText="暂无销售订单数据"
+              emptyText={t('bi.noSalesData')}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无销售订单查看权限" />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noSalesPermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-6" title="供应商排行（近 12 个月）"
-          extra={<Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>按已批准 / 完成订单未税金额</Text>}>
+        <ChartCard className="nx-bi-span-6" title={t('bi.card.topSuppliers')}
+          extra={<Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{t('bi.rankBasis')}</Text>}>
           {data.purchase ? (
             <RankBars
-              rows={data.purchase.topSuppliers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: `${row.orders} 笔订单` }))}
+              rows={data.purchase.topSuppliers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
               color="linear-gradient(90deg, #06b6d4, #67e8f9)"
-              emptyText="暂无采购订单数据"
+              emptyText={t('bi.noPurchaseData')}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无采购订单查看权限" />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noPurchasePermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-12" title="低库存与可用量为负的仓库物料"
-          extra={<Tag color={data.inventory?.lowStock.length ? 'orange' : 'green'} bordered={false}>{data.inventory ? `${data.inventory.lowStock.length} 项` : '—'}</Tag>}>
-          {data.inventory ? <LowStockTable rows={data.inventory.lowStock} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无库存查看权限" />}
+        <ChartCard className="nx-bi-span-12" title={t('bi.card.lowStock')}
+          extra={<Tag color={data.inventory?.lowStock.length ? 'orange' : 'green'} bordered={false}>{data.inventory ? t('bi.itemsCount', { n: data.inventory.lowStock.length }) : '—'}</Tag>}>
+          {data.inventory ? <LowStockTable rows={data.inventory.lowStock} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noInventoryPermission')} />}
         </ChartCard>
       </div>
     </div>
@@ -497,26 +513,26 @@ export function BiPage() {
   const salesTab = (
     <div>
       <div className="nx-bi-kpis">
-        <Kpi label="本月销售额（未税）" value={shortMoney(salesCurrent)}
-          sub={salesRate === null ? '上月无有效销售' : `环比 ${salesRate >= 0 ? '↑' : '↓'} ${Math.abs(salesRate).toFixed(1)}%`}
+        <Kpi label={t('bi.kpi.salesMonth')} value={shortMoney(salesCurrent)}
+          sub={salesRate === null ? t('bi.kpi.noPrevSales') : t('bi.kpi.mom', { arrow: salesRate >= 0 ? '↑' : '↓', rate: Math.abs(salesRate).toFixed(1) })}
           tone={salesRate === null ? undefined : salesRate >= 0 ? '#15803d' : '#b91c1c'} />
-        <Kpi label="近 12 个月累计销售额" value={shortMoney(sales12)} sub="已批准 / 完成订单" />
-        <Kpi label="有效订单数" value={String(salesValidOrders)} sub="已批准 / 已完成" />
-        <Kpi label="Top1 客户贡献" value={topCustomer ? share(Number(topCustomer.amount), sales12) : '—'} sub={topCustomer?.name ?? '暂无客户'} />
+        <Kpi label={t('bi.kpi.sales12')} value={shortMoney(sales12)} sub={t('bi.kpi.approvedCompletedOrders')} />
+        <Kpi label={t('bi.kpi.validOrders')} value={String(salesValidOrders)} sub={t('bi.kpi.approvedCompleted')} />
+        <Kpi label={t('bi.kpi.topCustomerShare')} value={topCustomer ? share(Number(topCustomer.amount), sales12) : '—'} sub={topCustomer?.name ?? t('bi.noCustomer')} />
       </div>
       <div className="nx-bi-grid">
-        <ChartCard className="nx-bi-span-8" title="销售 12 个月趋势"
-          extra={<span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: SALES_COLOR }}>●</span> 未税销售额</span>}>
+        <ChartCard className="nx-bi-span-8" title={t('bi.card.salesTrend')}
+          extra={<span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: SALES_COLOR }}>●</span> {t('bi.salesAmountExclTax')}</span>}>
           <TrendChart months={months} sales={data.sales?.trend ?? []} purchase={null} />
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="销售订单状态结构">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.salesStatus')}>
           <DonutChart statuses={data.sales?.statusCounts ?? []} />
         </ChartCard>
-        <ChartCard className="nx-bi-span-12" title="大客户排行（近 12 个月）">
+        <ChartCard className="nx-bi-span-12" title={t('bi.card.topCustomers')}>
           <RankBars
-            rows={(data.sales?.topCustomers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: `${row.orders} 笔订单` }))}
+            rows={(data.sales?.topCustomers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
             color="linear-gradient(90deg, #6366f1, #a5b4fc)"
-            emptyText="暂无销售订单数据"
+            emptyText={t('bi.noSalesData')}
           />
         </ChartCard>
       </div>
@@ -529,32 +545,32 @@ export function BiPage() {
   const purchaseTab = (
     <div>
       <div className="nx-bi-kpis">
-        <Kpi label="本月采购额（未税）" value={shortMoney(purchaseCurrent)}
-          sub={purchaseRate === null ? '上月无有效采购' : `环比 ${purchaseRate >= 0 ? '↑' : '↓'} ${Math.abs(purchaseRate).toFixed(1)}%`}
+        <Kpi label={t('bi.kpi.purchaseMonth')} value={shortMoney(purchaseCurrent)}
+          sub={purchaseRate === null ? t('bi.kpi.noPrevPurchase') : t('bi.kpi.mom', { arrow: purchaseRate >= 0 ? '↑' : '↓', rate: Math.abs(purchaseRate).toFixed(1) })}
           tone={purchaseRate === null ? undefined : purchaseRate >= 0 ? '#15803d' : '#b91c1c'} />
-        <Kpi label="近 12 个月累计采购额" value={shortMoney(purchase12)} sub="已批准 / 完成订单" />
-        <Kpi label="有效订单数" value={String(purchaseValidOrders)} sub="已批准 / 已完成" />
-        <Kpi label="Top1 供应商贡献" value={topSupplier ? share(Number(topSupplier.amount), purchase12) : '—'} sub={topSupplier?.name ?? '暂无供应商'} />
+        <Kpi label={t('bi.kpi.purchase12')} value={shortMoney(purchase12)} sub={t('bi.kpi.approvedCompletedOrders')} />
+        <Kpi label={t('bi.kpi.validOrders')} value={String(purchaseValidOrders)} sub={t('bi.kpi.approvedCompleted')} />
+        <Kpi label={t('bi.kpi.topSupplierShare')} value={topSupplier ? share(Number(topSupplier.amount), purchase12) : '—'} sub={topSupplier?.name ?? t('bi.noSupplier')} />
       </div>
       <div className="nx-bi-grid">
-        <ChartCard className="nx-bi-span-8" title="采购 12 个月趋势"
-          extra={<span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: PURCHASE_COLOR }}>●</span> 未税采购额</span>}>
+        <ChartCard className="nx-bi-span-8" title={t('bi.card.purchaseTrend')}
+          extra={<span style={{ fontSize: 12, color: '#64748b', fontWeight: 400 }}><span style={{ color: PURCHASE_COLOR }}>●</span> {t('bi.purchaseAmountExclTax')}</span>}>
           <TrendChart months={months} sales={null} purchase={data.purchase?.trend ?? []} />
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="采购订单状态结构">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.purchaseStatus')}>
           <DonutChart statuses={data.purchase?.statusCounts ?? []} />
         </ChartCard>
-        <ChartCard className="nx-bi-span-12" title="供应商排行（近 12 个月）">
+        <ChartCard className="nx-bi-span-12" title={t('bi.card.topSuppliers')}>
           <RankBars
-            rows={(data.purchase?.topSuppliers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: `${row.orders} 笔订单` }))}
+            rows={(data.purchase?.topSuppliers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
             color="linear-gradient(90deg, #06b6d4, #67e8f9)"
-            emptyText="暂无采购订单数据"
+            emptyText={t('bi.noPurchaseData')}
           />
         </ChartCard>
-        <ChartCard className="nx-bi-span-12" title="采购三单匹配（订单 / 收货 / 发票）"
+        <ChartCard className="nx-bi-span-12" title={t('bi.card.threeWayMatch')}
           extra={match.data ? (
             <Tag color={match.data.exceptionCount ? 'orange' : 'green'} bordered={false}>
-              {match.data.matched}/{match.data.total} 已匹配 · 容差 {money(match.data.tolerance)}
+              {t('bi.matchSummary', { matched: match.data.matched, total: match.data.total, tolerance: money(match.data.tolerance) })}
             </Tag>
           ) : undefined}>
           {match.data?.items.length ? (
@@ -565,26 +581,26 @@ export function BiPage() {
               dataSource={match.data.items}
               scroll={{ x: 'max-content' }}
               columns={[
-                { title: '采购订单', dataIndex: 'documentNo', width: 140 },
-                { title: '供应商', dataIndex: 'supplierName', render: (v: string | null) => v || '—' },
-                { title: '业务日期', dataIndex: 'businessDate', width: 100 },
-                { title: '订单金额', dataIndex: 'orderAmount', align: 'right' as const, className: 'num', render: money },
-                { title: '收货金额', dataIndex: 'receivedAmount', align: 'right' as const, className: 'num', render: money },
-                { title: '收货差异', dataIndex: 'receiptVariance', align: 'right' as const, className: 'num', render: (v: string) => <span style={{ color: Number(v) < 0 ? '#b45309' : Number(v) > 0 ? '#be123c' : '#94a3b8' }}>{money(v)}</span> },
-                { title: '开票金额', dataIndex: 'invoicedAmount', align: 'right' as const, className: 'num', render: money },
-                { title: '发票差异', dataIndex: 'invoiceVariance', align: 'right' as const, className: 'num', render: (v: string) => <span style={{ color: Math.abs(Number(v)) > 0.01 ? '#dc2626' : '#94a3b8' }}>{money(v)}</span> },
+                { title: t('bi.column.purchaseOrder'), dataIndex: 'documentNo', width: 140 },
+                { title: t('bi.column.supplier'), dataIndex: 'supplierName', render: (v: string | null) => v || '—' },
+                { title: t('inventory.column.businessDate'), dataIndex: 'businessDate', width: 100 },
+                { title: t('bi.column.orderAmount'), dataIndex: 'orderAmount', align: 'right' as const, className: 'num', render: money },
+                { title: t('bi.column.receivedAmount'), dataIndex: 'receivedAmount', align: 'right' as const, className: 'num', render: money },
+                { title: t('bi.column.receiptVariance'), dataIndex: 'receiptVariance', align: 'right' as const, className: 'num', render: (v: string) => <span style={{ color: Number(v) < 0 ? '#b45309' : Number(v) > 0 ? '#be123c' : '#94a3b8' }}>{money(v)}</span> },
+                { title: t('bi.column.invoicedAmount'), dataIndex: 'invoicedAmount', align: 'right' as const, className: 'num', render: money },
+                { title: t('bi.column.invoiceVariance'), dataIndex: 'invoiceVariance', align: 'right' as const, className: 'num', render: (v: string) => <span style={{ color: Math.abs(Number(v)) > 0.01 ? '#dc2626' : '#94a3b8' }}>{money(v)}</span> },
                 {
-                  title: '匹配状态',
+                  title: t('bi.column.matchStatus'),
                   dataIndex: 'status',
                   width: 100,
                   render: (v: string) => {
-                    const meta = MATCH_STATUS[v] ?? { label: v, color: 'default' };
-                    return <Tag color={meta.color} bordered={false}>{meta.label}</Tag>;
+                    const color = MATCH_COLOR[v] ?? 'default';
+                    return <Tag color={color} bordered={false}>{MATCH_COLOR[v] ? t('bi.match.' + v) : v}</Tag>;
                   },
                 },
               ]}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={match.isLoading ? '加载中…' : '暂无已批准 / 完成的采购订单'} />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(match.isLoading ? 'bi.loading' : 'bi.noMatchedOrders')} />}
         </ChartCard>
       </div>
     </div>
@@ -595,20 +611,20 @@ export function BiPage() {
       {data.inventory ? (
         <>
           <div className="nx-bi-kpis">
-            <Kpi label="库存估值（移动加权）" value={shortMoney(Number(data.inventory.totalValue))} sub="按仓库滚动平均成本" />
-            <Kpi label="仓库数" value={String(data.inventory.summary.warehouseCount)} sub="启用及历史仓库" />
-            <Kpi label="库存记录 / 累计流水" value={`${data.inventory.summary.balanceCount} / ${data.inventory.summary.transactionCount}`} />
-            <Kpi label="低库存组合" value={String(data.inventory.summary.lowStockCount)} tone={data.inventory.summary.lowStockCount ? '#d97706' : undefined} sub="可用量 ≤ 0" />
+            <Kpi label={t('bi.kpi.inventoryValue')} value={shortMoney(Number(data.inventory.totalValue))} sub={t('bi.kpi.rollingCost')} />
+            <Kpi label={t('bi.kpi.warehouses')} value={String(data.inventory.summary.warehouseCount)} sub={t('bi.kpi.warehousesSub')} />
+            <Kpi label={t('bi.kpi.recordsMovements')} value={`${data.inventory.summary.balanceCount} / ${data.inventory.summary.transactionCount}`} />
+            <Kpi label={t('bi.kpi.lowStockCombos')} value={String(data.inventory.summary.lowStockCount)} tone={data.inventory.summary.lowStockCount ? '#d97706' : undefined} sub={t('bi.kpi.availableLEZero')} />
           </div>
           <div className="nx-bi-grid">
-            <ChartCard className="nx-bi-span-8" title="各仓库库存估值">
+            <ChartCard className="nx-bi-span-8" title={t('bi.card.warehouseValues')}>
               <RankBars
-                rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: `数量 ${money(row.qty)}` }))}
+                rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: t('bi.qtyExtra', { qty: money(row.qty) }) }))}
                 color="linear-gradient(90deg, #0ea5e9, #67e8f9)"
-                emptyText="暂无库存估值数据"
+                emptyText={t('bi.noInventoryValue')}
               />
             </ChartCard>
-            <ChartCard className="nx-bi-span-4" title="按单位结存">
+            <ChartCard className="nx-bi-span-4" title={t('bi.card.byUom')}>
               {data.inventory.summary.quantityByUnit.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {data.inventory.summary.quantityByUnit.map((row) => (
@@ -618,15 +634,15 @@ export function BiPage() {
                     </div>
                   ))}
                 </div>
-              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无库存结存" />}
+              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noBalances')} />}
             </ChartCard>
-            <ChartCard className="nx-bi-span-12" title="低库存与可用量为负的仓库物料"
-              extra={<Tag color={data.inventory.lowStock.length ? 'orange' : 'green'} bordered={false}>{data.inventory.lowStock.length} 项</Tag>}>
+            <ChartCard className="nx-bi-span-12" title={t('bi.card.lowStock')}
+              extra={<Tag color={data.inventory.lowStock.length ? 'orange' : 'green'} bordered={false}>{t('bi.itemsCount', { n: data.inventory.lowStock.length })}</Tag>}>
               <LowStockTable rows={data.inventory.lowStock} />
             </ChartCard>
           </div>
         </>
-      ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无库存查看权限" />}
+      ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noInventoryPermission')} />}
     </div>
   );
 
@@ -635,54 +651,54 @@ export function BiPage() {
       {data.finance ? (
         <>
           <div className="nx-bi-kpis">
-            <Kpi label="应收总额" value={shortMoney(Number(data.finance.receivableTotal))} sub={`已收 ${shortMoney(Number(data.finance.receivedTotal))}`} />
-            <Kpi label="应收未收" value={shortMoney(Number(data.finance.receivableOutstanding))} sub={`回款率 ${data.finance.collectionRate}%`} tone="#b45309" />
-            <Kpi label="应付总额" value={shortMoney(Number(data.finance.payableTotal))} sub={`已付 ${shortMoney(Number(data.finance.paidTotal))}`} />
-            <Kpi label="应付未付" value={shortMoney(Number(data.finance.payableOutstanding))} tone="#be123c" />
+            <Kpi label={t('bi.kpi.receivableTotal')} value={shortMoney(Number(data.finance.receivableTotal))} sub={t('bi.kpi.received', { amount: shortMoney(Number(data.finance.receivedTotal)) })} />
+            <Kpi label={t('bi.kpi.receivableOutstanding')} value={shortMoney(Number(data.finance.receivableOutstanding))} sub={t('bi.kpi.collectionRateSub', { rate: data.finance.collectionRate })} tone="#b45309" />
+            <Kpi label={t('bi.kpi.payableTotal')} value={shortMoney(Number(data.finance.payableTotal))} sub={t('bi.kpi.paid', { amount: shortMoney(Number(data.finance.paidTotal)) })} />
+            <Kpi label={t('bi.kpi.payableOutstanding')} value={shortMoney(Number(data.finance.payableOutstanding))} tone="#be123c" />
           </div>
           <div className="nx-bi-grid">
-            <ChartCard className="nx-bi-span-6" title="应收账款账龄">
+            <ChartCard className="nx-bi-span-6" title={t('bi.card.receivableAging')}>
               <AgingBars rows={data.finance.receivablesAging} color="linear-gradient(90deg, #6366f1, #a5b4fc)" />
             </ChartCard>
-            <ChartCard className="nx-bi-span-6" title="应付账款账龄">
+            <ChartCard className="nx-bi-span-6" title={t('bi.card.payableAging')}>
               <AgingBars rows={data.finance.payablesAging} color="linear-gradient(90deg, #f59e0b, #fcd34d)" />
             </ChartCard>
-            <ChartCard className="nx-bi-span-6" title="增值税月度测算">
+            <ChartCard className="nx-bi-span-6" title={t('bi.card.vat')}>
               {tax.data ? (
                 <>
                   <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 10, fontSize: 12 }}>
-                    <span>销项 <b className="num">{shortMoney(Number(tax.data.outputVat))}</b></span>
-                    <span>进项 <b className="num">{shortMoney(Number(tax.data.inputVat))}</b></span>
-                    <span>{tax.data.credit !== '0.000000' ? '留抵' : '应纳'} <b className="num">{shortMoney(Number(tax.data.credit !== '0.000000' ? tax.data.credit : tax.data.payable))}</b></span>
+                    <span>{t('bi.tax.outputShort')} <b className="num">{shortMoney(Number(tax.data.outputVat))}</b></span>
+                    <span>{t('bi.tax.inputShort')} <b className="num">{shortMoney(Number(tax.data.inputVat))}</b></span>
+                    <span>{t(tax.data.credit !== '0.000000' ? 'bi.tax.creditShort' : 'bi.tax.payableShort')} <b className="num">{shortMoney(Number(tax.data.credit !== '0.000000' ? tax.data.credit : tax.data.payable))}</b></span>
                   </div>
                   <Table
                     size="small"
                     rowKey="month"
                     pagination={false}
                     dataSource={tax.data.monthly.slice(-6)}
-                    locale={{ emptyText: '暂无已开具发票' }}
+                    locale={{ emptyText: t('bi.tax.noInvoices') }}
                     columns={[
-                      { title: '月份', dataIndex: 'month', width: 80 },
-                      { title: '销项税额', dataIndex: 'outputVat', align: 'right' as const, className: 'num', render: shortMoney },
-                      { title: '进项税额', dataIndex: 'inputVat', align: 'right' as const, className: 'num', render: shortMoney },
-                      { title: '应纳', dataIndex: 'payable', align: 'right' as const, className: 'num', render: shortMoney },
+                      { title: t('reports.tax.month'), dataIndex: 'month', width: 80 },
+                      { title: t('reports.tax.output'), dataIndex: 'outputVat', align: 'right' as const, className: 'num', render: shortMoney },
+                      { title: t('reports.tax.input'), dataIndex: 'inputVat', align: 'right' as const, className: 'num', render: shortMoney },
+                      { title: t('reports.tax.payableCol'), dataIndex: 'payable', align: 'right' as const, className: 'num', render: shortMoney },
                     ]}
                   />
                 </>
-              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={tax.isLoading ? '加载中…' : '暂无税务数据'} />}
+              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(tax.isLoading ? 'bi.loading' : 'bi.tax.noData')} />}
             </ChartCard>
-            <ChartCard className="nx-bi-span-6" title={`财务快报（${currentPeriod}）`}>
+            <ChartCard className="nx-bi-span-6" title={t('bi.card.financialBrief', { period: currentPeriod ?? '' })}>
               {!canLedger ? (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无总账查看权限" />
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noLedgerPermission2')} />
               ) : income.data && balance.data ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
                   {[
-                    ['营业收入', income.data.totalRevenue, '#0f172a'],
-                    ['营业费用', income.data.totalExpense, '#b45309'],
-                    ['净利润', income.data.netProfit, Number(income.data.netProfit) >= 0 ? '#15803d' : '#b91c1c'],
-                    ['资产总计', balance.data.totalAssets, '#0f172a'],
-                    ['负债合计', balance.data.totalLiabilities, '#b45309'],
-                    ['所有者权益', balance.data.totalEquity, '#4f46e5'],
+                    [t('bi.fin.revenue'), income.data.totalRevenue, '#0f172a'],
+                    [t('bi.fin.expense'), income.data.totalExpense, '#b45309'],
+                    [t('bi.fin.netProfit'), income.data.netProfit, Number(income.data.netProfit) >= 0 ? '#15803d' : '#b91c1c'],
+                    [t('bi.fin.totalAssets'), balance.data.totalAssets, '#0f172a'],
+                    [t('bi.fin.totalLiabilities'), balance.data.totalLiabilities, '#b45309'],
+                    [t('bi.fin.totalEquity'), balance.data.totalEquity, '#4f46e5'],
                   ].map(([label, value, color]) => (
                     <div key={label}>
                       <div style={{ fontSize: 11, color: '#94a3b8' }}>{label}</div>
@@ -690,34 +706,34 @@ export function BiPage() {
                     </div>
                   ))}
                   <div style={{ gridColumn: '1 / -1' }}>
-                    <Tag color={balance.data.balanced ? 'green' : 'red'} bordered={false}>{balance.data.balanced ? '资产负债表平衡' : '资产负债表不平衡'}</Tag>
+                    <Tag color={balance.data.balanced ? 'green' : 'red'} bordered={false}>{t(balance.data.balanced ? 'bi.fin.balanced' : 'bi.fin.unbalanced')}</Tag>
                   </div>
                 </div>
-              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={income.isLoading || balance.isLoading ? '加载中…' : '暂无财务报表数据'} />}
+              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(income.isLoading || balance.isLoading ? 'bi.loading' : 'bi.noStatements')} />}
             </ChartCard>
           </div>
         </>
-      ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无财务台账查看权限" />}
+      ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noLedgerPermission')} />}
     </div>
   );
 
   const operationsTab = (
     <div>
       <div className="nx-bi-kpis">
-        <Kpi label="待我审批" value={workflow.data ? String(workflow.data.pendingTaskCount) : '—'} sub="当前账号待处理任务" />
-        <Kpi label="我发起审批中" value={workflow.data ? String(workflow.data.myInstanceRunning) : '—'} sub={`累计发起 ${workflow.data?.myInstanceTotal ?? '—'}`} />
-        <Kpi label="预警总数" value={alerts.data ? String(alerts.data.total) : canAlerts ? '—' : '无权限'} sub="实时经营预警" />
-        <Kpi label="严重预警" value={alerts.data ? String(alerts.data.counts.critical) : canAlerts ? '—' : '无权限'} tone={alerts.data?.counts.critical ? '#dc2626' : undefined} />
+        <Kpi label={t('bi.kpi.myApprovals')} value={workflow.data ? String(workflow.data.pendingTaskCount) : '—'} sub={t('bi.kpi.myApprovalsSub')} />
+        <Kpi label={t('bi.kpi.myRunning')} value={workflow.data ? String(workflow.data.myInstanceRunning) : '—'} sub={t('bi.kpi.myTotal', { n: workflow.data?.myInstanceTotal ?? '—' })} />
+        <Kpi label={t('bi.kpi.alertTotal')} value={alerts.data ? String(alerts.data.total) : canAlerts ? '—' : t('bi.noPermissionShort')} sub={t('bi.kpi.alertRealtime')} />
+        <Kpi label={t('bi.kpi.alertCritical')} value={alerts.data ? String(alerts.data.counts.critical) : canAlerts ? '—' : t('bi.noPermissionShort')} tone={alerts.data?.counts.critical ? '#dc2626' : undefined} />
       </div>
       <div className="nx-bi-grid">
-        <ChartCard className="nx-bi-span-4" title="我的审批概览">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.myApprovals')}>
           {workflow.data ? (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               {[
-                ['已通过', workflow.data.myInstanceApproved],
-                ['已驳回', workflow.data.myInstanceRejected],
-                ['已撤回', workflow.data.myInstanceWithdrawn],
-                ['受托待办', workflow.data.delegatedTaskCount],
+                [t('bi.wf.approved'), workflow.data.myInstanceApproved],
+                [t('bi.wf.rejected'), workflow.data.myInstanceRejected],
+                [t('bi.wf.withdrawn'), workflow.data.myInstanceWithdrawn],
+                [t('bi.wf.delegated'), workflow.data.delegatedTaskCount],
               ].map(([label, value]) => (
                 <div key={String(label)}>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>{label}</div>
@@ -725,28 +741,28 @@ export function BiPage() {
                 </div>
               ))}
             </div>
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无审批数据" />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noApprovalData')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="预警级别分布">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.alertLevels')}>
           {alerts.data ? (
             <SegmentDonut
-              centerLabel="预警总数"
+              centerLabel={t('bi.alertTotalCenter')}
               segments={[
-                { label: '严重', count: alerts.data.counts.critical, color: '#ef4444' },
-                { label: '警告', count: alerts.data.counts.warning, color: '#f59e0b' },
-                { label: '提示', count: alerts.data.counts.info, color: '#3b82f6' },
+                { label: t('bi.level.CRITICAL'), count: alerts.data.counts.critical, color: '#ef4444' },
+                { label: t('bi.level.WARNING'), count: alerts.data.counts.warning, color: '#f59e0b' },
+                { label: t('bi.level.INFO'), count: alerts.data.counts.info, color: '#3b82f6' },
               ]}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={canAlerts ? '暂无预警数据' : '无预警查看权限'} />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(canAlerts ? 'bi.noAlertData' : 'bi.noAlertPermission')} />}
         </ChartCard>
-        <ChartCard className="nx-bi-span-4" title="审批与风险说明">
+        <ChartCard className="nx-bi-span-4" title={t('bi.card.approvalRisk')}>
           <div className="nx-bi-insight-list">
-            <div className="nx-bi-insight">审批中心待办与发起记录来自当前账号权限范围。</div>
-            <div className="nx-bi-insight">预警由低库存、批次效期、合同到期、预算超支、逾期应收、供应商风险与审批超时实时计算。</div>
-            <div className="nx-bi-insight">可前往「审批中心」或「预警中心」处理具体事项。</div>
+            <div className="nx-bi-insight">{t('bi.note.approval')}</div>
+            <div className="nx-bi-insight">{t('bi.note.alerts')}</div>
+            <div className="nx-bi-insight">{t('bi.note.goto')}</div>
           </div>
         </ChartCard>
-        <ChartCard className="nx-bi-span-12" title="当前预警明细">
+        <ChartCard className="nx-bi-span-12" title={t('bi.card.alertDetails')}>
           {alerts.data?.items.length ? (
             <Table
               size="small"
@@ -756,29 +772,29 @@ export function BiPage() {
               scroll={{ x: 760 }}
               columns={[
                 {
-                  title: '级别',
+                  title: t('bi.column.level'),
                   dataIndex: 'severity',
                   width: 80,
-                  render: (v: string) => <Tag color={v === 'CRITICAL' ? 'red' : v === 'WARNING' ? 'orange' : 'blue'} bordered={false}>{v === 'CRITICAL' ? '严重' : v === 'WARNING' ? '警告' : '提示'}</Tag>,
+                  render: (v: string) => <Tag color={v === 'CRITICAL' ? 'red' : v === 'WARNING' ? 'orange' : 'blue'} bordered={false}>{t('bi.level.' + v)}</Tag>,
                 },
-                { title: '类型', dataIndex: 'typeLabel', width: 120 },
-                { title: '标题', dataIndex: 'title' },
-                { title: '详情', dataIndex: 'detail', ellipsis: true },
+                { title: t('bi.column.type'), dataIndex: 'typeLabel', width: 120 },
+                { title: t('bi.column.title'), dataIndex: 'title' },
+                { title: t('bi.column.detail'), dataIndex: 'detail', ellipsis: true },
               ]}
             />
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={canAlerts ? '当前没有预警' : '无预警查看权限'} />}
+          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t(canAlerts ? 'bi.noAlertsNow' : 'bi.noAlertPermission')} />}
         </ChartCard>
       </div>
     </div>
   );
 
   const tabItems = [
-    { key: 'overview', label: '经营总览', children: overviewTab },
-    ...(data.sales ? [{ key: 'sales', label: '销售分析', children: salesTab }] : []),
-    ...(data.purchase ? [{ key: 'purchase', label: '采购分析', children: purchaseTab }] : []),
-    ...(data.inventory ? [{ key: 'inventory', label: '库存分析', children: inventoryTab }] : []),
-    ...(data.finance ? [{ key: 'finance', label: '财务分析', children: financeTab }] : []),
-    { key: 'operations', label: '运营与风险', children: operationsTab },
+    { key: 'overview', label: t('bi.tab.overview'), children: overviewTab },
+    ...(data.sales ? [{ key: 'sales', label: t('bi.tab.sales'), children: salesTab }] : []),
+    ...(data.purchase ? [{ key: 'purchase', label: t('bi.tab.purchase'), children: purchaseTab }] : []),
+    ...(data.inventory ? [{ key: 'inventory', label: t('bi.tab.inventory'), children: inventoryTab }] : []),
+    ...(data.finance ? [{ key: 'finance', label: t('bi.tab.finance'), children: financeTab }] : []),
+    { key: 'operations', label: t('bi.tab.operations'), children: operationsTab },
   ];
 
   return (
@@ -787,17 +803,17 @@ export function BiPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
           <div>
             <div className="nx-bi-hero-eyebrow">BUSINESS INTELLIGENCE</div>
-            <Title level={3} style={{ margin: 0, color: '#0F172A', fontWeight: 750, letterSpacing: -0.4 }}>BI 分析中心</Title>
+            <Title level={3} style={{ margin: 0, color: '#0F172A', fontWeight: 750, letterSpacing: -0.4 }}>{t('bi.title')}</Title>
             <Text style={{ color: '#475569', fontSize: 13 }}>
-              近 12 个月经营趋势与结构分析 · {data.period.from} 至 {data.period.to}
+              {t('bi.headerSub', { from: data.period.from, to: data.period.to })}
             </Text>
           </div>
           <Space>
             <Tag color="geekblue" bordered={false} style={{ margin: 0, borderRadius: 999, padding: '3px 10px' }}>
-              数据截至 {data.period.to}
+              {t('bi.dataAsOf', { to: data.period.to })}
             </Tag>
             <Button className="nx-hero-btn" icon={<ReloadOutlined />} loading={q.isFetching} onClick={() => void q.refetch()}>
-              刷新数据
+              {t('bi.refresh')}
             </Button>
           </Space>
         </div>
