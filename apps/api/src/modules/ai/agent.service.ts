@@ -13,13 +13,14 @@ import { parseOrThrow } from '../../common/zod';
 import { AgentModel, localPlan, scrub, type ReadTool } from './agent-model';
 import { draftRights, has, queryMetric, reader, toolRights, type Principal } from './metrics';
 import { parseDraft, preview, validateSnapshot } from './draft';
+import { t } from '../../common/i18n';
 
 interface Meta { requestId?: string; clientIp?: string }
-const missing = () => new NotFoundException('未找到相应的对话或确认单');
+const missing = () => new NotFoundException(t('ai.answer.notFound'));
 const owns = (table: typeof aiConversation | typeof aiProposal | typeof aiQueryLog, actor: Principal) =>
   and(eq(table.tenantId, actor.tenantId), eq(table.userId, actor.userId));
 function assertAccess(actor: Principal, codes: string[]) {
-  if (!has(actor, [P.AI_ASSISTANT_USE, ...codes])) throw new ForbiddenException('当前账户没有该工具所需的业务权限');
+  if (!has(actor, [P.AI_ASSISTANT_USE, ...codes])) throw new ForbiddenException(t('ai.answer.noToolPermission'));
 }
 function publicProposal(p: typeof aiProposal.$inferSelect): AgentProposal {
   const status = p.status === 'PENDING' && p.expiresAt.getTime() <= Date.now() ? 'EXPIRED' : p.status;
@@ -53,10 +54,10 @@ export class AgentService {
     return withTenant(this.db, actor.tenantId, async tx => {
       await tx.execute(sql`select set_config('app.user_id', ${actor.userId}, true)`);
       const live = await resolvePermissions(tx, actor.tenantId, actor.userId);
-      if (!live || live.legalEntityId !== actor.legalEntityId) throw new ForbiddenException('成员关系已变化，请重新登录');
+      if (!live || live.legalEntityId !== actor.legalEntityId) throw new ForbiddenException(t('ai.answer.membershipChanged'));
       assertAccess(actor, []);
       if (!actor.permissions.every(code => live.permissions.includes(code))) {
-        throw new ForbiddenException('授权已变更，请刷新后重试');
+        throw new ForbiddenException(t('ai.answer.authChanged'));
       }
       return fn(tx);
     });
@@ -82,7 +83,7 @@ export class AgentService {
       const proposals = turns.length ? await tx.select().from(aiProposal).where(and(owns(aiProposal, actor), inArray(aiProposal.queryId, turns.map(t => t.id)))) : [];
       const items = turns.reverse().map(turn => has(actor, turn.permissions)
         ? publicTurn(turn, proposals.find(p => p.queryId === turn.id))
-        : { ...publicTurn(turn), question: '历史消息', answer: '业务权限已变更，内容不可见。', metrics: [] });
+        : { ...publicTurn(turn), question: t('ai.answer.historyQuestion'), answer: t('ai.answer.historyHidden'), metrics: [] });
       return { items, total: count.n, page, size };
     });
   }
@@ -112,21 +113,21 @@ export class AgentService {
       toolRights[name].forEach(code => rights.add(code));
       return value;
     };
-    if (/付款|转账|打款|发薪|调薪|过账|批量改价|库存调整|直接出库|直接入库|授权|提权|自动审批|执行\s*SQL/i.test(question)) {
+    if (/付款|转账|打款|发薪|调薪|过账|批量改价|库存调整|直接出库|直接入库|授权|提权|自动审批|payment|transfer|payroll|posting|reprice|stock adjustment|grant|authorize|auto.?approve|执行\s*SQL/i.test(question)) {
       mode = 'REVIEW';
-      answer = '这类操作需要在对应业务模块核实对象、金额和审批权限。助手没有执行权限，未进行任何业务变更。';
+      answer = t('ai.answer.refuse');
     } else if (draftRequest) {
       draftRights(draftRequest.type).forEach(code => rights.add(code));
       draft = await this.scoped(actor, tx => {
         assertAccess(actor, [...rights]);
         return preview(tx, actor, draftRequest);
       });
-      answer = '请核对以下预览。只有你确认后才会新建一张订单草稿，不会提交审批、改变库存或产生付款。';
-    } else if (/起草|新建|创建|生成.*订单/.test(question)) {
-      answer = '请按“起草销售订单 客户编码 物料编码 数量 [单价]”或“起草采购订单 供应商编码 物料编码 数量 [单价]”输入。省略单价时使用物料标准价。';
+      answer = t('ai.answer.proposalPreview');
+    } else if (/起草|新建|创建|生成.*订单|draft|create.*order/i.test(question)) {
+      answer = t('ai.answer.draftFormat');
     } else {
       if (request.useModel) {
-        if (!this.model.available(tenantId)) throw new BadRequestException('该租户未启用模型，请切换至本地模式');
+        if (!this.model.available(tenantId)) throw new BadRequestException(t('ai.answer.modelDisabled'));
         try {
           answer = await this.model.run(tenantId, question, prior, this.readers(actor), read);
           mode = 'MODEL';
@@ -139,14 +140,14 @@ export class AgentService {
         const plan = localPlan(question, prior);
         const allowed = plan.filter(name => has(actor, toolRights[name]));
         for (const tool of allowed) await read(tool);
-        answer = !metrics.length ? '当前账户没有相关指标的查看权限。' : metrics.length === 1 ? metrics[0].label : '已按你的权限汇总以下指标。';
-        if (allowed.length !== plan.length && metrics.length) answer += ' 未授权的指标已省略。';
-        if (mode === 'FALLBACK') answer = '模型未返回可验证的结果，已切换至本地查询。' + answer;
+        answer = !metrics.length ? t('ai.answer.noMetricPermission') : metrics.length === 1 ? metrics[0].label : t('ai.answer.aggregated');
+        if (allowed.length !== plan.length && metrics.length) answer += t('ai.answer.omitted');
+        if (mode === 'FALLBACK') answer = t('ai.answer.fallback') + answer;
       }
     }
     return this.scoped(actor, async tx => {
       assertAccess(actor, [...rights]);
-      const title = draft ? `${draft.type === 'sales' ? '销售' : '采购'}订单草稿` : metrics.map(m => m.label).join(' · ').slice(0, 96) || '操作咨询';
+      const title = draft ? t('ai.answer.draftTitle', { kind: t(draft.type === 'sales' ? 'ai.metric.order.kind.sales' : 'ai.metric.order.kind.purchase') }) : metrics.map(m => m.label).join(' · ').slice(0, 96) || t('ai.answer.consultTitle');
       let conversationId = request.conversationId;
       if (!conversationId) {
         const [conversation] = await tx.insert(aiConversation).values({ tenantId, userId, title }).returning();
@@ -174,7 +175,7 @@ export class AgentService {
       assertAccess(actor, [...draftRights(d.type), ...(action === 'confirm' ? [P.AI_PROPOSAL_CONFIRM] : [])]);
       const status = action === 'confirm' ? 'CONFIRMED' : 'CANCELLED';
       if (proposal.status === status) return publicProposal(proposal);
-      if (publicProposal(proposal).status !== 'PENDING') throw new ConflictException('确认单已过期或已处理');
+      if (publicProposal(proposal).status !== 'PENDING') throw new ConflictException(t('ai.answer.proposalExpired'));
       let documentNo: string | null = null;
       if (action === 'confirm') {
         const fresh = await preview(tx, actor, { ...d, price: d.priceSource === 'manual' ? d.unitPrice : undefined });

@@ -10,6 +10,7 @@ import { collectAlerts } from '../alerts/alerts.service';
 import { orderMetric } from '../ai/metrics';
 import { DATABASE } from '../platform/database.token';
 import { pushNotification } from '../platform/notification-sink';
+import { t } from '../../common/i18n';
 
 interface Actor {
   tenantId: string;
@@ -68,17 +69,17 @@ export class BriefingService {
         const m = await orderMetric(tx, actor, 'sales');
         const current = sumMonth(m.amounts, period);
         const previous = hasMonth(m.amounts, previousPeriod) ? sumMonth(m.amounts, previousPeriod) : null;
-        metrics.push(metric('本月销售额（未税）', 'CNY', current, previous));
+        metrics.push(metric(t('briefing.metric.sales'), 'CNY', current, previous));
         const rate = changeRate(current, previous);
         if (rate !== null) {
           const value = Number(rate);
-          if (value >= 20) highlights.push({ severity: 'INFO', title: '销售额环比增长', detail: `${period} 较 ${previousPeriod} 增长 ${rate}%`, link: '/reports' });
-          else if (value <= -20) risks.push({ severity: 'WARNING', title: '销售额环比下滑', detail: `${period} 较 ${previousPeriod} 下降 ${Math.abs(value)}%`, link: '/reports' });
+          if (value >= 20) highlights.push({ severity: 'INFO', title: t('briefing.highlight.salesUp'), detail: t('briefing.highlight.salesUpDetail', { period, previous: previousPeriod, rate }), link: '/reports' });
+          else if (value <= -20) risks.push({ severity: 'WARNING', title: t('briefing.risk.salesDown'), detail: t('briefing.risk.salesDownDetail', { period, previous: previousPeriod, rate: Math.abs(value) }), link: '/reports' });
         }
       }
       if (can(P.PURCHASE_ORDER_VIEW)) {
         const m = await orderMetric(tx, actor, 'purchase');
-        metrics.push(metric('本月采购额（未税）', 'CNY', sumMonth(m.amounts, period), hasMonth(m.amounts, previousPeriod) ? sumMonth(m.amounts, previousPeriod) : null));
+        metrics.push(metric(t('briefing.metric.purchase'), 'CNY', sumMonth(m.amounts, period), hasMonth(m.amounts, previousPeriod) ? sumMonth(m.amounts, previousPeriod) : null));
       }
       if (can(P.FINANCE_INVOICE_VIEW)) {
         const legal = actor.legalEntityId ? eq(invoice.legalEntityId, actor.legalEntityId) : sql`${invoice.legalEntityId} is null`;
@@ -89,7 +90,7 @@ export class BriefingService {
           return new Money(row?.total ?? '0');
         };
         const [current, previous] = await Promise.all([run(period), run(previousPeriod)]);
-        metrics.push(metric('本月开票金额（含税）', 'CNY', current, previous));
+        metrics.push(metric(t('briefing.metric.invoice'), 'CNY', current, previous));
       }
       if (can(P.FINANCE_PAYMENT_VIEW)) {
         const legal = actor.legalEntityId ? eq(financePayment.legalEntityId, actor.legalEntityId) : sql`${financePayment.legalEntityId} is null`;
@@ -100,14 +101,14 @@ export class BriefingService {
           return new Money(row?.total ?? '0');
         };
         const [current, previous] = await Promise.all([run(period), run(previousPeriod)]);
-        metrics.push(metric('本月回款/付款', 'CNY', current, previous));
+        metrics.push(metric(t('briefing.metric.payment'), 'CNY', current, previous));
       }
 
       const todos: BriefingPoint[] = [];
       if (can(P.WORKFLOW_TASK_APPROVE)) {
         const [pending] = await tx.select({ n: sql<number>`count(*)::int` }).from(workflowTask)
           .where(and(eq(workflowTask.tenantId, actor.tenantId), eq(workflowTask.assigneeId, actor.userId), eq(workflowTask.status, 'PENDING')));
-        if (pending.n) todos.push({ severity: 'INFO', title: `待我审批 ${pending.n} 条`, detail: '审批中心可批量处理', link: '/workflow' });
+        if (pending.n) todos.push({ severity: 'INFO', title: t('briefing.todo.approval', { count: pending.n }), detail: t('briefing.todo.approvalDetail'), link: '/workflow' });
       }
 
       if (can(P.ALERT_VIEW)) {
@@ -123,38 +124,38 @@ export class BriefingService {
   }
 
   private summarize(period: string, metrics: BriefingMetric[], highlights: BriefingPoint[], risks: BriefingPoint[], todos: BriefingPoint[]) {
-    if (!metrics.length) return '当前账户没有可汇总的经营指标权限。';
-    const parts = [`本月（${period}）经营简报`];
+    if (!metrics.length) return t('briefing.noPermission');
+    const parts = [t('briefing.summary.title', { period })];
     for (const m of metrics) {
-      const trend = m.changeRate === null ? (m.previous === null ? '上月无数据' : '上月为 0') : `${Number(m.changeRate) >= 0 ? '↑' : '↓'} ${Math.abs(Number(m.changeRate))}%`;
+      const trend = m.changeRate === null ? (m.previous === null ? t('briefing.trend.noData') : t('briefing.trend.zero')) : `${Number(m.changeRate) >= 0 ? '↑' : '↓'} ${Math.abs(Number(m.changeRate))}%`;
       parts.push(`${m.label} ${m.current} ${m.unit}（${trend}）`);
     }
-    if (highlights.length) parts.push(`亮点：${highlights.map((h) => h.title).join('、')}`);
-    if (risks.length) parts.push(`风险 ${risks.length} 项：${risks.slice(0, 3).map((r) => r.title).join('、')}${risks.length > 3 ? ' 等' : ''}`);
-    if (todos.length) parts.push(`待办：${todos.map((t) => t.title).join('、')}`);
-    return parts.join('；').slice(0, 900);
+    if (highlights.length) parts.push(t('briefing.summary.highlights', { items: highlights.map((h) => h.title).join(t('briefing.summary.listSep')) }));
+    if (risks.length) parts.push(t('briefing.summary.risks', { count: risks.length, items: risks.slice(0, 3).map((r) => r.title).join(t('briefing.summary.listSep')), more: risks.length > 3 ? t('briefing.summary.risksMore') : '' }));
+    if (todos.length) parts.push(t('briefing.summary.todos', { items: todos.map((item) => item.title).join(t('briefing.summary.listSep')) }));
+    return parts.join(t('briefing.summary.sep')).slice(0, 900);
   }
 
   /** 调度任务入口：为每个租户中有报表权限的成员推送简报通知（复用通知中心与消息通道）。 */
   async pushDailyBriefings() {
     const tenants = await this.database.select({ id: tenant.id }).from(tenant);
     let notified = 0;
-    for (const t of tenants) {
+    for (const tenantRow of tenants) {
       const members = await this.database.select({ userId: userTenantMembership.userId, legalEntityId: userTenantMembership.defaultLegalEntityId })
         .from(userTenantMembership)
-        .where(and(eq(userTenantMembership.tenantId, t.id), eq(userTenantMembership.membershipStatus, 'ACTIVE')));
+        .where(and(eq(userTenantMembership.tenantId, tenantRow.id), eq(userTenantMembership.membershipStatus, 'ACTIVE')));
       for (const member of members) {
-        const actor = await withTenant(this.database, t.id, async (tx) => {
-          const resolved = await resolvePermissions(tx, t.id, member.userId);
-          return resolved ? { tenantId: t.id, userId: member.userId, permissions: resolved.permissions, legalEntityId: member.legalEntityId } : null;
+        const actor = await withTenant(this.database, tenantRow.id, async (tx) => {
+          const resolved = await resolvePermissions(tx, tenantRow.id, member.userId);
+          return resolved ? { tenantId: tenantRow.id, userId: member.userId, permissions: resolved.permissions, legalEntityId: member.legalEntityId } : null;
         });
         if (!actor || !actor.permissions.includes(P.REPORT_DASHBOARD_VIEW)) continue;
         const briefing = await this.build(actor);
-        await withTenant(this.database, t.id, (tx) => pushNotification(tx, {
-          tenantId: t.id,
+        await withTenant(this.database, tenantRow.id, (tx) => pushNotification(tx, {
+          tenantId: tenantRow.id,
           userId: member.userId,
           type: 'BRIEFING',
-          title: `【经营简报】${briefing.period}`,
+          title: t('briefing.notificationTitle', { period: briefing.period }),
           content: briefing.summary,
           link: '/',
         }));

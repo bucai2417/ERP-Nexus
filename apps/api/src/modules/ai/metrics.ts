@@ -4,6 +4,7 @@ import { type AgentMetric, type AgentTool, type OrderMetric, PERMISSIONS as P } 
 import type { Database } from '../../db/client';
 import { customer, inventoryBalance, material, purchaseOrder, salesOrder, supplier, tenant, workflowInstance, workflowTask } from '../../db/schema';
 import { collectAlerts } from '../alerts/alerts.service';
+import { t } from '../../common/i18n';
 
 export type Principal = { tenantId: string; userId: string; permissions: string[]; legalEntityId: string | null };
 export const reader = 'nexus-insights-v1';
@@ -45,10 +46,10 @@ export async function orderMetric(tx: Database, actor: Principal, kind: 'sales' 
 const clean = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const row = (label: string, value: string | number) => ({ label, value: String(value) });
 const guide = [
-  { words: /审批|待办|撤回/, title: '如何提交审批', body: '在审批中心发布对应业务类型的流程，选择有审批权限且不是提交人的处理人。订单从订单详情提交；审批中，发起人可在“我发起的”撤回。', href: '/workflow' },
-  { words: /库存|入库|出库|仓库/, title: '如何出入库', body: '先创建仓库和非跟踪物料，再进入库存管理选择入库或出库。出库受可用量限制；订单审批不会自动变动库存。', href: '/inventory' },
-  { words: /采购|供应商/, title: '如何采购', body: '在主数据中心维护供应商和物料，然后创建采购订单。可输入“起草采购订单 供应商编码 物料编码 数量”。确认草稿不会自动提交审批。', href: '/purchase/orders' },
-  { words: /销售|下单|客户/, title: '如何销售', body: '在主数据中心维护客户和物料，再创建销售订单。也可输入“起草销售订单 客户编码 物料编码 数量”。确认后请核对并手动提交审批。', href: '/sales/orders' },
+  { words: /审批|待办|撤回|approval|approve|withdraw/i, titleKey: 'ai.guide.approval.title', bodyKey: 'ai.guide.approval.body', href: '/workflow' },
+  { words: /库存|入库|出库|仓库|stock|inventory|inbound|outbound|warehouse/i, titleKey: 'ai.guide.inventory.title', bodyKey: 'ai.guide.inventory.body', href: '/inventory' },
+  { words: /采购|供应商|purchase|procure|supplier/i, titleKey: 'ai.guide.purchase.title', bodyKey: 'ai.guide.purchase.body', href: '/purchase/orders' },
+  { words: /销售|下单|客户|sales|sell|order|customer/i, titleKey: 'ai.guide.sales.title', bodyKey: 'ai.guide.sales.body', href: '/sales/orders' },
 ];
 
 export async function queryMetric(tx: Database, actor: Principal, tool: Exclude<AgentTool, 'draft'>, question: string): Promise<AgentMetric> {
@@ -59,39 +60,39 @@ export async function queryMetric(tx: Database, actor: Principal, tool: Exclude<
     const cur = sumOf(sales.month), prev = sumOf(monthOf(sales.month, -1));
     const rate = prev.isZero() ? null : cur.minus(prev).div(prev.abs()).mul(100).toDecimalPlaces(1).toFixed(1);
     const purchase = await orderMetric(tx, actor, 'purchase');
-    return { tool, label: `${sales.month} 经营简报`, source: '销售/采购订单 · 已批准或完成 · 未税', href: '/', rows: [
-      row('本月销售额', clean(cur.toFixed(6))), row('上月销售额', clean(prev.toFixed(6))), row('销售额环比', rate === null ? '上月无数据' : `${rate}%`),
-      row('本月采购额', clean(purchase.amounts.filter(r => r.month === purchase.month).reduce((a, r) => a.plus(r.total), new Money(0)).toFixed(6))),
-      row('审批中订单', sales.pending + purchase.pending), row('待我审批', (await tx.select({ n: sql<number>`count(*)::int` }).from(workflowTask).where(and(
+    return { tool, label: t('ai.metric.briefing.label', { month: sales.month }), source: t('ai.metric.briefing.source'), href: '/', rows: [
+      row(t('ai.metric.briefing.row.sales'), clean(cur.toFixed(6))), row(t('ai.metric.briefing.row.prevSales'), clean(prev.toFixed(6))), row(t('ai.metric.briefing.row.salesRate'), rate === null ? t('ai.metric.briefing.row.noPrev') : `${rate}%`),
+      row(t('ai.metric.briefing.row.purchase'), clean(purchase.amounts.filter(r => r.month === purchase.month).reduce((a, r) => a.plus(r.total), new Money(0)).toFixed(6))),
+      row(t('ai.metric.briefing.row.pendingOrders'), sales.pending + purchase.pending), row(t('ai.metric.briefing.row.myTasks'), (await tx.select({ n: sql<number>`count(*)::int` }).from(workflowTask).where(and(
         eq(workflowTask.tenantId, actor.tenantId), eq(workflowTask.assigneeId, actor.userId), eq(workflowTask.status,'PENDING'))))[0].n),
-    ], note: rate === null ? '上月没有有效销售，暂无法计算环比。' : Number(rate) < -20 ? `销售额环比下降 ${Math.abs(Number(rate))}%，建议核查订单与客户。` : '环比按上月有效订单金额计算，仅作参考。' };
+    ], note: rate === null ? t('ai.metric.briefing.note.noPrev') : Number(rate) < -20 ? t('ai.metric.briefing.note.drop', { rate: Math.abs(Number(rate)) }) : t('ai.metric.briefing.note.normal') };
   }
   if (tool === 'risks') {
     const alerts = await collectAlerts(tx, actor.tenantId);
     const top = alerts.items.filter(a => a.severity !== 'INFO').slice(0, 8);
-    return { tool, label: '经营风险', source: '预警中心实时计算', href: '/alerts', rows: top.map(a => row(a.typeLabel, a.title)),
-      note: alerts.total ? `共 ${alerts.total} 条预警，其中严重 ${alerts.counts.critical} 条。` : '当前没有预警。' };
+    return { tool, label: t('ai.metric.risks.label'), source: t('ai.metric.risks.source'), href: '/alerts', rows: top.map(a => row(a.typeLabel, a.title)),
+      note: alerts.total ? t('ai.metric.risks.note', { total: alerts.total, critical: alerts.counts.critical }) : t('ai.metric.risks.note.none') };
   }
   if (tool === 'knowledge') {
     const article = guide.find(item => item.words.test(question));
-    return { tool, label: article?.title ?? '操作指南', source: '本地操作手册 v1', href: article?.href ?? '/', rows: [],
-      note: article?.body ?? '可查询审批、销售、采购、库存、主数据，或询问“如何提交订单审批”。输入“起草销售订单 客户编码 物料编码 数量”可预览一张订单。' };
+    return { tool, label: article ? t(article.titleKey) : t('ai.metric.knowledge.label'), source: t('ai.metric.knowledge.source'), href: article?.href ?? '/', rows: [],
+      note: article ? t(article.bodyKey) : t('ai.metric.knowledge.note') };
   }
   if (tool === 'tasks') {
     const [pending] = await tx.select({ count: sql<number>`count(*)::int` }).from(workflowTask).where(and(
       eq(workflowTask.tenantId, actor.tenantId), eq(workflowTask.assigneeId, actor.userId), eq(workflowTask.status,'PENDING')));
     const [mine] = await tx.select({ count: sql<number>`count(*)::int` }).from(workflowInstance).where(and(
       eq(workflowInstance.tenantId, actor.tenantId), eq(workflowInstance.initiatorId, actor.userId), eq(workflowInstance.status,'RUNNING')));
-    return { tool, label: '我的审批', source: '个人任务与审批实例', href: '/workflow', rows: [row('待我审批',pending.count), row('我发起且审批中',mine.count)],
-      note: pending.count ? '建议先处理积压的审批任务。' : '目前没有待处理的审批。' };
+    return { tool, label: t('ai.metric.tasks.label'), source: t('ai.metric.tasks.source'), href: '/workflow', rows: [row(t('ai.metric.tasks.row.pending'),pending.count), row(t('ai.metric.tasks.row.mine'),mine.count)],
+      note: pending.count ? t('ai.metric.tasks.note.has') : t('ai.metric.tasks.note.none') };
   }
   if (tool === 'catalog') {
     const rows = [];
-    for (const [table, label] of [[customer,'客户'], [supplier,'供应商'], [material,'物料']] as const) {
+    for (const [table, label] of [[customer, t('ai.metric.catalog.row.customer')], [supplier, t('ai.metric.catalog.row.supplier')], [material, t('ai.metric.catalog.row.material')]] as const) {
       const [result] = await tx.select({ count: sql<number>`count(*)::int` }).from(table).where(and(eq(table.tenantId, actor.tenantId), eq(table.status,'ACTIVE')));
       rows.push(row(label, result.count));
     }
-    return { tool, label: '主数据概览', source: '主数据中心', href: '/masterdata', rows, note: '仅统计启用的档案，不含联系人或账户资料。' };
+    return { tool, label: t('ai.metric.catalog.label'), source: t('ai.metric.catalog.source'), href: '/masterdata', rows, note: t('ai.metric.catalog.note') };
   }
   if (tool === 'stock') {
     const units = await tx.select({ unit: material.uomCode, qty: sql<string>`sum(${inventoryBalance.qty} - ${inventoryBalance.reservedQty})::text` })
@@ -99,15 +100,15 @@ export async function queryMetric(tx: Database, actor: Principal, tool: Exclude<
       .where(eq(inventoryBalance.tenantId, actor.tenantId)).groupBy(material.uomCode).orderBy(material.uomCode).limit(12);
     const [empty] = await tx.select({ n: sql<number>`count(*)::int` }).from(inventoryBalance)
       .where(and(eq(inventoryBalance.tenantId, actor.tenantId), sql`${inventoryBalance.qty} <= ${inventoryBalance.reservedQty}`));
-    return { tool, label:'可用库存', source:'库存余额 − 预留量', href:'/inventory',
-      rows: [...units.map(u => row(u.unit, clean(u.qty))), row('可用量为零的仓库物料组合', empty.n)],
-      note: !units.length ? '还没有库存流水。' : `按单位分别汇总，最多展示 12 种。${empty.n ? '建议核对缺货项与待交付订单。' : ''}` };
+    return { tool, label: t('ai.metric.stock.label'), source: t('ai.metric.stock.source'), href: '/inventory',
+      rows: [...units.map(u => row(u.unit, clean(u.qty))), row(t('ai.metric.stock.row.empty'), empty.n)],
+      note: !units.length ? t('ai.metric.stock.note.none') : t('ai.metric.stock.note.has') + (empty.n ? t('ai.metric.stock.note.emptyHint') : '') };
   }
   const kind = tool === 'purchase' ? 'purchase' : 'sales';
   const stats = await orderMetric(tx, actor, kind);
-  const label = kind === 'sales' ? '销售' : '采购';
+  const label = t(kind === 'sales' ? 'ai.metric.order.kind.sales' : 'ai.metric.order.kind.purchase');
   const href = `/${kind}/orders`;
-  const source = `${label}订单 · 已批准或已完成 · 未税`;
+  const source = t('ai.metric.order.source', { kind: label });
   if (tool === 'forecast') {
     const rows = [];
     const Money = Decimal.clone({ precision: 40 });
@@ -115,12 +116,12 @@ export async function queryMetric(tx: Database, actor: Principal, tool: Exclude<
       const previous = [-1,-2,-3].map(n => stats.amounts.find(r => r.currency === currency && r.month === monthOf(stats.month, n)));
       if (previous.every(r => r !== undefined)) rows.push(row(currency, previous.reduce((sum,r) => sum.plus(r!.total), new Money(0)).div(3).toFixed(6)));
     }
-    return { tool, label:`${stats.month} 销售预测`, source, href, rows, note: rows.length
-      ? '预测值为前三个完整月份的移动平均，仅作参考，不计作实际收入。' : '缺少连续三个完整月份的同币种有效订单，暂不生成预测。' };
+    return { tool, label: t('ai.metric.forecast.label', { month: stats.month }), source, href, rows, note: rows.length
+      ? t('ai.metric.forecast.note.has') : t('ai.metric.forecast.note.none') };
   }
-  const month = /上月|上个月/.test(question) ? monthOf(stats.month, -1) : stats.month;
+  const month = /上月|上个月|last month|previous month/i.test(question) ? monthOf(stats.month, -1) : stats.month;
   const values = stats.amounts.filter(r => r.month === month);
-  return { tool, label: `${label}概览`, source, href,
-    rows: [row('全部订单', stats.count), row('草稿',stats.drafts), row('审批中',stats.pending), row('已批准或完成',stats.approved), ...values.map(v => row(`${month} · ${v.currency}`, clean(v.total)))],
-    note: `数量为全部期间；${values.length ? '金额按业务日期分币种合计。' : `${month} 暂无有效订单金额。`}${stats.pending ? '建议跟进审批中订单。' : ''}` };
+  return { tool, label: t('ai.metric.overview.label', { kind: label }), source, href,
+    rows: [row(t('ai.metric.overview.row.all'), stats.count), row(t('ai.metric.overview.row.draft'),stats.drafts), row(t('ai.metric.overview.row.pending'),stats.pending), row(t('ai.metric.overview.row.approved'),stats.approved), ...values.map(v => row(`${month} · ${v.currency}`, clean(v.total)))],
+    note: t('ai.metric.overview.note.counts') + (values.length ? t('ai.metric.overview.note.amounts') : t('ai.metric.overview.note.noAmounts', { month })) + (stats.pending ? t('ai.metric.overview.note.followUp') : '') };
 }

@@ -20,6 +20,8 @@ export async function apiFetch<T>(path: string, options?: RequestInit): Promise<
   const headers = new Headers(options?.headers);
   if (options?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   headers.set('X-Nexus-CSRF', '1');
+  const locale = typeof localStorage !== 'undefined' ? localStorage.getItem('nx_locale') : null;
+  if (locale) headers.set('X-Nexus-Locale', locale);
   const res = await fetch(`/api/v1${path}`, {
     ...options,
     credentials: 'include',

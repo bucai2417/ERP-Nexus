@@ -9,6 +9,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { config } from './config';
 import { registerHttpSecurity } from './common/http-security';
+import { LOCALE_HEADER, resolveLocale, runWithLocale } from './common/i18n';
 import { registerRequestMetrics } from './common/observability';
 import { assertProductionSettings } from './common/security-config';
 import { createOpenApiDocument } from './openapi-document';
@@ -35,6 +36,14 @@ async function bootstrap(): Promise<void> {
   registerHttpSecurity(app.getHttpAdapter().getInstance(), config.security);
   registerRequestMetrics(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('api/v1');
+
+  // 请求级 locale：前端每个请求带 X-Nexus-Locale，服务内用 t() 输出对应语言的业务文案。
+  const localeInstance = app.getHttpAdapter().getInstance() as unknown as {
+    addHook: (name: string, fn: (req: { headers: Record<string, unknown> }, reply: unknown, done: () => void) => void) => void;
+  };
+  localeInstance.addHook('onRequest', (req, _reply, done) => {
+    runWithLocale(resolveLocale(req.headers[LOCALE_HEADER]), done);
+  });
 
   const openApiDocument = createOpenApiDocument(app);
   SwaggerModule.setup('api/docs', app, openApiDocument);

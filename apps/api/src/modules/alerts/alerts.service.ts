@@ -18,6 +18,7 @@ import {
 } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { DATABASE } from '../platform/database.token';
+import { t } from '../../common/i18n';
 
 export type AlertSeverity = 'CRITICAL' | 'WARNING' | 'INFO';
 export type AlertType =
@@ -43,18 +44,7 @@ export interface AlertItem {
   occurredAt: string | null;
 }
 
-const TYPE_LABEL: Record<AlertType, string> = {
-  LOW_STOCK: '库存预警',
-  BATCH_EXPIRING: '批次临期',
-  CONTRACT_EXPIRING: '合同到期',
-  BUDGET_OVERUSED: '预算超支',
-  APPROVAL_OVERDUE: '审批超时',
-  RECEIVABLE_OVERDUE: '应收逾期',
-  SUPPLIER_RISK: '供应商风险',
-  SALES_DROP: '销售下滑',
-  STOCK_STALE: '库存呆滞',
-  CUSTOMER_CONCENTRATED: '客户集中',
-};
+const typeLabel = (type: AlertType) => t('alert.type.' + type);
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 const CONTRACT_WARN_DAYS = 30;
@@ -118,10 +108,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `LOW_STOCK:${row.id}`,
           type: 'LOW_STOCK',
-          typeLabel: TYPE_LABEL.LOW_STOCK,
+          typeLabel: typeLabel('LOW_STOCK'),
           severity: critical ? 'CRITICAL' : 'WARNING',
-          title: `库存低水位：${row.materialName}`,
-          detail: `${row.warehouseName} · 账面 ${plain(row.qty)} ${row.uomCode} · 预留 ${plain(row.reservedQty)}`,
+          title: t('alert.lowStock.title', { material: row.materialName }),
+          detail: t('alert.lowStock.detail', { warehouse: row.warehouseName, qty: plain(row.qty), uom: row.uomCode, reserved: plain(row.reservedQty) }),
           link: '/inventory',
           occurredAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
         });
@@ -157,10 +147,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `BATCH_EXPIRING:${row.id}`,
           type: 'BATCH_EXPIRING',
-          typeLabel: TYPE_LABEL.BATCH_EXPIRING,
+          typeLabel: typeLabel('BATCH_EXPIRING'),
           severity: expired ? 'CRITICAL' : daysLeft <= 7 ? 'WARNING' : 'INFO',
-          title: `${expired ? '批次已过期' : '批次临期'}：${row.materialName}`,
-          detail: `${row.batchNo} · ${row.warehouseName} · 结存 ${plain(row.quantity)} · ${row.expiryDate} ${expired ? `已过期 ${Math.abs(daysLeft)} 天` : `剩余 ${daysLeft} 天`}`,
+          title: t(expired ? 'alert.batch.titleExpired' : 'alert.batch.titleExpiring', { material: row.materialName }),
+          detail: t('alert.batch.detail', { batch: row.batchNo, warehouse: row.warehouseName, qty: plain(row.quantity), expiry: row.expiryDate, remain: t(expired ? 'alert.batch.overdue' : 'alert.batch.remaining', { days: Math.abs(daysLeft) }) }),
           link: '/inventory',
           occurredAt: row.expiryDate,
         });
@@ -193,10 +183,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `CONTRACT_EXPIRING:${row.id}`,
           type: 'CONTRACT_EXPIRING',
-          typeLabel: TYPE_LABEL.CONTRACT_EXPIRING,
+          typeLabel: typeLabel('CONTRACT_EXPIRING'),
           severity: expired ? 'CRITICAL' : daysLeft <= 7 ? 'WARNING' : 'INFO',
-          title: expired ? `合同已到期：${row.title}` : `合同即将到期：${row.title}`,
-          detail: `${row.contractCode}${row.partyName ? ` · ${row.partyName}` : ''} · ${row.endDate} ${expired ? `已到期 ${Math.abs(daysLeft)} 天` : `剩余 ${daysLeft} 天`}`,
+          title: t(expired ? 'alert.contract.titleExpired' : 'alert.contract.titleExpiring', { title: row.title }),
+          detail: t('alert.contract.detail', { code: row.contractCode, party: row.partyName ? ` · ${row.partyName}` : '', endDate: row.endDate, remain: t(expired ? 'alert.contract.overdue' : 'alert.contract.remaining', { days: Math.abs(daysLeft) }) }),
           link: '/contracts',
           occurredAt: row.endDate,
         });
@@ -224,10 +214,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `BUDGET_OVERUSED:${row.id}`,
           type: 'BUDGET_OVERUSED',
-          typeLabel: TYPE_LABEL.BUDGET_OVERUSED,
+          typeLabel: typeLabel('BUDGET_OVERUSED'),
           severity: over ? 'CRITICAL' : 'WARNING',
-          title: `${over ? '预算超支' : '预算接近上限'}：${row.budgetName}`,
-          detail: `${row.budgetCode} · ${row.fiscalYear} 年 · 已用 ${plain(row.usedAmount)} / ${plain(row.totalAmount)}（${rate.toDecimalPlaces(1).toFixed(1)}%）`,
+          title: t(over ? 'alert.budget.titleOver' : 'alert.budget.titleNear', { name: row.budgetName }),
+          detail: t('alert.budget.detail', { code: row.budgetCode, year: row.fiscalYear, used: plain(row.usedAmount), total: plain(row.totalAmount), rate: rate.toDecimalPlaces(1).toFixed(1) }),
           link: '/budgets',
           occurredAt: null,
         });
@@ -263,10 +253,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `APPROVAL_OVERDUE:${row.id}`,
           type: 'APPROVAL_OVERDUE',
-          typeLabel: TYPE_LABEL.APPROVAL_OVERDUE,
+          typeLabel: typeLabel('APPROVAL_OVERDUE'),
           severity: hours >= 48 ? 'CRITICAL' : 'WARNING',
-          title: `审批超时：${row.instanceTitle}`,
-          detail: `${row.nodeName} · 已等待 ${hours} 小时（超过 ${APPROVAL_OVERDUE_HOURS} 小时）${row.businessNo ? ` · ${row.businessNo}` : ''}`,
+          title: t('alert.approval.title', { title: row.instanceTitle }),
+          detail: t('alert.approval.detail', { node: row.nodeName, hours, limit: APPROVAL_OVERDUE_HOURS, businessNo: row.businessNo ? ` · ${row.businessNo}` : '' }),
           link: '/workflow',
           occurredAt: new Date(row.createdAt).toISOString(),
         });
@@ -300,10 +290,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `RECEIVABLE_OVERDUE:${row.id}`,
           type: 'RECEIVABLE_OVERDUE',
-          typeLabel: TYPE_LABEL.RECEIVABLE_OVERDUE,
+          typeLabel: typeLabel('RECEIVABLE_OVERDUE'),
           severity: daysOverdue >= 60 ? 'CRITICAL' : 'WARNING',
-          title: `应收逾期：${row.documentNo}`,
-          detail: `${row.customerName ?? '—'} · 未结 ${outstanding.toFixed(2)} CNY · 逾期 ${daysOverdue} 天`,
+          title: t('alert.receivable.title', { no: row.documentNo }),
+          detail: t('alert.receivable.detail', { customer: row.customerName ?? '—', amount: outstanding.toFixed(2), days: daysOverdue }),
           link: '/finance',
           occurredAt: row.businessDate,
         });
@@ -325,10 +315,10 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         items.push({
           id: `SUPPLIER_RISK:${row.id}`,
           type: 'SUPPLIER_RISK',
-          typeLabel: TYPE_LABEL.SUPPLIER_RISK,
+          typeLabel: typeLabel('SUPPLIER_RISK'),
           severity: row.riskLevel === 'CRITICAL' ? 'CRITICAL' : 'WARNING',
-          title: `供应商风险：${row.supplierName}`,
-          detail: `${row.supplierCode} · 风险等级 ${row.riskLevel === 'HIGH' ? '高' : '严重'}`,
+          title: t('alert.supplier.title', { name: row.supplierName }),
+          detail: t('alert.supplier.detail', { code: row.supplierCode, level: t(row.riskLevel === 'HIGH' ? 'alert.risk.high' : 'alert.risk.severe') }),
           link: '/masterdata',
           occurredAt: null,
         });
@@ -376,10 +366,10 @@ async function smartAlerts(tx: Database, tenantId: string, today: string, now: D
           items.push({
             id: `SALES_DROP:${month}`,
             type: 'SALES_DROP',
-            typeLabel: TYPE_LABEL.SALES_DROP,
+            typeLabel: typeLabel('SALES_DROP'),
             severity: drop.gte(40) ? 'CRITICAL' : 'WARNING',
-            title: `本月销售额环比下滑 ${drop.toDecimalPlaces(1).toFixed(1)}%`,
-            detail: `${month} 有效销售 ${plain(salesCur.total)} CNY，上月 ${plain(salesPrev.total)} CNY（${salesPrev.n} 笔）`,
+            title: t('alert.salesDrop.title', { rate: drop.toDecimalPlaces(1).toFixed(1) }),
+            detail: t('alert.salesDrop.detail', { month, current: plain(salesCur.total), previous: plain(salesPrev.total), count: salesPrev.n }),
             link: '/reports',
             occurredAt: now.toISOString(),
           });
@@ -399,10 +389,10 @@ async function smartAlerts(tx: Database, tenantId: string, today: string, now: D
         items.push({
           id: `CUSTOMER_CONCENTRATED:${month}`,
           type: 'CUSTOMER_CONCENTRATED',
-          typeLabel: TYPE_LABEL.CUSTOMER_CONCENTRATED,
+          typeLabel: typeLabel('CUSTOMER_CONCENTRATED'),
           severity: share.gte(70) ? 'WARNING' : 'INFO',
-          title: `客户集中：${top.name ?? '未知客户'} 占本月销售 ${share.toDecimalPlaces(1).toFixed(1)}%`,
-          detail: `${month} 有效销售 ${plain(salesCur.total)} CNY，其中 ${plain(top.total)} CNY 来自单一客户`,
+          title: t('alert.concentration.title', { name: top.name ?? t('alert.unknownCustomer'), share: share.toDecimalPlaces(1).toFixed(1) }),
+          detail: t('alert.concentration.detail', { month, total: plain(salesCur.total), top: plain(top.total) }),
           link: '/sales/orders',
           occurredAt: now.toISOString(),
         });
@@ -429,10 +419,10 @@ async function smartAlerts(tx: Database, tenantId: string, today: string, now: D
       items.push({
         id: `STOCK_STALE:${row.id}`,
         type: 'STOCK_STALE',
-        typeLabel: TYPE_LABEL.STOCK_STALE,
+        typeLabel: typeLabel('STOCK_STALE'),
         severity: 'INFO',
-        title: `库存呆滞：${row.materialName}`,
-        detail: `${row.warehouseName} · 结存 ${plain(row.qty)} ${row.uomCode} · 近 ${STOCK_STALE_DAYS} 天无出入库`,
+        title: t('alert.stockStale.title', { material: row.materialName }),
+        detail: t('alert.stockStale.detail', { warehouse: row.warehouseName, qty: plain(row.qty), uom: row.uomCode, days: STOCK_STALE_DAYS }),
         link: '/inventory',
         occurredAt: null,
       });
