@@ -1,6 +1,7 @@
 import { pgTable, uniqueIndex, varchar, uuid, timestamp, numeric, integer, date, text } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
+import { journalEntry } from './ledger';
 import { material } from './masterdata';
 import { warehouse } from './inventory';
 
@@ -99,6 +100,22 @@ export const fixedAsset = pgTable(
   (t) => [uniqueIndex('uk_fixed_asset_code').on(t.tenantId, t.assetCode)],
 );
 
+// 折旧入账记录：每个期间至多一次，唯一约束同时承担幂等键职责。
+export const assetDepreciationPosting = pgTable(
+  'asset_depreciation_posting',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    period: varchar('period', { length: 7 }).notNull(),
+    entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
+    totalAmount: numeric('total_amount', { precision: 20, scale: 6 }).notNull().default('0'),
+    assetCount: integer('asset_count').notNull().default(0),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_asset_depreciation_posting').on(t.tenantId, t.period)],
+);
+
 export const employee = pgTable(
   'employee',
   {
@@ -140,6 +157,9 @@ export const productionOrder = pgTable(
     warehouseId: uuid('warehouse_id').references(() => warehouse.id),
     quantity: numeric('quantity', { precision: 20, scale: 6 }).notNull().default('0'),
     completedQty: numeric('completed_qty', { precision: 20, scale: 6 }),
+    materialCost: numeric('material_cost', { precision: 20, scale: 6 }).notNull().default('0'),
+    completedCost: numeric('completed_cost', { precision: 20, scale: 6 }).notNull().default('0'),
+    unitCost: numeric('unit_cost', { precision: 20, scale: 6 }).default('0'),
     status: varchar('status', { length: 20 }).notNull().default('PLANNED'),
     plannedStartDate: date('planned_start_date'),
     plannedEndDate: date('planned_end_date'),

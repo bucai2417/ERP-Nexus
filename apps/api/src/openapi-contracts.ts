@@ -292,21 +292,27 @@ register('get audit/events', page(z.object({ id, userId: nullable, userName: nul
 const ledgerAccountOut = z.object({ id, tenantId: id, accountCode: str, accountName: str, accountType: str, status: str, createdAt: stamp, updatedAt: stamp });
 const journalEntryOut = z.object({ id, tenantId: id, legalEntityId: nullable, voucherNo: str, voucherDate: str, description: str, sourceType: nullable, sourceId: nullable, sourceNo: nullable, status: str, totalDebit: str, totalCredit: str, createdBy: nullable, createdAt: stamp,
   reversalOfId: nullable, reversalReason: nullable, reversedAt: stamp.nullable(), reversedBy: nullable,
+  reviewedAt: stamp.nullable(), reviewedBy: nullable,
 });
 const journalReference = z.object({ id, voucherNo: str }).nullable();
 const journalDetailOut = journalEntryOut.extend({ original: journalReference, reversal: journalReference,
   lines: z.array(z.object({ id, lineNo: num, accountId: id, accountCode: nullable, accountName: nullable, summary: nullable, debit: str, credit: str })),
 });
 const periodOut = z.object({ period: str, status: str, reason: nullable, closedAt: stamp.nullable(), closedBy: nullable, reopenedAt: stamp.nullable(), reopenedBy: nullable });
-register('get finance/periods', z.object({ year: num, items: periodOut.extend({ entryCount: num, totalDebit: str, totalCredit: str }).array() }), undefined, ['year']);
+const carryForwardOut = z.object({ period: str, entryId: id, voucherNo: str, totalRevenue: str, totalExpense: str, netProfit: str });
+register('get finance/periods', z.object({ year: num, items: periodOut.extend({ entryCount: num, totalDebit: str, totalCredit: str, carriedForward: z.boolean(), closingEntryId: nullable, netProfit: nullable }).array() }), undefined, ['year']);
 register('post finance/periods/{period}/close', periodOut, shared.accountingPeriodActionSchema);
 register('post finance/periods/{period}/reopen', periodOut, shared.accountingPeriodActionSchema);
+register('post finance/periods/{period}/carry-forward', carryForwardOut);
+register('post finance/periods/{period}/carry-forward/reverse', z.object({ period: str, reversalId: id, voucherNo: str }), shared.accountingPeriodActionSchema);
 register('get finance/accounts', z.array(ledgerAccountOut));
 register('post finance/accounts', ledgerAccountOut, shared.ledgerAccountCreateSchema);
-register('get finance/journal-entries', page(journalEntryOut), undefined, [...list, 'sourceType']);
+register('get finance/journal-entries', page(journalEntryOut), undefined, [...list, 'sourceType', 'status']);
 register('get finance/journal-entries/{id}', journalDetailOut);
 register('post finance/journal-entries', journalDetailOut, shared.journalEntryCreateSchema);
 register('post finance/journal-entries/{id}/reverse', journalDetailOut, shared.journalReverseSchema);
+register('post finance/journal-entries/{id}/post', journalDetailOut);
+register('delete finance/journal-entries/{id}', ok);
 register('get finance/trial-balance', z.object({ items: z.array(z.object({ accountId: id, accountCode: str, accountName: str, accountType: str, debit: str, credit: str, openingBalance: str, balance: str })), totalDebit: str, totalCredit: str }), undefined, ['period']);
 const statementLine = z.object({ accountId: id, accountCode: str, accountName: str, amount: str });
 register('get finance/reports/balance-sheet', z.object({
@@ -358,7 +364,11 @@ const depreciationItem = z.object({
 register('get extended/assets/depreciation', z.object({
   asOf: str, items: z.array(depreciationItem),
   totalOriginalValue: str, totalAccumulatedDepreciation: str, totalNetValue: str,
+  posted: z.boolean(),
 }), undefined, ['asOf']);
+register('post extended/assets/depreciation/post', z.object({
+  period: str, entryId: id, voucherNo: str, totalAmount: str, assetCount: num,
+}), z.object({ period: shared.accountingPeriodSchema }).strict());
 const bomLineOut = z.object({
   id, bomId: id, lineNo: num, materialId: id, quantity: str, remark: nullable,
   materialCode: str, materialName: str, spec: nullable, uomCode: str, trackingType: str,
@@ -380,10 +390,10 @@ register('get extended/production-orders/{id}/issue-preview', z.object({
   })),
 }));
 register('post extended/production-orders/{id}/issue', z.object({
-  order: z.record(z.string(), z.unknown()), issuedLineCount: num,
+  order: z.record(z.string(), z.unknown()), issuedLineCount: num, materialCost: str,
 }), shared.productionOrderIssueSchema);
 register('post extended/production-orders/{id}/complete', z.object({
-  order: z.record(z.string(), z.unknown()),
+  order: z.record(z.string(), z.unknown()), completedCost: str, unitCost: str,
 }), shared.productionOrderCompleteSchema);
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));

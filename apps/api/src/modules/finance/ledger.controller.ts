@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS, journalEntryCreateSchema, ledgerAccountCreateSchema, journalReverseSchema, accountingPeriodSchema } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
@@ -36,6 +36,7 @@ export class LedgerController {
     return this.ledgerService.listJournalEntries(req.session!.tenantId, {
       ...page,
       sourceType: typeof query.sourceType === 'string' ? query.sourceType : undefined,
+      status: typeof query.status === 'string' ? query.status : undefined,
     });
   }
 
@@ -62,6 +63,20 @@ export class LedgerController {
   reverse(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     return this.ledgerService.reverseEntry(req.session!.tenantId, req.session!.userId, id,
       parseOrThrow(journalReverseSchema, body), { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Post('journal-entries/:id/post')
+  @RequirePermissions(PERMISSIONS.FINANCE_JOURNAL_POST)
+  post(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.ledgerService.postEntry(req.session!.tenantId, req.session!.userId, id,
+      { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Delete('journal-entries/:id')
+  @RequirePermissions(PERMISSIONS.FINANCE_LEDGER_MANAGE)
+  deleteDraft(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.ledgerService.deleteDraftEntry(req.session!.tenantId, req.session!.userId, id,
+      { requestId: req.id, clientIp: req.ip });
   }
 
   @Get('trial-balance')

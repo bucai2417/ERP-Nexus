@@ -2,16 +2,16 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { JournalEntryCreateInput, LedgerAccountCreateInput, JournalReverseInput } from '@nexus/shared';
-import { ERROR_CODES, journalReverseSchema } from '@nexus/shared';
+import { ERROR_CODES, journalReverseSchema, accountingPeriodSchema } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation, parseOrThrow } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { journalEntry, journalLine, ledgerAccount } from '../../db/schema';
+import { accountingPeriod, journalEntry, journalLine, ledgerAccount, periodClosing } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
-import { ensureDefaultAccounts } from './ledger-posting';
+import { ensureDefaultAccounts, CARRY_FORWARD_SOURCE, PROFIT_ACCOUNT_CODE } from './ledger-posting';
 import { assertOpenPeriod } from './accounting-period.service';
 
 export interface LedgerRequestMeta {
@@ -71,10 +71,11 @@ export class LedgerService {
     }
   }
 
-  async listJournalEntries(tenantId: string, query: PageQuery & { sourceType?: string }) {
+  async listJournalEntries(tenantId: string, query: PageQuery & { sourceType?: string; status?: string }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [eq(journalEntry.tenantId, tenantId)];
       if (query.sourceType && query.sourceType !== 'ALL') conditions.push(eq(journalEntry.sourceType, query.sourceType));
+      if (query.status && query.status !== 'ALL') conditions.push(eq(journalEntry.status, query.status));
       if (query.keyword) {
         conditions.push(
           or(
@@ -146,7 +147,7 @@ export class LedgerService {
           description: input.description.slice(0, 300),
           sourceType: 'MANUAL',
           sourceId: actorId,
-          status: 'POSTED',
+          status: 'DRAFT',
           totalDebit: totalDebit.toFixed(6),
           totalCredit: totalCredit.toFixed(6),
           createdBy: actorId,
@@ -169,16 +170,91 @@ export class LedgerService {
         action: 'finance.journal.create',
         resourceType: 'journal_entry',
         resourceId: entry.id,
-        payload: { totalDebit: totalDebit.toFixed(6), lines: lines.length },
+        payload: { totalDebit: totalDebit.toFixed(6), lines: lines.length, status: 'DRAFT' },
         ...meta,
       });
       return this.getJournalEntryInTx(tx, tenantId, entry.id);
     });
   }
 
+  /** 审核过账：制单与审核必须分离，过账时重新校验期间开放与借贷平衡。 */
+  async postEntry(tenantId: string, actorId: string, id: string, meta: LedgerRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [entry] = await tx.select().from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).for('update');
+      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
+      if (entry.status !== 'DRAFT') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仅待审核凭证可以过账' });
+      }
+      if (entry.createdBy && entry.createdBy === actorId) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '制单人与审核人不能为同一人' });
+      }
+      await assertOpenPeriod(tx, tenantId, entry.voucherDate);
+      const lines = await tx.select().from(journalLine)
+        .where(and(eq(journalLine.tenantId, tenantId), eq(journalLine.entryId, id))).orderBy(journalLine.lineNo);
+      const debit = lines.reduce((sum, l) => sum.plus(l.debit), new Dec(0));
+      const credit = lines.reduce((sum, l) => sum.plus(l.credit), new Dec(0));
+      if (lines.length < 2 || debit.lte(0) || !debit.eq(credit)
+        || !debit.eq(entry.totalDebit) || !credit.eq(entry.totalCredit)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '凭证分录或金额不完整，不能过账' });
+      }
+      const [updated] = await tx.update(journalEntry)
+        .set({ status: 'POSTED', reviewedAt: new Date(), reviewedBy: actorId })
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id), eq(journalEntry.status, 'DRAFT')))
+        .returning({ id: journalEntry.id });
+      if (!updated) throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: '凭证状态已变更，请刷新后重试' });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.journal.post',
+        resourceType: 'journal_entry',
+        resourceId: id,
+        payload: { voucherNo: entry.voucherNo, voucherDate: entry.voucherDate, totalDebit: entry.totalDebit },
+        ...meta,
+      });
+      return this.getJournalEntryInTx(tx, tenantId, id);
+    });
+  }
+
+  /** 仅未过账草稿可删除；已过账凭证只能冲销。 */
+  async deleteDraftEntry(tenantId: string, actorId: string, id: string, meta: LedgerRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [entry] = await tx.select().from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id))).for('update');
+      if (!entry) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
+      if (entry.status !== 'DRAFT') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '仅待审核凭证可以删除，已过账凭证请使用冲销' });
+      }
+      await tx.delete(journalLine).where(and(eq(journalLine.tenantId, tenantId), eq(journalLine.entryId, id)));
+      await tx.delete(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id), eq(journalEntry.status, 'DRAFT')));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.journal.delete_draft',
+        resourceType: 'journal_entry',
+        resourceId: id,
+        payload: { voucherNo: entry.voucherNo, voucherDate: entry.voucherDate },
+        ...meta,
+      });
+      return { ok: true };
+    });
+  }
+
   async reverseEntry(tenantId: string, actorId: string, id: string, input: JournalReverseInput, meta: LedgerRequestMeta) {
     input = parseOrThrow(journalReverseSchema, input);
-    return withTenant(this.database, tenantId, async tx => {
+    return withTenant(this.database, tenantId, tx => this.reverseEntryInTx(tx, tenantId, actorId, id, input, meta));
+  }
+
+  async reverseEntryInTx(
+    tx: Database,
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: JournalReverseInput,
+    meta: LedgerRequestMeta,
+  ) {
+    {
       const [existing] = await tx.select().from(journalEntry)
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id)));
       if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '凭证不存在' });
@@ -214,6 +290,175 @@ export class LedgerService {
         resourceType: 'journal_entry', resourceId: entry.id,
         payload: { reversalId: reversal.id, voucherNo, originalNo: entry.voucherNo, voucherDate: input.voucherDate, reason: input.reason }, ...meta });
       return this.getJournalEntryInTx(tx, tenantId, reversal.id);
+    }
+  }
+
+  /** 期末损益结转：把当期已过账的收入/费用发生额结转至本年利润，每个期间仅一次。 */
+  async carryForward(tenantId: string, actorId: string, legalEntityId: string | null, period: string, meta: LedgerRequestMeta) {
+    parseOrThrow(accountingPeriodSchema, period);
+    return withTenant(this.database, tenantId, async (tx) => {
+      await tx.insert(accountingPeriod).values({ tenantId, period })
+        .onConflictDoNothing({ target: [accountingPeriod.tenantId, accountingPeriod.period] });
+      const [periodRow] = await tx.select().from(accountingPeriod)
+        .where(and(eq(accountingPeriod.tenantId, tenantId), eq(accountingPeriod.period, period))).for('update');
+      if (periodRow.status !== 'OPEN') throw new BadRequestException({
+        code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
+        message: `会计期间 ${period} 已关闭，不能结转损益；请先反结账`,
+      });
+      const [existing] = await tx.select().from(periodClosing)
+        .where(and(eq(periodClosing.tenantId, tenantId), eq(periodClosing.period, period)));
+      if (existing) throw new ConflictException({
+        code: ERROR_CODES.CONFLICT_DUPLICATE,
+        message: `期间 ${period} 已完成损益结转，不能重复结转`,
+      });
+      const [draft] = await tx.select({ id: journalEntry.id }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.status, 'DRAFT'),
+          sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM') = ${period}`)).limit(1);
+      if (draft) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: `期间 ${period} 存在未过账凭证，请先审核过账或删除草稿后再结转`,
+      });
+      const accounts = await ensureDefaultAccounts(tx, tenantId);
+      const profitAccountId = accounts.get(PROFIT_ACCOUNT_CODE);
+      if (!profitAccountId) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: `会计科目 ${PROFIT_ACCOUNT_CODE} 不存在`,
+      });
+      const rows = await tx
+        .select({
+          accountId: ledgerAccount.id,
+          accountCode: ledgerAccount.accountCode,
+          accountName: ledgerAccount.accountName,
+          accountType: ledgerAccount.accountType,
+          debit: sql<string>`coalesce(sum(${journalLine.debit}), 0)::text`,
+          credit: sql<string>`coalesce(sum(${journalLine.credit}), 0)::text`,
+        })
+        .from(journalLine)
+        .innerJoin(
+          journalEntry,
+          and(
+            eq(journalEntry.id, journalLine.entryId),
+            eq(journalEntry.tenantId, tenantId),
+            eq(journalEntry.status, 'POSTED'),
+            sql`${journalEntry.sourceType} is distinct from ${CARRY_FORWARD_SOURCE}`,
+          ),
+        )
+        .innerJoin(ledgerAccount, and(eq(ledgerAccount.id, journalLine.accountId), eq(ledgerAccount.tenantId, tenantId)))
+        .where(and(
+          eq(journalLine.tenantId, tenantId),
+          sql`${ledgerAccount.accountType} in ('REVENUE', 'EXPENSE')`,
+          sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM') = ${period}`,
+        ))
+        .groupBy(ledgerAccount.id, ledgerAccount.accountCode, ledgerAccount.accountName, ledgerAccount.accountType)
+        .orderBy(ledgerAccount.accountCode);
+      const lines: { accountId: string; summary: string; debit: string; credit: string }[] = [];
+      let totalRevenue = new Dec(0);
+      let totalExpense = new Dec(0);
+      for (const row of rows) {
+        const debit = new Dec(row.debit);
+        const credit = new Dec(row.credit);
+        if (row.accountType === 'REVENUE') {
+          const net = credit.minus(debit);
+          if (net.lte(0)) continue;
+          totalRevenue = totalRevenue.plus(net);
+          lines.push({ accountId: row.accountId, summary: `结转${row.accountName}`, debit: net.toFixed(6), credit: '0.000000' });
+          lines.push({ accountId: profitAccountId, summary: `结转${row.accountName}`, debit: '0.000000', credit: net.toFixed(6) });
+        } else {
+          const net = debit.minus(credit);
+          if (net.lte(0)) continue;
+          totalExpense = totalExpense.plus(net);
+          lines.push({ accountId: row.accountId, summary: `结转${row.accountName}`, debit: '0.000000', credit: net.toFixed(6) });
+          lines.push({ accountId: profitAccountId, summary: `结转${row.accountName}`, debit: net.toFixed(6), credit: '0.000000' });
+        }
+      }
+      if (!lines.length) throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: `期间 ${period} 没有可结转的损益发生额`,
+      });
+      const total = totalRevenue.plus(totalExpense);
+      const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
+      const [entry] = await tx.insert(journalEntry).values({
+        tenantId,
+        legalEntityId,
+        voucherNo,
+        voucherDate: periodEndDate(period),
+        description: `${period} 期末损益结转`,
+        sourceType: CARRY_FORWARD_SOURCE,
+        sourceNo: period,
+        status: 'POSTED',
+        totalDebit: total.toFixed(6),
+        totalCredit: total.toFixed(6),
+        createdBy: actorId,
+        reviewedAt: new Date(),
+        reviewedBy: actorId,
+      }).returning({ id: journalEntry.id });
+      await tx.insert(journalLine).values(lines.map((l, idx) => ({ tenantId, entryId: entry.id, lineNo: idx + 1, ...l })));
+      const netProfit = totalRevenue.minus(totalExpense);
+      await tx.insert(periodClosing).values({
+        tenantId,
+        period,
+        entryId: entry.id,
+        totalRevenue: totalRevenue.toFixed(6),
+        totalExpense: totalExpense.toFixed(6),
+        netProfit: netProfit.toFixed(6),
+        createdBy: actorId,
+      });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.period.carry_forward',
+        resourceType: 'accounting_period',
+        resourceId: entry.id,
+        payload: { period, voucherNo, totalRevenue: totalRevenue.toFixed(6), totalExpense: totalExpense.toFixed(6), netProfit: netProfit.toFixed(6) },
+        ...meta,
+      });
+      return {
+        period,
+        entryId: entry.id,
+        voucherNo,
+        totalRevenue: totalRevenue.toFixed(6),
+        totalExpense: totalExpense.toFixed(6),
+        netProfit: netProfit.toFixed(6),
+      };
+    });
+  }
+
+  /** 反结转：删除结转记录并生成反向凭证，仅在期间开放时允许。 */
+  async reverseCarryForward(tenantId: string, actorId: string, period: string, reason: string, meta: LedgerRequestMeta) {
+    parseOrThrow(accountingPeriodSchema, period);
+    return withTenant(this.database, tenantId, async (tx) => {
+      await tx.insert(accountingPeriod).values({ tenantId, period })
+        .onConflictDoNothing({ target: [accountingPeriod.tenantId, accountingPeriod.period] });
+      const [periodRow] = await tx.select().from(accountingPeriod)
+        .where(and(eq(accountingPeriod.tenantId, tenantId), eq(accountingPeriod.period, period))).for('update');
+      if (periodRow.status !== 'OPEN') throw new BadRequestException({
+        code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
+        message: `会计期间 ${period} 已关闭，不能反结转；请先反结账`,
+      });
+      const [closing] = await tx.select().from(periodClosing)
+        .where(and(eq(periodClosing.tenantId, tenantId), eq(periodClosing.period, period))).for('update');
+      if (!closing) throw new NotFoundException({
+        code: ERROR_CODES.SYSTEM_NOT_FOUND,
+        message: `期间 ${period} 尚未结转损益`,
+      });
+      const [entry] = await tx.select().from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, closing.entryId)));
+      // 先删除结转记录，反向凭证才能通过期间可写校验；同一事务内失败即整体回滚。
+      await tx.delete(periodClosing).where(eq(periodClosing.id, closing.id));
+      const reversal = await this.reverseEntryInTx(tx, tenantId, actorId, closing.entryId, {
+        voucherDate: entry.voucherDate,
+        reason: `损益结转反结转：${reason}`,
+      }, meta);
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'finance.period.carry_forward.reverse',
+        resourceType: 'accounting_period',
+        resourceId: closing.entryId,
+        payload: { period, reversalId: reversal.id, voucherNo: reversal.voucherNo, reason },
+        ...meta,
+      });
+      return { period, reversalId: reversal.id, voucherNo: reversal.voucherNo };
     });
   }
 
@@ -299,28 +544,57 @@ export class LedgerService {
   }
 
   async getIncomeStatement(tenantId: string, period?: string) {
-    const trial = await this.trialBalance(tenantId, period);
-    const revenue = trial.items
-      .filter((item) => item.accountType === 'REVENUE')
-      .map((item) => ({ accountId: item.accountId, accountCode: item.accountCode, accountName: item.accountName,
-        amount: new Dec(item.credit).minus(item.debit).toFixed(6) }))
-      .filter((item) => new Dec(item.amount).abs().gt(0));
-    const expense = trial.items
-      .filter((item) => item.accountType === 'EXPENSE')
-      .map((item) => ({ accountId: item.accountId, accountCode: item.accountCode, accountName: item.accountName,
-        amount: new Dec(item.debit).minus(item.credit).toFixed(6) }))
-      .filter((item) => new Dec(item.amount).abs().gt(0));
-    const sum = (items: { amount: string }[]) => items.reduce((total, item) => total.plus(item.amount), new Dec(0));
-    const totalRevenue = sum(revenue);
-    const totalExpense = sum(expense);
-    return {
-      period: period ?? null,
-      revenue,
-      totalRevenue: totalRevenue.toFixed(6),
-      expense,
-      totalExpense: totalExpense.toFixed(6),
-      netProfit: totalRevenue.minus(totalExpense).toFixed(6),
-    };
+    // 损益结转凭证会把当期损益科目清零，利润表必须排除它，否则结转后收入费用显示为 0。
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rows = await tx
+        .select({
+          accountId: ledgerAccount.id,
+          accountCode: ledgerAccount.accountCode,
+          accountName: ledgerAccount.accountName,
+          accountType: ledgerAccount.accountType,
+          debit: sql<string>`coalesce(sum(${journalLine.debit}), 0)::text`,
+          credit: sql<string>`coalesce(sum(${journalLine.credit}), 0)::text`,
+        })
+        .from(journalLine)
+        .innerJoin(
+          journalEntry,
+          and(
+            eq(journalEntry.id, journalLine.entryId),
+            eq(journalEntry.tenantId, tenantId),
+            eq(journalEntry.status, 'POSTED'),
+            sql`${journalEntry.sourceType} is distinct from ${CARRY_FORWARD_SOURCE}`,
+          ),
+        )
+        .innerJoin(ledgerAccount, and(eq(ledgerAccount.id, journalLine.accountId), eq(ledgerAccount.tenantId, tenantId)))
+        .where(and(
+          eq(journalLine.tenantId, tenantId),
+          sql`${ledgerAccount.accountType} in ('REVENUE', 'EXPENSE')`,
+          period ? sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM') = ${period}` : undefined,
+        ))
+        .groupBy(ledgerAccount.id, ledgerAccount.accountCode, ledgerAccount.accountName, ledgerAccount.accountType)
+        .orderBy(ledgerAccount.accountCode);
+      const revenue = rows
+        .filter((item) => item.accountType === 'REVENUE')
+        .map((item) => ({ accountId: item.accountId, accountCode: item.accountCode, accountName: item.accountName,
+          amount: new Dec(item.credit).minus(item.debit).toFixed(6) }))
+        .filter((item) => new Dec(item.amount).abs().gt(0));
+      const expense = rows
+        .filter((item) => item.accountType === 'EXPENSE')
+        .map((item) => ({ accountId: item.accountId, accountCode: item.accountCode, accountName: item.accountName,
+          amount: new Dec(item.debit).minus(item.credit).toFixed(6) }))
+        .filter((item) => new Dec(item.amount).abs().gt(0));
+      const sum = (items: { amount: string }[]) => items.reduce((total, item) => total.plus(item.amount), new Dec(0));
+      const totalRevenue = sum(revenue);
+      const totalExpense = sum(expense);
+      return {
+        period: period ?? null,
+        revenue,
+        totalRevenue: totalRevenue.toFixed(6),
+        expense,
+        totalExpense: totalExpense.toFixed(6),
+        netProfit: totalRevenue.minus(totalExpense).toFixed(6),
+      };
+    });
   }
 
   private async getJournalEntryInTx(tx: Database, tenantId: string, id: string) {

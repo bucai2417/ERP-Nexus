@@ -43,6 +43,19 @@ export class ExtendedController {
     );
   }
 
+  @Post('assets/depreciation/post')
+  postAssetDepreciation(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('assets', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    const { period } = parseOrThrow(z.object({ period: accountingPeriodSchema }).strict(), body);
+    return this.extendedService.postAssetDepreciation(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      period,
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
   @Get('boms/:id/lines')
   bomLines(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'boms', 'view');

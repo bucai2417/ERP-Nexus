@@ -13,12 +13,24 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '1002': { name: '银行存款', type: 'ASSET' },
   '1122': { name: '应收账款', type: 'ASSET' },
   '1405': { name: '库存商品', type: 'ASSET' },
+  '1403': { name: '原材料', type: 'ASSET' },
+  '1602': { name: '累计折旧', type: 'ASSET' },
+  '5001': { name: '生产成本', type: 'ASSET' },
   '2202': { name: '应付账款', type: 'LIABILITY' },
   '2221': { name: '应交税费', type: 'LIABILITY' },
   '2241': { name: '其他应付款', type: 'LIABILITY' },
+  '4103': { name: '本年利润', type: 'EQUITY' },
   '6001': { name: '主营业务收入', type: 'REVENUE' },
   '6602': { name: '管理费用', type: 'EXPENSE' },
 };
+
+export const CARRY_FORWARD_SOURCE = 'CARRY_FORWARD';
+export const PROFIT_ACCOUNT_CODE = '4103';
+export const DEPRECIATION_EXPENSE_CODE = '6602';
+export const ACCUMULATED_DEPRECIATION_CODE = '1602';
+export const RAW_MATERIAL_CODE = '1403';
+export const PRODUCTION_COST_CODE = '5001';
+export const FINISHED_GOODS_CODE = '1405';
 
 export async function ensureDefaultAccounts(tx: Database, tenantId: string) {
   const existing = await tx
@@ -56,7 +68,7 @@ export async function postAutoJournal(
     voucherDate: string;
     description: string;
     sourceType: string;
-    sourceId: string;
+    sourceId?: string | null;
     sourceNo?: string | null;
     createdBy?: string | null;
     lines: AutoJournalLine[];
@@ -97,7 +109,7 @@ export async function postAutoJournal(
       voucherDate: input.voucherDate,
       description: input.description.slice(0, 300),
       sourceType: input.sourceType,
-      sourceId: input.sourceId,
+      sourceId: input.sourceId ?? null,
       sourceNo: input.sourceNo ?? null,
       status: 'POSTED',
       totalDebit: totalDebit.toFixed(6),

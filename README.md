@@ -264,6 +264,34 @@ scripts/          OpenAPI 同步等脚本
 - 浏览器使用独立验收库的新凭证 `JE-202612-0005`（业务日期 2025-12-01）验证新建、2025-12 关账、记账被拒、反结账、生成反向凭证 `JE-202612-0006`；借贷 12.345678 元互相抵消，两个科目期末余额均为零。该测试月份已重新开放，未关闭现有业务月份。
 - 验证边界：PGlite 是单连接测试数据库；真实 PostgreSQL 多连接锁竞争和生产容量压测未执行。关账不等于完整法定月结：独立法人账套、凭证审核后过账、损益结转和正式财务报表仍待后续实现。
 
+### 凭证审核过账与期末损益结转（已完成）
+
+- 迁移 `0037_journal_review_carry_forward`：新增 `period_closing` 表（租户 + 期间唯一，含 RLS）与 `journal_entry.reviewed_by / reviewed_at`。默认科目新增 `4103 本年利润`（权益类）。
+- **制单与审核分离**：手工凭证创建后为 `DRAFT`（待审核），不计入科目余额、报表与关账校验；`POST /finance/journal-entries/:id/post`（`finance:journal:post`）复核借贷平衡与期间开放后置为 `POSTED`，制单人不能审核自己的凭证；`DELETE /finance/journal-entries/:id`（`finance:ledger:manage`）仅允许删除未过账草稿，已过账凭证只能冲销。关账前若期间内仍有未过账凭证则拒绝。
+- **期末损益结转**：`POST /finance/periods/:period/carry-forward`（`finance:period:manage`）把该期间已过账的收入/费用发生额结转至 `4103 本年利润`，生成 `CARRY_FORWARD` 凭证并登记 `period_closing`；期间唯一约束保证幂等，重复结转返回 409；结转后该期间禁止继续记账（`assertOpenPeriod` 统一拦截手工与自动凭证、收发货、退货、收付款）。
+- **反结转**：`POST /finance/periods/:period/carry-forward/reverse`（`finance:period:reopen`）在同一事务内删除结转记录并生成反向凭证，损益科目余额恢复到结转前；仅在期间开放时允许，无结转记录返回 404。
+- 利润表排除 `CARRY_FORWARD` 凭证，结转后收入费用仍按结转前口径展示；资产负债表把结转后的净额计入权益，`unclosedProfit` 归零且仍然自平衡。
+- 边界：业务单据自动生成的凭证仍即时过账（系统规则生成、幂等、可冲销），未改为逐张人工审核；独立法人多账套与年结（结转至未分配利润）仍未实现。
+- 验证：新增 `period-closing` 测试 3 项，更新 `ledger` / `accounting-periods` / `backup` 用例；API 51 个文件、232 项全部通过（`--maxWorkers=1`），web 与 API 类型检查通过。运行中的 3001 服务为旧 dist，新接口需重新构建后生效，端到端浏览器验证未执行。
+
+### 固定资产折旧凭证自动入账（已完成）
+
+- 迁移 `0038_asset_depreciation_posting`：新增 `asset_depreciation_posting` 表（租户 + 期间唯一，含 RLS）记录每个期间的折旧凭证；默认科目新增 `1602 累计折旧`（资产类抵减科目）。
+- 新增 `POST /extended/assets/depreciation/post`（需同时具备 `asset:manage` 与 `finance:ledger:manage`）：按「本期累计折旧 − 上期累计折旧」计算应计提金额（直线法、无残值、累计封顶原值），仅统计 `IN_USE` 资产；生成 `ASSET_DEPRECIATION` 凭证（借 `6602 管理费用` / 贷 `1602 累计折旧`），并写入入账记录。
+- 期间唯一约束保证同一期间只入账一次（重复返回 409）；入账后试算平衡表中累计折旧为贷方余额、费用增加；`GET /extended/assets/depreciation` 增加 `posted` 标识，前端折旧弹窗据此显示「已生成折旧凭证」或「折旧入账」按钮。
+- 边界：折旧金额按资产原值与使用月数自动计算，未实现残值、加速折旧、资产处置与部门分摊；入账凭证在所选期间期末日生成，期间必须开放且未结转损益。
+- 验证：extended 测试新增 1 项（增量计提、期间幂等、借贷平衡、无应计提期间与跨租户拒绝）；API 51 个文件、233 项通过（`--maxWorkers=1`），web 与 API 类型检查通过。运行中的 3001 服务为旧 dist，端到端浏览器验证未执行。
+
+### 生产工单成本核算与自动记账（已完成）
+
+- 迁移 `0039_production_order_cost`：`production_order` 增加 `material_cost / completed_cost / unit_cost`；默认科目新增 `1403 原材料` 与 `5001 生产成本`。
+- **领料成本**：`issueProductionOrder` 在出库前按仓库 + 物料的移动加权平均成本（`InventoryService.averageCostsInTx`，只统计已存在流水，不含本次出库）计算每行领料成本并汇总，写入 `material_cost`，同时生成 `PRODUCTION_ISSUE` 凭证（借 `5001 生产成本` / 贷 `1403 原材料`）。
+- **完工成本**：`completeProductionOrder` 按 `领料成本 × 完工数量 ÷ 计划数量` 分摊（不超过领料成本），未完工部分留在生产成本；产成品入库流水携带 `unitCost`，使后续移动加权估值能正确承接成本；同时生成 `PRODUCTION_COMPLETE` 凭证（借 `1405 库存商品` / 贷 `5001 生产成本`）。
+- 成本为 0（例如原料入库未登记单位成本）时不生成凭证，仅记录成本 0；凭证在业务日期所属期间过账，期间关闭或已结转损益时整单事务回滚。
+- 前端生产工单列表新增「领料成本 / 完工成本 / 单位成本」列，领料与完工成功提示显示对应金额。
+- 边界：不含分次领料、部分完工多次入库、联产品与制造费用分摊；工单成本仅归集直接材料成本，不含人工与制造费用。
+- 验证：manufacturing 测试新增 1 项（移动加权成本、凭证分录、完工分摊、单位成本写入入库流水、试算平衡）；API 类型检查与 web 类型检查通过。运行中的 3001 服务为旧 dist，端到端浏览器验证未执行。
+
 ### P0-3/4 — 同源请求保护与生产部署（实现完成，生产环境待验收）
 
 - 浏览器写请求统一带 `X-Nexus-CSRF: 1`，服务端校验精确 Origin 并拒绝跨站请求；不开放凭据 CORS。登录、业务写入和公开门户均受保护。此策略是“自定义头 + 同源检查”，不是随机 CSRF token；外部 API 客户端同样必须加该头。

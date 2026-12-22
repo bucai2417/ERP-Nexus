@@ -65,6 +65,7 @@ beforeAll(async () => {
     ],
   }, {});
   originalEntryId = original.id;
+  await ledger.postEntry(tenantAId, randomUUID(), original.id, {});
   const reversed = await ledger.reverseEntry(tenantAId, actorId, original.id, {
     voucherDate: '2026-12-01', reason: '备份冲销关联',
   }, {});

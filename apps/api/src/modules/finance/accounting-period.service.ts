@@ -4,7 +4,7 @@ import { Decimal } from 'decimal.js';
 import { accountingPeriodSchema, accountingPeriodActionSchema, accountingPeriodQuerySchema, ERROR_CODES } from '@nexus/shared';
 import { parseOrThrow } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { accountingPeriod, journalEntry, journalLine } from '../../db/schema';
+import { accountingPeriod, journalEntry, journalLine, periodClosing } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -25,6 +25,13 @@ export async function assertOpenPeriod(tx: Database, tenantId: string, date: str
     code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
     message: `会计期间 ${period} 已关闭，不能在该期间过账；请使用开放期间或由授权人员反结账`,
   });
+  // 已结转损益的期间损益科目已清零，继续记账会让结转结果失真。
+  const [closing] = await tx.select({ id: periodClosing.id }).from(periodClosing)
+    .where(and(eq(periodClosing.tenantId, tenantId), eq(periodClosing.period, period))).limit(1);
+  if (closing) throw new BadRequestException({
+    code: ERROR_CODES.FINANCE_PERIOD_CLOSED,
+    message: `会计期间 ${period} 已完成损益结转，不能继续在该期间记账；如需调整请先反结转`,
+  });
 }
 
 @Injectable()
@@ -36,6 +43,8 @@ export class AccountingPeriodService {
     return withTenant(this.database, tenantId, async tx => {
       const rows = await tx.select().from(accountingPeriod)
         .where(and(eq(accountingPeriod.tenantId, tenantId), sql`${accountingPeriod.period} like ${`${year}-%`}`));
+      const closings = await tx.select().from(periodClosing)
+        .where(and(eq(periodClosing.tenantId, tenantId), sql`${periodClosing.period} like ${`${year}-%`}`));
       const month = sql<string>`to_char(${journalEntry.voucherDate}, 'YYYY-MM')`;
       const totals = await tx.select({ period: month, entryCount: sql<number>`count(*)::int`,
         totalDebit: sql<string>`coalesce(sum(${journalEntry.totalDebit}), 0)::text`,
@@ -47,10 +56,14 @@ export class AccountingPeriodService {
         const period = `${year}-${String(i + 1).padStart(2, '0')}`;
         const row = rows.find(r => r.period === period);
         const total = totals.find(r => r.period === period);
+        const closing = closings.find(r => r.period === period);
         return { period, status: row?.status ?? 'OPEN', reason: row?.reason ?? null,
           closedAt: row?.closedAt ?? null, closedBy: row?.closedBy ?? null,
           reopenedAt: row?.reopenedAt ?? null, reopenedBy: row?.reopenedBy ?? null,
           entryCount: total?.entryCount ?? 0, totalDebit: total?.totalDebit ?? '0.000000', totalCredit: total?.totalCredit ?? '0.000000',
+          carriedForward: Boolean(closing),
+          closingEntryId: closing?.entryId ?? null,
+          netProfit: closing?.netProfit ?? null,
         };
       }) };
     });
@@ -65,6 +78,11 @@ export class AccountingPeriodService {
         .where(and(eq(accountingPeriod.tenantId, tenantId), eq(accountingPeriod.period, period))).for('update');
       if (row.status === status) return row;
       if (status === 'CLOSED') {
+        const [draft] = await tx.select({ id: journalEntry.id }).from(journalEntry)
+          .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.status, 'DRAFT'),
+            sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM') = ${period}`)).limit(1);
+        if (draft) throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED,
+          message: `期间 ${period} 存在未过账凭证，请先审核过账或删除草稿后再关账` });
         const entries = await tx.select({ id: journalEntry.id, totalDebit: journalEntry.totalDebit, totalCredit: journalEntry.totalCredit })
           .from(journalEntry).where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.status, 'POSTED'),
             sql`to_char(${journalEntry.voucherDate}, 'YYYY-MM') = ${period}`));

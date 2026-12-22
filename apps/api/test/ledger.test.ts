@@ -80,7 +80,7 @@ describe('总账、发票与库存调拨/盘点', () => {
     expect(recv?.balance).toBe('22.600000');
   });
 
-  it('手工凭证必须借贷平衡；收付款生成凭证', async () => {
+  it('手工凭证必须借贷平衡；制单与审核分离；收付款生成凭证', async () => {
     const accounts = await ledger.listAccounts(tenantAId);
     const bank = accounts.find((a) => a.accountCode === '1002')!;
     const expense = accounts.find((a) => a.accountCode === '6602')!;
@@ -96,6 +96,23 @@ describe('总账、发票与库存调拨/盘点', () => {
     }, {});
     expect(manual.voucherNo).toMatch(/^JE-\d{6}-\d{4}$/);
     expect(manual.sourceType).toBe('MANUAL');
+    expect(manual.status).toBe('DRAFT');
+    // 未过账草稿不进入科目余额
+    const beforePost = await ledger.trialBalance(tenantAId);
+    expect(beforePost.items.find((i) => i.accountCode === '6602')?.balance ?? '0.000000').toBe('0.000000');
+    // 制单人不能自审
+    await expect(ledger.postEntry(tenantAId, actorId, manual.id, {})).rejects.toMatchObject({ status: 400 });
+    const posted = await ledger.postEntry(tenantAId, randomUUID(), manual.id, {});
+    expect(posted.status).toBe('POSTED');
+    expect(posted.reviewedAt).toBeTruthy();
+    await expect(ledger.postEntry(tenantAId, randomUUID(), manual.id, {})).rejects.toMatchObject({ status: 400 });
+    await expect(ledger.deleteDraftEntry(tenantAId, actorId, manual.id, {})).rejects.toMatchObject({ status: 400 });
+    const draft = await ledger.createManualEntry(tenantAId, actorId, null, {
+      voucherDate: businessDate, description: '待删除草稿',
+      lines: [{ accountId: expense.id, debit: '1', summary: '' }, { accountId: bank.id, credit: '1', summary: '' }],
+    }, {});
+    expect(await ledger.deleteDraftEntry(tenantAId, actorId, draft.id, {})).toEqual({ ok: true });
+    await expect(ledger.getJournalEntry(tenantAId, draft.id)).rejects.toMatchObject({ status: 404 });
 
     const payment = await finance.createPayment(tenantAId, actorId, null, {
       direction: 'RECEIPT', sourceType: 'SALES_ORDER', sourceId: salesOrderId, amount: '10', paymentDate: businessDate,
@@ -105,6 +122,7 @@ describe('总账、发票与库存调拨/盘点', () => {
     expect(pays.total).toBe(1);
     const trial = await ledger.trialBalance(tenantAId);
     expect(trial.totalDebit).toBe(trial.totalCredit);
+    expect(trial.items.find((i) => i.accountCode === '6602')?.balance).toBe('100.000000');
   });
 
   it('发票开具、重复拦截、作废与重新开具', async () => {

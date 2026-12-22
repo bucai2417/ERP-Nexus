@@ -10,6 +10,7 @@ import type { Database } from '../src/db/client';
 import { AuditService } from '../src/modules/platform/audit.service';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
 import { ExtendedService } from '../src/modules/extended/extended.service';
+import { LedgerService } from '../src/modules/finance/ledger.service';
 
 const memDb = drizzle(new PGlite(), { schema });
 const db = memDb as unknown as Database;
@@ -242,6 +243,51 @@ describe('制造执行：BOM 物料明细、生产领料与完工入库', () => 
 
     const batches = await inventory.listBatches(tenantA, { page: 1, size: 50, materialId: productBatchId });
     expect(batches.items.find((b) => b.batchNo === 'FG-B1')).toMatchObject({ quantity: '2.000000', expiryDate: '2027-12-31' });
+  });
+
+  it('工单成本核算：领料按移动加权成本入账，完工按计划数量分摊并生成凭证', async () => {
+    const ledger = new LedgerService(db, audit);
+    const [raw] = await memDb.insert(schema.material).values({
+      tenantId: tenantA, materialCode: 'RM-COST', materialName: '成本原料', materialType: 'RAW', trackingType: 'NONE',
+    }).returning();
+    await inventory.createMovement(tenantA, actorId, {
+      warehouseId, materialId: raw.id, direction: 'IN', quantity: '100', businessType: 'PURCHASE_IN', unitCost: '10',
+    }, {});
+    const bomCost = await service.create('boms', tenantA, actorId, {
+      bomCode: 'BOM-COST', productName: '成品A', version: 'V1', status: 'ACTIVE',
+    }, {});
+    await service.replaceBomLines(tenantA, actorId, bomCost.id, { lines: [{ materialId: raw.id, quantity: '2' }] }, {});
+    const order = await service.create('production-orders', tenantA, actorId, {
+      productionNo: 'MO-COST', productName: '成品A', bomCode: 'BOM-COST', materialId: productId, warehouseId, quantity: '5',
+    }, {});
+
+    const issued = await service.issueProductionOrder(tenantA, actorId, order.id, { businessDate: '2026-12-21' }, {});
+    // 领用 2 × 5 = 10 件，移动加权成本 10 → 领料成本 100
+    expect(issued.materialCost).toBe('100.000000');
+    const issueEntries = await ledger.listJournalEntries(tenantA, { page: 1, size: 20, sourceType: 'PRODUCTION_ISSUE' });
+    expect(issueEntries.total).toBe(1);
+    const issueDetail = await ledger.getJournalEntry(tenantA, issueEntries.items[0].id);
+    expect(issueDetail.lines.map((l) => [l.accountCode, l.debit, l.credit])).toEqual([
+      ['5001', '100.000000', '0.000000'],
+      ['1403', '0.000000', '100.000000'],
+    ]);
+
+    const done = await service.completeProductionOrder(tenantA, actorId, order.id, { quantity: '5', businessDate: '2026-12-21' }, {});
+    expect(done.completedCost).toBe('100.000000');
+    expect(done.unitCost).toBe('20.000000');
+    const completeEntries = await ledger.listJournalEntries(tenantA, { page: 1, size: 20, sourceType: 'PRODUCTION_COMPLETE' });
+    expect(completeEntries.total).toBe(1);
+    const completeDetail = await ledger.getJournalEntry(tenantA, completeEntries.items[0].id);
+    expect(completeDetail.lines.map((l) => [l.accountCode, l.debit, l.credit])).toEqual([
+      ['1405', '100.000000', '0.000000'],
+      ['5001', '0.000000', '100.000000'],
+    ]);
+
+    const trial = await ledger.trialBalance(tenantA);
+    expect(trial.totalDebit).toBe(trial.totalCredit);
+    const txList = await inventory.listTransactions(tenantA, { page: 1, size: 200 });
+    const inTx = txList.items.find((t) => t.businessType === 'PRODUCTION_IN' && t.materialId === productId && t.quantity === '5.000000');
+    expect(inTx?.unitCost).toBe('20.000000');
   });
 
   it('租户隔离：跨租户不可读取 BOM 明细、领料预览、领料或修改工单', async () => {

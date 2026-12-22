@@ -35,6 +35,7 @@ const fulfillment = new FulfillmentService(db, audit, inventory);
 const returns = new ReturnsService(db, audit, inventory);
 const finance = new FinanceService(db, audit);
 const actorId = randomUUID();
+const reviewerId = randomUUID();
 let tenantId = '';
 let otherTenantId = '';
 let warehouseId = '';
@@ -44,9 +45,14 @@ let supplierId = '';
 let debitId = '';
 let creditId = '';
 
-const manual = (voucherDate: string, description: string, amount = '10.000001') => ledger.createManualEntry(tenantId, actorId, null, {
+const createDraft = (voucherDate: string, description: string, amount = '10.000001') => ledger.createManualEntry(tenantId, actorId, null, {
   voucherDate, description, lines: [{ accountId: debitId, debit: amount }, { accountId: creditId, credit: amount }],
 }, {});
+/** 制单与审核必须分离：草稿由 actorId 创建，reviewerId 审核过账。 */
+const manual = async (voucherDate: string, description: string, amount = '10.000001') => {
+  const draft = await createDraft(voucherDate, description, amount);
+  return ledger.postEntry(tenantId, reviewerId, draft.id, {});
+};
 const close = (period: string) => periods.changeStatus(tenantId, actorId, period, 'CLOSED', '测试关账', {});
 const reopen = (period: string) => periods.changeStatus(tenantId, actorId, period, 'OPEN', '测试反结账', {});
 
@@ -135,12 +141,21 @@ describe('租户自然月会计期间', () => {
   });
 
   it('过账与关账并发后期间关闭且没有后续穿透写入', async () => {
-    const results = await Promise.allSettled([manual('2028-01-01', '并发过账'), close('2028-01')]);
-    expect(results[1].status).toBe('fulfilled');
-    expect((await periods.list(tenantId, 2028)).items[0].status).toBe('CLOSED');
-    await expect(manual('2028-01-02', '关闭后写入')).rejects.toMatchObject({ status: 400 });
-    const entries = await ledger.listJournalEntries(tenantId, { page: 1, size: 50, keyword: '并发过账' });
-    expect(entries.total).toBe(results[0].status === 'fulfilled' ? 1 : 0);
+    const draft = await createDraft('2028-01-01', '并发过账');
+    const results = await Promise.allSettled([ledger.postEntry(tenantId, reviewerId, draft.id, {}), close('2028-01')]);
+    const period = (await periods.list(tenantId, 2028)).items[0];
+    const posted = await ledger.listJournalEntries(tenantId, { page: 1, size: 50, keyword: '并发过账', status: 'POSTED' });
+    if (results[0].status === 'fulfilled') {
+      expect(results[1].status).toBe('fulfilled');
+      expect(period.status).toBe('CLOSED');
+      expect(posted.total).toBe(1);
+      await expect(manual('2028-01-02', '关闭后写入')).rejects.toMatchObject({ status: 400 });
+    } else {
+      // 过账输给关账时，关账必须因存在未过账凭证而拒绝，期间保持开放且没有已过账凭证。
+      expect(period.status).toBe('OPEN');
+      expect(posted.total).toBe(0);
+      await expect(manual('2028-01-02', '开放期写入')).resolves.toMatchObject({ status: 'POSTED' });
+    }
   });
 
   it('关闭后自动记账整体回滚，不留下默认科目、编号或凭证', async () => {

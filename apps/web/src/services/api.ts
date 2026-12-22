@@ -1139,18 +1139,29 @@ export const financeApi = {
   accounts: () => apiFetch<LedgerAccountItem[]>('/finance/accounts'),
   createAccount: (body: Record<string, unknown>) =>
     apiFetch<LedgerAccountItem>('/finance/accounts', { method: 'POST', body: JSON.stringify(body) }),
-  journalEntries: (params: { page?: number; size?: number; keyword?: string; sourceType?: string }) =>
+  journalEntries: (params: { page?: number; size?: number; keyword?: string; sourceType?: string; status?: string }) =>
     apiFetch<PagedResult<JournalEntryItem>>(`/finance/journal-entries${qs(params)}`),
   journalEntry: (id: string) => apiFetch<JournalEntryDetail>(`/finance/journal-entries/${id}`),
   createJournalEntry: (body: Record<string, unknown>) =>
     apiFetch<JournalEntryDetail>('/finance/journal-entries', { method: 'POST', body: JSON.stringify(body) }),
   reverseJournal: (id: string, body: { voucherDate: string; reason: string }) =>
     apiFetch<JournalEntryDetail>(`/finance/journal-entries/${id}/reverse`, { method: 'POST', body: JSON.stringify(body) }),
+  postJournalEntry: (id: string) =>
+    apiFetch<JournalEntryDetail>(`/finance/journal-entries/${id}/post`, { method: 'POST', body: '{}' }),
+  deleteJournalDraft: (id: string) =>
+    apiFetch<{ ok: true }>(`/finance/journal-entries/${id}`, { method: 'DELETE' }),
   periods: (year: number) => apiFetch<{ year: number; items: AccountingPeriodItem[] }>(`/finance/periods${qs({ year })}`),
   closePeriod: (period: string, reason: string) =>
     apiFetch<AccountingPeriodItem>(`/finance/periods/${period}/close`, { method: 'POST', body: JSON.stringify({ reason }) }),
   reopenPeriod: (period: string, reason: string) =>
     apiFetch<AccountingPeriodItem>(`/finance/periods/${period}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  carryForward: (period: string) =>
+    apiFetch<CarryForwardResult>(`/finance/periods/${period}/carry-forward`, { method: 'POST', body: '{}' }),
+  reverseCarryForward: (period: string, reason: string) =>
+    apiFetch<{ period: string; reversalId: string; voucherNo: string }>(`/finance/periods/${period}/carry-forward/reverse`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
   trialBalance: (period?: string) => apiFetch<TrialBalanceResult>(`/finance/trial-balance${qs({ period })}`),
   balanceSheet: (period?: string) => apiFetch<BalanceSheetResult>(`/finance/reports/balance-sheet${qs({ period })}`),
   incomeStatement: (period?: string) => apiFetch<IncomeStatementResult>(`/finance/reports/income-statement${qs({ period })}`),
@@ -1181,6 +1192,18 @@ export interface AccountingPeriodItem {
   entryCount: number;
   totalDebit: string;
   totalCredit: string;
+  carriedForward: boolean;
+  closingEntryId: string | null;
+  netProfit: string | null;
+}
+
+export interface CarryForwardResult {
+  period: string;
+  entryId: string;
+  voucherNo: string;
+  totalRevenue: string;
+  totalExpense: string;
+  netProfit: string;
 }
 
 export interface JournalEntryItem {
@@ -1194,6 +1217,9 @@ export interface JournalEntryItem {
   reversalReason: string | null;
   reversedAt: string | null;
   reversedBy: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  createdBy: string | null;
   status: string;
   totalDebit: string;
   totalCredit: string;
@@ -1411,6 +1437,15 @@ export interface AssetDepreciationResult {
   totalOriginalValue: string;
   totalAccumulatedDepreciation: string;
   totalNetValue: string;
+  posted: boolean;
+}
+
+export interface AssetDepreciationPostResult {
+  period: string;
+  entryId: string;
+  voucherNo: string;
+  totalAmount: string;
+  assetCount: number;
 }
 
 export interface BomLineItem {
@@ -1470,18 +1505,23 @@ export const extendedApi = {
     apiFetch<Record<string, unknown>>(`/extended/${entity}/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   assetDepreciation: (asOf?: string) =>
     apiFetch<AssetDepreciationResult>(`/extended/assets/depreciation${qs({ asOf })}`),
+  postAssetDepreciation: (period: string) =>
+    apiFetch<AssetDepreciationPostResult>('/extended/assets/depreciation/post', {
+      method: 'POST',
+      body: JSON.stringify({ period }),
+    }),
   bomLines: (id: string) => apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`),
   replaceBomLines: (id: string, lines: BomLineInput[]) =>
     apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`, { method: 'PUT', body: JSON.stringify({ lines }) }),
   productionIssuePreview: (id: string) =>
     apiFetch<ProductionIssuePreview>(`/extended/production-orders/${id}/issue-preview`),
   issueProductionOrder: (id: string, body: { businessDate?: string; batches?: { materialId: string; batchNo?: string }[]; remark?: string }) =>
-    apiFetch<{ order: Record<string, unknown>; issuedLineCount: number }>(`/extended/production-orders/${id}/issue`, {
+    apiFetch<{ order: Record<string, unknown>; issuedLineCount: number; materialCost: string }>(`/extended/production-orders/${id}/issue`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
   completeProductionOrder: (id: string, body: { quantity: string; businessDate?: string; batchNo?: string; expiryDate?: string; remark?: string }) =>
-    apiFetch<{ order: Record<string, unknown> }>(`/extended/production-orders/${id}/complete`, {
+    apiFetch<{ order: Record<string, unknown>; completedCost: string; unitCost: string }>(`/extended/production-orders/${id}/complete`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),

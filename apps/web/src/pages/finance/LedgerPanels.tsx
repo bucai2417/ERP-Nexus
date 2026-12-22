@@ -40,6 +40,7 @@ const SOURCE_LABEL: Record<string, string> = {
   REVERSAL: '反向凭证',
   SALES_RETURN: '销售退货',
   PURCHASE_RETURN: '采购退货',
+  CARRY_FORWARD: '损益结转',
 };
 const ACCOUNT_TYPE_LABEL: Record<string, string> = {
   ASSET: '资产',
@@ -67,7 +68,7 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
         })),
       }),
     onSuccess: async (entry) => {
-      message.success(`凭证 ${entry.voucherNo} 已保存`);
+      message.success(`凭证 ${entry.voucherNo} 已保存为待审核，需审核过账后才计入余额`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['finance', 'journal'] }),
         qc.invalidateQueries({ queryKey: ['finance', 'trial'] }),
@@ -141,19 +142,39 @@ function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: ()
     },
     onError: err => message.error(err instanceof ApiError ? err.message : '冲销失败'),
   });
+  const post = useMutation({
+    mutationFn: () => financeApi.postJournalEntry(id),
+    onSuccess: async entry => {
+      message.success(`凭证 ${entry.voucherNo} 已审核过账`);
+      await qc.invalidateQueries({ queryKey: ['finance'] });
+    },
+    onError: err => message.error(err instanceof ApiError ? err.message : '过账失败'),
+  });
   const q = useQuery({ queryKey: ['finance', 'journal-entry', id], queryFn: () => financeApi.journalEntry(id) });
   const [printOpen, setPrintOpen] = useState(false);
+  const canPost = can(PERMISSIONS.FINANCE_JOURNAL_POST);
   return (
     <>
     <Modal open title={q.data ? `凭证 ${q.data.voucherNo}` : '凭证详情'} footer={null} onCancel={onClose} width={780}>
       {q.data && (
         <div>
           <div style={{ marginBottom: 10, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
               <Text type="secondary">日期：{q.data.voucherDate}</Text>
               <Text type="secondary">来源：{q.data.sourceType ? (SOURCE_LABEL[q.data.sourceType] ?? q.data.sourceType) : '—'}{q.data.sourceNo ? ` / ${q.data.sourceNo}` : ''}</Text>
+              <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[q.data.status === 'POSTED' ? 'success' : 'warning'] }}>
+                {q.data.status === 'POSTED' ? '已过账' : '待审核'}
+              </Tag>
+              {q.data.reviewedAt && (
+                <Text type="secondary">审核时间：{new Date(q.data.reviewedAt).toLocaleString('zh-CN', { hour12: false })}</Text>
+              )}
             </div>
             <Space>
+              {canPost && q.data.status === 'DRAFT' && (
+                <Popconfirm title="确认审核通过并过账？" okText="审核过账" cancelText="返回" onConfirm={() => post.mutate()}>
+                  <Button size="small" type="primary" loading={post.isPending}>审核过账</Button>
+                </Popconfirm>
+              )}
               {can(PERMISSIONS.FINANCE_JOURNAL_REVERSE) && q.data.status === 'POSTED' && !q.data.reversalOfId && !q.data.reversedAt && (
                 <Button size="small" danger onClick={() => { form.resetFields(); setReversing(true); }}>冲销凭证</Button>
               )}
@@ -203,14 +224,36 @@ export function JournalTab() {
   const { me, can } = usePermissions();
   const allowed = can(PERMISSIONS.FINANCE_LEDGER_VIEW);
   const canManage = can(PERMISSIONS.FINANCE_LEDGER_MANAGE);
+  const canPost = can(PERMISSIONS.FINANCE_JOURNAL_POST);
+  const { message } = App.useApp();
+  const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState('ALL');
   const [creating, setCreating] = useState(false);
   const [viewId, setViewId] = useState('');
+  const myId = me.data?.user.userId;
   const q = useQuery({
-    queryKey: ['finance', 'journal', page, keyword],
-    queryFn: () => financeApi.journalEntries({ page, size: 20, keyword }),
+    queryKey: ['finance', 'journal', page, keyword, status],
+    queryFn: () => financeApi.journalEntries({ page, size: 20, keyword, status }),
     enabled: allowed,
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['finance'] });
+  const postMut = useMutation({
+    mutationFn: (id: string) => financeApi.postJournalEntry(id),
+    onSuccess: async (entry) => {
+      message.success(`凭证 ${entry.voucherNo} 已审核过账`);
+      await refresh();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : '过账失败'),
+  });
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => financeApi.deleteJournalDraft(id),
+    onSuccess: async () => {
+      message.success('草稿凭证已删除');
+      await refresh();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : '删除失败'),
   });
 
   if (me.isLoading) return null;
@@ -225,6 +268,16 @@ export function JournalTab() {
           style={{ width: 280 }}
           onSearch={(v) => { setPage(1); setKeyword(v.trim()); }}
         />
+        <Select
+          value={status}
+          style={{ width: 130 }}
+          onChange={(v) => { setPage(1); setStatus(v); }}
+          options={[
+            { value: 'ALL', label: '全部状态' },
+            { value: 'DRAFT', label: '待审核' },
+            { value: 'POSTED', label: '已过账' },
+          ]}
+        />
         <div style={{ flex: 1 }} />
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
@@ -237,17 +290,60 @@ export function JournalTab() {
         rowKey="id"
         loading={q.isFetching}
         dataSource={q.data?.items ?? []}
-        scroll={{ x: 860 }}
+        scroll={{ x: 1040 }}
         pagination={{ current: page, pageSize: 20, total: q.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => `共 ${n} 条` }}
         columns={[
           { title: '凭证号', dataIndex: 'voucherNo', width: 150, render: (v: string, r) => <a onClick={() => setViewId(r.id)}>{v}</a> },
           { title: '日期', dataIndex: 'voucherDate', width: 100 },
           { title: '摘要', dataIndex: 'description', ellipsis: true },
-          { title: '冲销状态', width: 110, render: (_, r) => r.reversalOfId ? <Tag color="blue">反向凭证</Tag> : r.reversedAt ? <Tag color="orange">已冲销</Tag> : '—' },
+          {
+            title: '状态',
+            dataIndex: 'status',
+            width: 88,
+            render: (v: string) => (
+              <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[v === 'POSTED' ? 'success' : 'warning'] }}>
+                {v === 'POSTED' ? '已过账' : '待审核'}
+              </Tag>
+            ),
+          },
+          { title: '冲销状态', width: 100, render: (_, r) => r.reversalOfId ? <Tag color="blue">反向凭证</Tag> : r.reversedAt ? <Tag color="orange">已冲销</Tag> : '—' },
           { title: '来源', dataIndex: 'sourceType', width: 100, render: (v: string | null) => (v ? (SOURCE_LABEL[v] ?? v) : '—') },
           { title: '来源单号', dataIndex: 'sourceNo', width: 130, render: (v: string | null) => v || '—' },
           { title: '借方合计', dataIndex: 'totalDebit', width: 110, align: 'right', className: 'num', render: decimalText },
           { title: '贷方合计', dataIndex: 'totalCredit', width: 110, align: 'right', className: 'num', render: decimalText },
+          ...(canPost || canManage
+            ? [{
+                title: '操作',
+                width: 150,
+                render: (_: unknown, r: JournalEntryItem) => {
+                  if (r.status !== 'DRAFT') return <span style={{ color: '#CBD5E1' }}>—</span>;
+                  const self = Boolean(myId && r.createdBy === myId);
+                  const busy = (postMut.isPending && postMut.variables === r.id) || (deleteMut.isPending && deleteMut.variables === r.id);
+                  return (
+                    <Space size={0}>
+                      {canPost && (
+                        <Popconfirm
+                          title={self ? '制单人不能审核自己的凭证' : '确认审核通过并过账？'}
+                          okText="审核过账"
+                          cancelText="返回"
+                          disabled={self || busy}
+                          onConfirm={() => postMut.mutate(r.id)}
+                        >
+                          <Button size="small" type="link" disabled={self || busy} loading={postMut.isPending && postMut.variables === r.id}>
+                            审核过账
+                          </Button>
+                        </Popconfirm>
+                      )}
+                      {canManage && (
+                        <Popconfirm title="确认删除该草稿凭证？" okText="删除" cancelText="返回" disabled={busy} onConfirm={() => deleteMut.mutate(r.id)}>
+                          <Button size="small" type="link" danger disabled={busy}>删除</Button>
+                        </Popconfirm>
+                      )}
+                    </Space>
+             );
+                },
+              }]
+            : []),
         ]}
       />
       {creating && <CreateJournalModal onClose={() => setCreating(false)} />}

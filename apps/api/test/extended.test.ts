@@ -10,6 +10,7 @@ import type { Database } from '../src/db/client';
 import { AuditService } from '../src/modules/platform/audit.service';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
 import { ExtendedService, extendedPermission, EXTENDED_ENTITIES } from '../src/modules/extended/extended.service';
+import { LedgerService } from '../src/modules/finance/ledger.service';
 
 const db = drizzle(new PGlite(), { schema }) as unknown as Database;
 const audit = new AuditService(db);
@@ -86,5 +87,25 @@ describe('扩展业务模块（合同/项目/预算/质量/资产/HR/制造/零�
       monthsUsed: 12, accumulatedDepreciation: '12000.000000', netValue: '0.000000',
     });
     expect((await service.assetDepreciation(tenantBId, '2026-03')).items).toHaveLength(0);
+  });
+
+  it('折旧入账：按本期增量生成凭证、期间幂等、凭证借贷平衡', async () => {
+    const ledger = new LedgerService(db, audit);
+    const result = await service.postAssetDepreciation(tenantAId, actorId, null, '2026-03', {});
+    // 2026-03 累计 2000，2026-02 累计 1000，本期应计提 1000
+    expect(result).toMatchObject({ period: '2026-03', totalAmount: '1000.000000', assetCount: 1 });
+    expect(result.voucherNo).toMatch(/^JE-\d{6}-\d{4}$/);
+    await expect(service.postAssetDepreciation(tenantAId, actorId, null, '2026-03', {})).rejects.toMatchObject({ status: 409 });
+    expect((await service.assetDepreciation(tenantAId, '2026-03')).posted).toBe(true);
+    expect((await service.assetDepreciation(tenantAId, '2026-04')).posted).toBe(false);
+
+    const trial = await ledger.trialBalance(tenantAId, '2026-03');
+    expect(trial.items.find((i) => i.accountCode === '1602')?.balance).toBe('-1000.000000');
+    expect(trial.items.find((i) => i.accountCode === '6602')?.balance).toBe('1000.000000');
+    expect(trial.totalDebit).toBe(trial.totalCredit);
+
+    // 没有应计提折旧的期间与没有资产的租户均拒绝
+    await expect(service.postAssetDepreciation(tenantAId, actorId, null, '2025-12', {})).rejects.toMatchObject({ status: 400 });
+    await expect(service.postAssetDepreciation(tenantBId, actorId, null, '2026-03', {})).rejects.toMatchObject({ status: 400 });
   });
 });

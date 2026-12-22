@@ -431,6 +431,58 @@ export class InventoryService {
     );
   }
 
+  /**
+   * 事务内计算指定仓库与物料当前的移动加权平均成本。
+   * 只统计已存在的库存流水，不含本事务后续写入，用于出库成本核算。
+   */
+  async averageCostsInTx(
+    tx: Database,
+    tenantId: string,
+    warehouseId: string,
+    materialIds: string[],
+  ): Promise<Map<string, Decimal>> {
+    const result = new Map<string, Decimal>();
+    if (!materialIds.length) return result;
+    const txs = await tx
+      .select({
+        materialId: inventoryTransaction.materialId,
+        direction: inventoryTransaction.direction,
+        quantity: inventoryTransaction.quantity,
+        unitCost: inventoryTransaction.unitCost,
+      })
+      .from(inventoryTransaction)
+      .where(and(
+        eq(inventoryTransaction.tenantId, tenantId),
+        eq(inventoryTransaction.warehouseId, warehouseId),
+        inArray(inventoryTransaction.materialId, materialIds),
+      ))
+      .orderBy(asc(inventoryTransaction.createdAt), asc(inventoryTransaction.id));
+    const state = new Map<string, { qty: Decimal; value: Decimal }>();
+    for (const t of txs) {
+      const current = state.get(t.materialId) ?? { qty: new Decimal(0), value: new Decimal(0) };
+      const q = new Decimal(t.quantity);
+      if (t.direction === 'IN') {
+        const cost = t.unitCost ? new Decimal(t.unitCost) : new Decimal(0);
+        current.qty = current.qty.plus(q);
+        current.value = current.value.plus(q.mul(cost));
+      } else if (current.qty.gt(0)) {
+        const avg = current.value.div(current.qty);
+        current.value = current.value.minus(q.mul(avg));
+        current.qty = current.qty.minus(q);
+        if (current.qty.lte(0)) {
+          current.qty = new Decimal(0);
+          current.value = new Decimal(0);
+        }
+      }
+      state.set(t.materialId, current);
+    }
+    for (const id of materialIds) {
+      const s = state.get(id);
+      result.set(id, s && s.qty.gt(0) ? s.value.div(s.qty) : new Decimal(0));
+    }
+    return result;
+  }
+
   async postMovementInTx(tx: Database, tenantId: string, actorId: string, input: MovementInput, meta: InventoryRequestMeta) {
     const qty = new Decimal(input.quantity);
     if (qty.lte(0) || qty.decimalPlaces() > 6 || qty.gte('100000000000000')) {

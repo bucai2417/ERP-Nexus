@@ -6,6 +6,7 @@ import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
 import {
+  assetDepreciationPosting,
   bom,
   bomLine,
   budget,
@@ -18,6 +19,7 @@ import {
   employee,
   fixedAsset,
   inventoryBatch,
+  journalEntry,
   material,
   productionOrder,
   project,
@@ -27,12 +29,50 @@ import {
 } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { InventoryService } from '../inventory/inventory.service';
+import {
+  ACCUMULATED_DEPRECIATION_CODE,
+  DEPRECIATION_EXPENSE_CODE,
+  FINISHED_GOODS_CODE,
+  PRODUCTION_COST_CODE,
+  RAW_MATERIAL_CODE,
+  postAutoJournal,
+} from '../finance/ledger-posting';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 
 export interface ExtendedRequestMeta {
   requestId?: string | null;
   clientIp?: string | null;
+}
+
+/** 直线法、无残值：购入次月起计提，累计折旧封顶原值。 */
+function monthsUsedAt(
+  asset: { purchaseDate: string | null; usefulLifeMonths: number },
+  year: number,
+  month: number,
+): number {
+  if (!asset.purchaseDate || asset.usefulLifeMonths <= 0) return 0;
+  const [purchaseYear, purchaseMonth] = asset.purchaseDate.split('-').map(Number);
+  const elapsed = (year * 12 + month) - (purchaseYear * 12 + purchaseMonth);
+  return Math.max(0, Math.min(asset.usefulLifeMonths, elapsed));
+}
+
+function accumulatedDepreciation(
+  asset: { purchaseDate: string | null; usefulLifeMonths: number; originalValue: string },
+  year: number,
+  month: number,
+): Decimal {
+  const original = new Decimal(asset.originalValue);
+  const life = asset.usefulLifeMonths;
+  if (!asset.purchaseDate || life <= 0) return new Decimal(0);
+  const monthly = original.div(life).toDecimalPlaces(6);
+  const raw = monthly.mul(monthsUsedAt(asset, year, month));
+  return (raw.gt(original) ? original : raw).toDecimalPlaces(6);
+}
+
+function periodEndDate(period: string): string {
+  const [year, month] = period.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
 type FieldType = 'string' | 'decimal' | 'int' | 'date' | 'enum' | 'uuid';
@@ -235,15 +275,9 @@ export class ExtendedService {
       const items = assets.map((asset) => {
         const original = new Decimal(asset.originalValue);
         const life = asset.usefulLifeMonths;
-        let monthsUsed = 0;
-        if (asset.purchaseDate && life > 0) {
-          const [purchaseYear, purchaseMonth] = asset.purchaseDate.split('-').map(Number);
-          const elapsed = (year * 12 + month) - (purchaseYear * 12 + purchaseMonth);
-          monthsUsed = Math.max(0, Math.min(life, elapsed));
-        }
+        const monthsUsed = monthsUsedAt(asset, year, month);
         const monthly = life > 0 ? original.div(life).toDecimalPlaces(6) : new Decimal(0);
-        const rawAccumulated = monthly.mul(monthsUsed);
-        const accumulated = (rawAccumulated.gt(original) ? original : rawAccumulated).toDecimalPlaces(6);
+        const accumulated = accumulatedDepreciation(asset, year, month);
         const net = original.minus(accumulated);
         return {
           id: asset.id, assetCode: asset.assetCode, assetName: asset.assetName, category: asset.category,
@@ -256,12 +290,87 @@ export class ExtendedService {
       });
       const sum = (pick: (item: (typeof items)[number]) => string) =>
         items.reduce((total, item) => total.plus(pick(item)), new Decimal(0)).toFixed(6);
+      const postings = await tx.select().from(assetDepreciationPosting)
+        .where(eq(assetDepreciationPosting.tenantId, tenantId));
       return {
         asOf: period,
         items,
         totalOriginalValue: sum((item) => item.originalValue),
         totalAccumulatedDepreciation: sum((item) => item.accumulatedDepreciation),
         totalNetValue: sum((item) => item.netValue),
+        posted: postings.some((row) => row.period === period),
+      };
+    });
+  }
+
+  /**
+   * 折旧入账：按「本期累计折旧 − 上期累计折旧」计提，避免重复入账；
+   * 期间唯一约束保证同一期间只生成一张折旧凭证。
+   */
+  async postAssetDepreciation(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    period: string,
+    meta: ExtendedRequestMeta,
+  ) {
+    const [year, month] = period.split('-').map(Number);
+    const prevYear = month === 1 ? year - 1 : year;
+    const prevMonth = month === 1 ? 12 : month - 1;
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [existing] = await tx.select().from(assetDepreciationPosting)
+        .where(and(eq(assetDepreciationPosting.tenantId, tenantId), eq(assetDepreciationPosting.period, period)));
+      if (existing) throw new ConflictException({
+        code: 'CONFLICT_DUPLICATE',
+        message: `期间 ${period} 已生成折旧凭证，不能重复入账`,
+      });
+      const assets = await tx.select().from(fixedAsset)
+        .where(and(eq(fixedAsset.tenantId, tenantId), eq(fixedAsset.status, 'IN_USE')))
+        .orderBy(fixedAsset.assetCode);
+      let total = new Decimal(0);
+      let assetCount = 0;
+      for (const asset of assets) {
+        const incremental = accumulatedDepreciation(asset, year, month)
+          .minus(accumulatedDepreciation(asset, prevYear, prevMonth));
+        if (incremental.lte(0)) continue;
+        total = total.plus(incremental);
+        assetCount += 1;
+      }
+      if (assetCount === 0 || total.lte(0)) throw new BadRequestException({
+        code: 'VALIDATION_FAILED',
+        message: `期间 ${period} 没有应计提的固定资产折旧`,
+      });
+      const entryId = await postAutoJournal(tx, tenantId, legalEntityId, {
+        voucherDate: periodEndDate(period),
+        description: `${period} 固定资产折旧计提`,
+        sourceType: 'ASSET_DEPRECIATION',
+        sourceNo: period,
+        createdBy: actorId,
+        lines: [
+          { accountCode: DEPRECIATION_EXPENSE_CODE, summary: `计提 ${assetCount} 项固定资产折旧`, debit: total.toFixed(6) },
+          { accountCode: ACCUMULATED_DEPRECIATION_CODE, summary: `计提 ${assetCount} 项固定资产折旧`, credit: total.toFixed(6) },
+        ],
+      });
+      await tx.insert(assetDepreciationPosting).values({
+        tenantId, period, entryId, totalAmount: total.toFixed(6), assetCount, createdBy: actorId,
+      });
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'asset.depreciation.post',
+        resourceType: 'fixed_asset',
+        resourceId: entryId,
+        payload: { period, voucherNo: entry?.voucherNo ?? null, totalAmount: total.toFixed(6), assetCount },
+        ...meta,
+      });
+      return {
+        period,
+        entryId,
+        voucherNo: entry?.voucherNo ?? '',
+        totalAmount: total.toFixed(6),
+        assetCount,
       };
     });
   }
@@ -727,11 +836,21 @@ export class ExtendedService {
         if (no) batchByMaterial.set(batch.materialId, no);
       }
       const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);
+      // 领料成本按出库前的移动加权平均成本计算，避免把本次出库计入自身成本。
+      const avgCosts = await this.inventory.averageCostsInTx(
+        tx,
+        tenantId,
+        order.warehouseId,
+        lines.map((line) => line.materialId),
+      );
+      let materialCost = new Decimal(0);
       for (const line of lines) {
         const requiredQty = new Decimal(line.quantity).mul(orderQty).toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
         if (requiredQty.lte(0)) {
           throw new BadRequestException({ code: 'VALIDATION_FAILED', message: 'BOM 物料用量必须大于 0' });
         }
+        const unitCost = avgCosts.get(line.materialId) ?? new Decimal(0);
+        materialCost = materialCost.plus(requiredQty.mul(unitCost).toDecimalPlaces(6, Decimal.ROUND_HALF_UP));
         await this.inventory.postMovementInTx(
           tx,
           tenantId,
@@ -751,9 +870,30 @@ export class ExtendedService {
           meta,
         );
       }
+      const cost = materialCost.toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
+      if (cost.gt(0)) {
+        await postAutoJournal(tx, tenantId, order.legalEntityId ?? null, {
+          voucherDate: businessDate,
+          description: `生产领料 ${order.productionNo}`,
+          sourceType: 'PRODUCTION_ISSUE',
+          sourceId: order.id,
+          sourceNo: order.productionNo,
+          createdBy: actorId,
+          lines: [
+            { accountCode: PRODUCTION_COST_CODE, summary: `生产领料 ${order.productionNo}`, debit: cost.toFixed(6) },
+            { accountCode: RAW_MATERIAL_CODE, summary: `生产领料 ${order.productionNo}`, credit: cost.toFixed(6) },
+          ],
+        });
+      }
       const [updated] = await tx
         .update(productionOrder)
-        .set({ status: 'IN_PROGRESS', issuedAt: new Date(), issuedBy: actorId, updatedAt: new Date() })
+        .set({
+          status: 'IN_PROGRESS',
+          materialCost: cost.toFixed(6),
+          issuedAt: new Date(),
+          issuedBy: actorId,
+          updatedAt: new Date(),
+        })
         .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
         .returning();
       await this.audit.record(tx, {
@@ -762,10 +902,10 @@ export class ExtendedService {
         action: 'extended.production-orders.issue',
         resourceType: 'production-orders',
         resourceId: id,
-        payload: { productionNo: order.productionNo, lineCount: lines.length, businessDate },
+        payload: { productionNo: order.productionNo, lineCount: lines.length, businessDate, materialCost: cost.toFixed(6) },
         ...meta,
       });
-      return { order: updated, issuedLineCount: lines.length };
+      return { order: updated, issuedLineCount: lines.length, materialCost: cost.toFixed(6) };
     });
   }
 
@@ -797,6 +937,17 @@ export class ExtendedService {
       }
       const qty = new Decimal(input.quantity).toFixed(6);
       const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);
+      // 完工成本按计划数量分摊领料成本，未完工部分留在生产成本（在产品）。
+      const materialCost = new Decimal(order.materialCost ?? '0');
+      const planned = new Decimal(order.quantity);
+      const completed = new Decimal(qty);
+      let completedCost = planned.gt(0)
+        ? materialCost.mul(completed).div(planned).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
+        : new Decimal(0);
+      if (completedCost.gt(materialCost)) completedCost = materialCost;
+      const unitCost = completed.gt(0)
+        ? completedCost.div(completed).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
+        : new Decimal(0);
       await this.inventory.postMovementInTx(
         tx,
         tenantId,
@@ -806,6 +957,7 @@ export class ExtendedService {
           materialId: order.materialId,
           direction: 'IN',
           quantity: qty,
+          unitCost: unitCost.toFixed(6),
           businessType: 'PRODUCTION_IN',
           businessDate,
           batchNo: input.batchNo?.trim() || undefined,
@@ -816,11 +968,27 @@ export class ExtendedService {
         },
         meta,
       );
+      if (completedCost.gt(0)) {
+        await postAutoJournal(tx, tenantId, order.legalEntityId ?? null, {
+          voucherDate: businessDate,
+          description: `生产完工入库 ${order.productionNo}`,
+          sourceType: 'PRODUCTION_COMPLETE',
+          sourceId: order.id,
+          sourceNo: order.productionNo,
+          createdBy: actorId,
+          lines: [
+            { accountCode: FINISHED_GOODS_CODE, summary: `生产完工入库 ${order.productionNo}`, debit: completedCost.toFixed(6) },
+            { accountCode: PRODUCTION_COST_CODE, summary: `生产完工入库 ${order.productionNo}`, credit: completedCost.toFixed(6) },
+          ],
+        });
+      }
       const [updated] = await tx
         .update(productionOrder)
         .set({
           status: 'COMPLETED',
           completedQty: qty,
+          completedCost: completedCost.toFixed(6),
+          unitCost: unitCost.toFixed(6),
           completedAt: new Date(),
           completedBy: actorId,
           updatedAt: new Date(),
@@ -833,10 +1001,16 @@ export class ExtendedService {
         action: 'extended.production-orders.complete',
         resourceType: 'production-orders',
         resourceId: id,
-        payload: { productionNo: order.productionNo, quantity: qty, businessDate },
+        payload: {
+          productionNo: order.productionNo,
+          quantity: qty,
+          businessDate,
+          completedCost: completedCost.toFixed(6),
+          unitCost: unitCost.toFixed(6),
+        },
         ...meta,
       });
-      return { order: updated };
+      return { order: updated, completedCost: completedCost.toFixed(6), unitCost: unitCost.toFixed(6) };
     });
   }
 }

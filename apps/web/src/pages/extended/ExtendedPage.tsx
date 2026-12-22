@@ -167,6 +167,9 @@ const CONFIGS: Record<string, UiConfig> = {
       { name: 'warehouseName', label: '生产仓库', hideInForm: true },
       { name: 'quantity', label: '计划数量', kind: 'decimal' },
       { name: 'completedQty', label: '完工数量', kind: 'decimal', hideInForm: true },
+      { name: 'materialCost', label: '领料成本', kind: 'decimal', hideInForm: true },
+      { name: 'completedCost', label: '完工成本', kind: 'decimal', hideInForm: true },
+      { name: 'unitCost', label: '单位成本', kind: 'decimal', hideInForm: true },
       {
         name: 'status', label: '状态', kind: 'select', defaultValue: 'PLANNED', hideInForm: true,
         options: o([['PLANNED', '已计划', 'neutral'], ['IN_PROGRESS', '生产中', 'info'], ['COMPLETED', '已完工', 'success'], ['CANCELLED', '已取消', 'danger']]),
@@ -438,6 +441,8 @@ function RecordModal({
 }
 
 function DepreciationModal({ onClose }: { onClose: () => void }) {
+  const { message } = App.useApp();
+  const qc = useQueryClient();
   const [period, setPeriod] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()).slice(0, 7));
   const q = useQuery({
     queryKey: ['extended', 'assets', 'depreciation', period],
@@ -445,6 +450,17 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
     enabled: /^\d{4}-\d{2}$/.test(period),
   });
   const data = q.data;
+  const post = useMutation({
+    mutationFn: () => extendedApi.postAssetDepreciation(period),
+    onSuccess: async (result) => {
+      message.success(`已生成折旧凭证 ${result.voucherNo}，金额 ${decimalText(result.totalAmount)}`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'assets', 'depreciation'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : '折旧入账失败'),
+  });
   return (
     <Modal open title="固定资产折旧试算" width={1060} footer={null} onCancel={onClose} destroyOnHidden>
       <Space wrap style={{ marginBottom: 12 }}>
@@ -455,10 +471,24 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
         <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : '折旧试算失败'} style={{ marginBottom: 12 }} />
       )}
       {data && (
-        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
           <span>原值合计：<b className="num">{decimalText(data.totalOriginalValue)}</b></span>
           <span>累计折旧合计：<b className="num">{decimalText(data.totalAccumulatedDepreciation)}</b></span>
           <span>净值合计：<b className="num">{decimalText(data.totalNetValue)}</b></span>
+          <div style={{ flex: 1 }} />
+          {data.posted ? (
+            <Tag color="blue">该期间已生成折旧凭证</Tag>
+          ) : (
+            <Popconfirm
+              title={`确认对 ${period} 计提折旧并生成记账凭证？`}
+              description="按本期累计折旧减去上期累计折旧入账，同一期间只能入账一次。"
+              okText="生成折旧凭证"
+              cancelText="返回"
+              onConfirm={() => post.mutate()}
+            >
+              <Button type="primary" loading={post.isPending}>折旧入账</Button>
+            </Popconfirm>
+          )}
         </div>
       )}
       <Table<AssetDepreciationItem>
@@ -720,10 +750,11 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
           .map(([materialId, batchNo]) => ({ materialId, batchNo })),
       }),
     onSuccess: async (res) => {
-      message.success(`领料完成：已按 ${res.issuedLineCount} 条 BOM 明细生成库存出库流水`);
+      message.success(`领料完成：已按 ${res.issuedLineCount} 条 BOM 明细生成库存出库流水，领料成本 ${decimalText(res.materialCost)}`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
         qc.invalidateQueries({ queryKey: ['inventory'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
       ]);
       onClose();
     },
@@ -878,11 +909,12 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
         expiryDate: expiryDate || undefined,
       });
     },
-    onSuccess: async () => {
-      message.success('完工入库完成，已生成产成品入库流水');
+    onSuccess: async (res) => {
+      message.success(`完工入库完成：完工成本 ${decimalText(res.completedCost)}，单位成本 ${decimalText(res.unitCost)}`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
         qc.invalidateQueries({ queryKey: ['inventory'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
       ]);
       onClose();
     },

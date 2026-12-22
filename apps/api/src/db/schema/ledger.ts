@@ -52,6 +52,8 @@ export const journalEntry = pgTable(
     reversalReason: varchar('reversal_reason', { length: 500 }),
     reversedAt: timestamp('reversed_at', { withTimezone: true }),
     reversedBy: uuid('reversed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewedBy: uuid('reviewed_by'),
     totalDebit: numeric('total_debit', { precision: 20, scale: 6 }).notNull().default('0'),
     totalCredit: numeric('total_credit', { precision: 20, scale: 6 }).notNull().default('0'),
     createdBy: uuid('created_by'),
@@ -79,4 +81,21 @@ export const journalLine = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('uk_journal_line').on(t.tenantId, t.entryId, t.lineNo)],
+);
+
+// 期末损益结转记录：每个期间至多一次，唯一约束同时承担幂等键职责。
+export const periodClosing = pgTable(
+  'period_closing',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    period: varchar('period', { length: 7 }).notNull(),
+    entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
+    totalRevenue: numeric('total_revenue', { precision: 20, scale: 6 }).notNull().default('0'),
+    totalExpense: numeric('total_expense', { precision: 20, scale: 6 }).notNull().default('0'),
+    netProfit: numeric('net_profit', { precision: 20, scale: 6 }).notNull().default('0'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_period_closing').on(t.tenantId, t.period)],
 );

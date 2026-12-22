@@ -5,11 +5,15 @@ import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { AccountingPeriodService } from './accounting-period.service';
+import { LedgerService } from './ledger.service';
 
 @ApiTags('finance')
 @Controller('finance/periods')
 export class AccountingPeriodController {
-  constructor(private readonly service: AccountingPeriodService) {}
+  constructor(
+    private readonly service: AccountingPeriodService,
+    private readonly ledgerService: LedgerService,
+  ) {}
 
   @Get()
   @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_VIEW)
@@ -32,5 +36,21 @@ export class AccountingPeriodController {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.service.changeStatus(req.session!.tenantId, req.session!.userId,
       parseOrThrow(accountingPeriodSchema, period), 'OPEN', reason, { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Post(':period/carry-forward')
+  @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_MANAGE)
+  carryForward(@Req() req: AuthenticatedRequest, @Param('period') period: string) {
+    return this.ledgerService.carryForward(req.session!.tenantId, req.session!.userId,
+      req.session!.legalEntityId ?? null, parseOrThrow(accountingPeriodSchema, period),
+      { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Post(':period/carry-forward/reverse')
+  @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_REOPEN)
+  reverseCarryForward(@Req() req: AuthenticatedRequest, @Param('period') period: string, @Body() body: unknown) {
+    const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
+    return this.ledgerService.reverseCarryForward(req.session!.tenantId, req.session!.userId,
+      parseOrThrow(accountingPeriodSchema, period), reason, { requestId: req.id, clientIp: req.ip });
   }
 }
