@@ -26,6 +26,7 @@ import { PERMISSIONS } from '@nexus/shared';
 import { AttachmentsPanel } from '../../components/AttachmentsPanel';
 import { ChangeLogPanel } from '../../components/ChangeLogPanel';
 import { PrintModal } from '../../components/PrintModal';
+import { useI18n } from '../../i18n';
 import {
   ApiError,
   authApi,
@@ -38,19 +39,17 @@ import { statusToneStyle } from '../../theme';
 
 const { Title, Text } = Typography;
 
-const STATUS: Record<string, { label: string; tone: string }> = {
-  DRAFT: { label: '草稿', tone: 'neutral' },
-  PENDING_APPROVAL: { label: '审批中', tone: 'info' },
-  APPROVED: { label: '已批准', tone: 'success' },
-  REJECTED: { label: '已驳回', tone: 'danger' },
-  CANCELLED: { label: '已取消', tone: 'neutral' },
+const STATUS_TONE: Record<string, string> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'info',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  CANCELLED: 'neutral',
 };
-const TYPE_LABEL: Record<string, string> = {
-  TRAVEL: '差旅',
-  MEAL: '餐饮',
-  OFFICE: '办公',
-  OTHER: '其他',
-};
+const STATUS_CODES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+const TYPE_CODES = ['TRAVEL', 'MEAL', 'OFFICE', 'OTHER'] as const;
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 function decimalText(value: string) {
   const [whole, rest] = value.split('.');
@@ -62,25 +61,25 @@ function today() {
   return new Intl.DateTimeFormat('sv-SE').format(new Date());
 }
 
-function StatusTag({ status }: { status: string }) {
-  const meta = STATUS[status] ?? { label: status, tone: 'neutral' };
-  return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[meta.tone] }}>{meta.label}</Tag>;
+function StatusTag({ status, t }: { status: string; t: Translate }) {
+  return <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[STATUS_TONE[status] ?? 'neutral'] }}>{t(`orderStatus.${status}`)}</Tag>;
 }
 
 function CreateExpenseModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
 
   const create = useMutation({
     mutationFn: (values: Record<string, unknown>) => expenseApi.create(values),
     onSuccess: async (claim) => {
-      message.success(`报销单 ${claim.documentNo} 已保存为草稿`);
+      message.success(t('expense.create.created', { no: claim.documentNo }));
       await qc.invalidateQueries({ queryKey: ['expense'] });
       onClose();
       onCreated(claim.id);
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '创建失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('expense.create.failed')),
   });
 
   const submit = async () => {
@@ -96,7 +95,7 @@ function CreateExpenseModal({ onClose, onCreated }: { onClose: () => void; onCre
   };
 
   return (
-    <Modal open title="新建费用报销" width={860} okText="保存草稿" onOk={submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('expense.create.title')} width={860} okText={t('expense.create.ok')} onOk={submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
       <Form
         form={form}
         layout="vertical"
@@ -104,53 +103,53 @@ function CreateExpenseModal({ onClose, onCreated }: { onClose: () => void; onCre
       >
         <Row gutter={12}>
           <Col span={6}>
-            <Form.Item name="businessDate" label="报销日期" rules={[{ required: true, message: '必填' }]}>
+            <Form.Item name="businessDate" label={t('expense.create.date')} rules={[{ required: true, message: t('expense.create.required') }]}>
               <Input type="date" />
             </Form.Item>
           </Col>
           <Col span={18}>
-            <Form.Item name="remark" label="报销说明">
-              <Input maxLength={1000} placeholder="例如：12 月出差报销" />
+            <Form.Item name="remark" label={t('expense.create.remark')}>
+              <Input maxLength={1000} placeholder={t('expense.create.remarkPlaceholder')} />
             </Form.Item>
           </Col>
         </Row>
         <Form.List name="lines">
           {(fields, { add, remove }) => (
             <>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>费用明细</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('expense.create.lines')}</div>
               {fields.map((field, idx) => (
                 <Row gutter={8} key={field.key} align="middle">
                   <Col span={3}>
-                    <Form.Item name={[field.name, 'expenseType']} rules={[{ required: true, message: '类型' }]} style={{ marginBottom: 6 }}>
-                      <Select options={Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label }))} />
+                    <Form.Item name={[field.name, 'expenseType']} rules={[{ required: true, message: t('expense.create.typeRequired') }]} style={{ marginBottom: 6 }}>
+                      <Select options={TYPE_CODES.map((value) => ({ value, label: t(`expense.type.${value}`) }))} />
                     </Form.Item>
                   </Col>
                   <Col span={9}>
-                    <Form.Item name={[field.name, 'description']} rules={[{ required: true, whitespace: true, message: '请填写说明' }]} style={{ marginBottom: 6 }}>
-                      <Input placeholder={`费用说明 ${idx + 1}`} maxLength={300} />
+                    <Form.Item name={[field.name, 'description']} rules={[{ required: true, whitespace: true, message: t('expense.create.descriptionRequired') }]} style={{ marginBottom: 6 }}>
+                      <Input placeholder={t('expense.create.descriptionPlaceholder', { n: idx + 1 })} maxLength={300} />
                     </Form.Item>
                   </Col>
                   <Col span={4}>
                     <Form.Item
                       name={[field.name, 'amount']}
-                      rules={[{ required: true, message: '金额' }, { pattern: /^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/, message: '大于 0，最多 6 位小数' }]}
+                      rules={[{ required: true, message: t('expense.create.amountRequired') }, { pattern: /^(?=.*[1-9])\d{1,14}(\.\d{1,6})?$/, message: t('expense.create.amountPattern') }]}
                       style={{ marginBottom: 6 }}
                     >
-                      <Input className="num" inputMode="decimal" placeholder="金额" />
+                      <Input className="num" inputMode="decimal" placeholder={t('expense.create.amountPlaceholder')} />
                     </Form.Item>
                   </Col>
                   <Col span={5}>
-                    <Form.Item name={[field.name, 'occurredDate']} rules={[{ required: true, message: '发生日期' }]} style={{ marginBottom: 6 }}>
+                    <Form.Item name={[field.name, 'occurredDate']} rules={[{ required: true, message: t('expense.create.occurredDateRequired') }]} style={{ marginBottom: 6 }}>
                       <Input type="date" />
                     </Form.Item>
                   </Col>
                   <Col span={3}>
-                    <Button danger type="text" disabled={fields.length === 1} onClick={() => remove(field.name)}>删除</Button>
+                    <Button danger type="text" disabled={fields.length === 1} onClick={() => remove(field.name)}>{t('expense.create.remove')}</Button>
                   </Col>
                 </Row>
               ))}
               <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ expenseType: 'OTHER', occurredDate: today() })}>
-                添加明细
+                {t('expense.create.addLine')}
               </Button>
             </>
           )}
@@ -172,32 +171,33 @@ function ExpenseDrawer({
   canManage: boolean;
 }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const detail = useQuery({ queryKey: ['expense', 'claim', id], queryFn: () => expenseApi.claim(id), enabled: Boolean(id) });
   const refresh = () => Promise.all(['expense', 'workflow', 'overview'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
   const submit = useMutation({
     mutationFn: () => expenseApi.submit(id),
     onSuccess: async () => {
-      message.success('报销单已提交审批');
+      message.success(t('expense.msg.submitted'));
       await refresh();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '提交失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('expense.msg.submitFailed')),
   });
   const cancel = useMutation({
     mutationFn: () => expenseApi.cancel(id),
     onSuccess: async () => {
-      message.success('报销单已取消');
+      message.success(t('expense.msg.cancelled'));
       await refresh();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '取消失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('expense.msg.cancelFailed')),
   });
   const withdraw = useMutation({
     mutationFn: (instanceId: string) => workflowApi.withdrawInstance(instanceId),
     onSuccess: async () => {
-      message.success('已撤回，报销单回到草稿');
+      message.success(t('expense.msg.withdrawn'));
       await refresh();
     },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : '撤回失败'),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('expense.msg.withdrawFailed')),
   });
 
   const data: ExpenseClaimDetail | undefined = detail.data;
@@ -210,20 +210,20 @@ function ExpenseDrawer({
       open
       onClose={onClose}
       width={720}
-      title="费用报销详情"
+      title={t('expense.detail.title')}
       destroyOnHidden
-      extra={data ? <Button size="small" icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>打印</Button> : undefined}
+      extra={data ? <Button size="small" icon={<PrinterOutlined />} onClick={() => setPrintOpen(true)}>{t('expense.detail.print')}</Button> : undefined}
     >
-      {detail.isLoading && <div style={{ padding: 40, textAlign: 'center' }}>加载中…</div>}
+      {detail.isLoading && <div style={{ padding: 40, textAlign: 'center' }}>{t('expense.detail.loading')}</div>}
       {data && (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Descriptions size="small" column={2} bordered>
-            <Descriptions.Item label="单号" span={2}>{data.documentNo}</Descriptions.Item>
-            <Descriptions.Item label="申请人">{data.applicantName ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="状态"><StatusTag status={data.status} /></Descriptions.Item>
-            <Descriptions.Item label="报销日期">{data.businessDate}</Descriptions.Item>
-            <Descriptions.Item label="合计金额"><span className="num">{decimalText(data.totalAmount)} CNY</span></Descriptions.Item>
-            <Descriptions.Item label="说明" span={2}>{data.remark || '—'}</Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.no')} span={2}>{data.documentNo}</Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.applicant')}>{data.applicantName ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.status')}><StatusTag status={data.status} t={t} /></Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.date')}>{data.businessDate}</Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.total')}><span className="num">{decimalText(data.totalAmount)} CNY</span></Descriptions.Item>
+            <Descriptions.Item label={t('expense.detail.remark')} span={2}>{data.remark || '—'}</Descriptions.Item>
           </Descriptions>
           <Table
             size="small"
@@ -232,10 +232,10 @@ function ExpenseDrawer({
             dataSource={data.lines}
             columns={[
               { title: '#', dataIndex: 'lineNo', width: 44 },
-              { title: '类型', dataIndex: 'expenseType', width: 80, render: (v: string) => TYPE_LABEL[v] ?? v },
-              { title: '说明', dataIndex: 'description' },
-              { title: '发生日期', dataIndex: 'occurredDate', width: 110 },
-              { title: '金额', dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+              { title: t('expense.detail.lineType'), dataIndex: 'expenseType', width: 80, render: (v: string) => t(`expense.type.${v}`) },
+              { title: t('expense.detail.lineDescription'), dataIndex: 'description' },
+              { title: t('expense.detail.lineDate'), dataIndex: 'occurredDate', width: 110 },
+              { title: t('expense.detail.lineAmount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
             ]}
           />
           <ChangeLogPanel entityType="expense-claim" entityId={data.id} />
@@ -243,21 +243,21 @@ function ExpenseDrawer({
           <Space wrap>
             {data.status === 'DRAFT' && isOwner && canManage && (
               <>
-                <Button type="primary" loading={submit.isPending} onClick={() => submit.mutate()}>提交审批</Button>
-                <Popconfirm title="确认取消该报销单？" okText="确认取消" cancelText="返回" onConfirm={() => cancel.mutate()}>
-                  <Button danger loading={cancel.isPending}>取消报销单</Button>
+                <Button type="primary" loading={submit.isPending} onClick={() => submit.mutate()}>{t('expense.detail.submit')}</Button>
+                <Popconfirm title={t('expense.detail.cancelConfirm')} okText={t('expense.detail.cancelOk')} cancelText={t('common.back')} onConfirm={() => cancel.mutate()}>
+                  <Button danger loading={cancel.isPending}>{t('expense.detail.cancel')}</Button>
                 </Popconfirm>
               </>
             )}
             {data.status === 'PENDING_APPROVAL' && isOwner && data.workflowInstanceId && (
-              <Popconfirm title="确认撤回该报销单？" okText="撤回" cancelText="返回" onConfirm={() => withdraw.mutate(data.workflowInstanceId!)}>
-                <Button loading={withdraw.isPending}>撤回</Button>
+              <Popconfirm title={t('expense.detail.withdrawConfirm')} okText={t('expense.detail.withdraw')} cancelText={t('common.back')} onConfirm={() => withdraw.mutate(data.workflowInstanceId!)}>
+                <Button loading={withdraw.isPending}>{t('expense.detail.withdraw')}</Button>
               </Popconfirm>
             )}
             <Text type="secondary" style={{ fontSize: 12 }}>
-              提交后由审批中心流转（业务类型 EXPENSE_CLAIM）。
+              {t('expense.detail.hint')}
             </Text>
-            <Link to="/workflow" style={{ fontSize: 12 }}>前往审批中心</Link>
+            <Link to="/workflow" style={{ fontSize: 12 }}>{t('expense.detail.gotoWorkflow')}</Link>
           </Space>
         </Space>
       )}
@@ -270,6 +270,7 @@ function ExpenseDrawer({
 }
 
 export function ExpensePage() {
+  const { t } = useI18n();
   const me = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me.data?.user.permissions ?? []);
   const canView = permissions.has(PERMISSIONS.EXPENSE_CLAIM_VIEW);
@@ -288,30 +289,30 @@ export function ExpensePage() {
   });
 
   if (me.isLoading) return null;
-  if (!canView) return <Result status="403" title="没有费用报销查看权限" />;
+  if (!canView) return <Result status="403" title={t('expense.noPermission')} />;
 
   return (
     <div>
       <div className="nx-heading">
-        <Title level={4}>费用报销</Title>
+        <Title level={4}>{t('expense.title')}</Title>
         <Space>
           {canManage && (
             <Button icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-              新建报销单
+              {t('expense.new')}
             </Button>
           )}
         </Space>
       </div>
       <Card size="small" className="nx-table">
         <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-          <Input.Search placeholder="搜索单号 / 申请人 / 说明" allowClear style={{ width: 280 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
+          <Input.Search placeholder={t('expense.search')} allowClear style={{ width: 280 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('expense.allStatus')}
             style={{ width: 130 }}
             value={status}
             onChange={(v) => { setPage(1); setStatus(v); }}
-            options={Object.entries(STATUS).map(([value, m]) => ({ value, label: m.label }))}
+            options={STATUS_CODES.map((value) => ({ value, label: t(`orderStatus.${value}`) }))}
           />
         </div>
         <Table<ExpenseClaimListItem>
@@ -319,19 +320,19 @@ export function ExpensePage() {
           rowKey="id"
           loading={list.isFetching}
           dataSource={list.data?.items ?? []}
-          pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => `共 ${n} 条` }}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无费用报销单" /> }}
+          pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, showSizeChanger: false, onChange: setPage, showTotal: (n) => t('common.total', { n }) }}
+          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('expense.empty')} /> }}
           columns={[
-            { title: '单号', dataIndex: 'documentNo', width: 150, render: (v: string, r) => <a onClick={() => setDetailId(r.id)}>{v}</a> },
-            { title: '申请人', dataIndex: 'applicantName', width: 110 },
-            { title: '说明', dataIndex: 'remark', render: (v: string | null) => v || '—' },
-            { title: '报销日期', dataIndex: 'businessDate', width: 110 },
-            { title: '金额', dataIndex: 'totalAmount', width: 120, align: 'right', className: 'num', render: decimalText },
-            { title: '状态', dataIndex: 'status', width: 90, render: (v: string) => <StatusTag status={v} /> },
+            { title: t('expense.column.no'), dataIndex: 'documentNo', width: 150, render: (v: string, r) => <a onClick={() => setDetailId(r.id)}>{v}</a> },
+            { title: t('expense.column.applicant'), dataIndex: 'applicantName', width: 110 },
+            { title: t('expense.column.remark'), dataIndex: 'remark', render: (v: string | null) => v || '—' },
+            { title: t('expense.column.date'), dataIndex: 'businessDate', width: 110 },
+            { title: t('expense.column.amount'), dataIndex: 'totalAmount', width: 120, align: 'right', className: 'num', render: decimalText },
+            { title: t('expense.column.status'), dataIndex: 'status', width: 90, render: (v: string) => <StatusTag status={v} t={t} /> },
             {
-              title: '操作',
+              title: t('common.actions'),
               width: 70,
-              render: (_: unknown, r) => <Button size="small" type="link" onClick={() => setDetailId(r.id)}>查看</Button>,
+              render: (_: unknown, r) => <Button size="small" type="link" onClick={() => setDetailId(r.id)}>{t('expense.view')}</Button>,
             },
           ]}
         />
