@@ -91,6 +91,8 @@ export const fixedAsset = pgTable(
     category: varchar('category', { length: 100 }),
     originalValue: numeric('original_value', { precision: 20, scale: 6 }).notNull().default('0'),
     usefulLifeMonths: integer('useful_life_months').notNull().default(60),
+    residualValue: numeric('residual_value', { precision: 20, scale: 6 }).notNull().default('0'),
+    depreciationMethod: varchar('depreciation_method', { length: 30 }).notNull().default('STRAIGHT_LINE'),
     purchaseDate: date('purchase_date'),
     department: varchar('department', { length: 100 }),
     custodian: varchar('custodian', { length: 100 }),

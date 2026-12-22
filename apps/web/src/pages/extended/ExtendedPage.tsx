@@ -120,6 +120,11 @@ const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
       { name: 'category', label: t('ext.category') },
       { name: 'originalValue', label: t('ext.original-value'), kind: 'decimal' },
       { name: 'usefulLifeMonths', label: t('ext.useful-life-months'), kind: 'int' },
+      { name: 'residualValue', label: t('ext.residual-value'), kind: 'decimal' },
+      {
+        name: 'depreciationMethod', label: t('ext.depreciation-method'), kind: 'select', defaultValue: 'STRAIGHT_LINE',
+        options: o([['STRAIGHT_LINE', t('ext.method.straight-line'), 'neutral'], ['DOUBLE_DECLINING', t('ext.method.double-declining'), 'info'], ['SUM_OF_YEARS_DIGITS', t('ext.method.sum-of-years-digits'), 'warning']]),
+      },
       { name: 'purchaseDate', label: t('ext.purchase-date'), kind: 'date' },
       { name: 'department', label: t('ext.using-department') },
       { name: 'custodian', label: t('ext.custodian') },

@@ -288,6 +288,13 @@
       "when": 1797930000000,
       "tag": "0040_year_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797940000000,
+      "tag": "0041_asset_depreciation_method",
+      "breakpoints": true
     }
   ]
 }

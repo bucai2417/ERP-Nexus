@@ -58,17 +58,50 @@ function monthsUsedAt(
   return Math.max(0, Math.min(asset.usefulLifeMonths, elapsed));
 }
 
-function accumulatedDepreciation(
-  asset: { purchaseDate: string | null; usefulLifeMonths: number; originalValue: string },
-  year: number,
-  month: number,
-): Decimal {
-  const original = new Decimal(asset.originalValue);
+export const DEPRECIATION_METHODS = ['STRAIGHT_LINE', 'DOUBLE_DECLINING', 'SUM_OF_YEARS_DIGITS'] as const;
+export type DepreciationMethod = (typeof DEPRECIATION_METHODS)[number];
+
+interface DepreciableAsset {
+  purchaseDate: string | null;
+  usefulLifeMonths: number;
+  originalValue: string;
+  residualValue?: string | null;
+  depreciationMethod?: string | null;
+}
+
+/** 可折旧基数 = 原值 − 残值，不为负。 */
+function depreciableBase(asset: DepreciableAsset): Decimal {
+  const base = new Decimal(asset.originalValue).minus(new Decimal(asset.residualValue ?? 0));
+  return base.lt(0) ? new Decimal(0) : base;
+}
+
+/**
+ * 累计折旧（截至该月末）：支持残值与三种方法，累计封顶可折旧基数。
+ * - STRAIGHT_LINE：基数 ÷ 使用月数 × 已用月数
+ * - DOUBLE_DECLINING：月率 2 ÷ 使用月数，按账面净值递减
+ * - SUM_OF_YEARS_DIGITS：按剩余月数加权（年数总和法的月度形式）
+ * month 传 0 表示上一年度 12 月。
+ */
+function accumulatedDepreciation(asset: DepreciableAsset, year: number, month: number): Decimal {
   const life = asset.usefulLifeMonths;
   if (!asset.purchaseDate || life <= 0) return new Decimal(0);
-  const monthly = original.div(life).toDecimalPlaces(6);
-  const raw = monthly.mul(monthsUsedAt(asset, year, month));
-  return (raw.gt(original) ? original : raw).toDecimalPlaces(6);
+  const base = depreciableBase(asset);
+  if (base.lte(0)) return new Decimal(0);
+  const used = monthsUsedAt(asset, year, month);
+  if (used <= 0) return new Decimal(0);
+  const method = asset.depreciationMethod ?? 'STRAIGHT_LINE';
+  let raw: Decimal;
+  if (method === 'DOUBLE_DECLINING') {
+    const rate = new Decimal(2).div(life);
+    raw = base.mul(new Decimal(1).minus(new Decimal(1).minus(rate).pow(used)));
+  } else if (method === 'SUM_OF_YEARS_DIGITS') {
+    const total = new Decimal(life).mul(life + 1).div(2);
+    const weighted = new Decimal(used).mul(life).minus(new Decimal(used).mul(used - 1).div(2));
+    raw = base.mul(weighted).div(total);
+  } else {
+    raw = base.div(life).mul(used);
+  }
+  return (raw.gt(base) ? base : raw).toDecimalPlaces(6);
 }
 
 function periodEndDate(period: string): string {
@@ -153,7 +186,9 @@ export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
     keywordFields: ['assetCode', 'assetName', 'department'],
     fields: [
       s('assetCode', true, 50), s('assetName', true, 200), s('category', false, 100), dec('originalValue'),
-      int('usefulLifeMonths', 60), dt('purchaseDate'), s('department', false, 100), s('custodian', false, 100),
+      int('usefulLifeMonths', 60), dec('residualValue'),
+      e('depreciationMethod', ['STRAIGHT_LINE', 'DOUBLE_DECLINING', 'SUM_OF_YEARS_DIGITS'], 'STRAIGHT_LINE'),
+      dt('purchaseDate'), s('department', false, 100), s('custodian', false, 100),
       e('status', ['IN_USE', 'IDLE', 'DISPOSED'], 'IN_USE'), s('remark', false, 1000),
     ],
   },
@@ -277,13 +312,18 @@ export class ExtendedService {
         const original = new Decimal(asset.originalValue);
         const life = asset.usefulLifeMonths;
         const monthsUsed = monthsUsedAt(asset, year, month);
-        const monthly = life > 0 ? original.div(life).toDecimalPlaces(6) : new Decimal(0);
+        const base = depreciableBase(asset);
         const accumulated = accumulatedDepreciation(asset, year, month);
+        // 本期应计提 = 截至本月末累计 − 截至上月末累计（month 传 0 即上年 12 月）
+        const monthly = accumulated.minus(accumulatedDepreciation(asset, year, month - 1));
         const net = original.minus(accumulated);
         return {
           id: asset.id, assetCode: asset.assetCode, assetName: asset.assetName, category: asset.category,
           status: asset.status, originalValue: original.toFixed(6), purchaseDate: asset.purchaseDate,
           usefulLifeMonths: life, monthsUsed,
+          residualValue: new Decimal(asset.residualValue ?? 0).toFixed(6),
+          depreciationMethod: asset.depreciationMethod ?? 'STRAIGHT_LINE',
+          depreciableBase: base.toFixed(6),
           monthlyDepreciation: monthly.toFixed(6),
           accumulatedDepreciation: accumulated.toFixed(6),
           netValue: net.toFixed(6),
@@ -525,6 +565,7 @@ export class ExtendedService {
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
         if (def.key === 'production-orders') await this.validateProductionOrderRefs(tx, tenantId, values);
+        if (def.key === 'assets') this.validateAssetValues(values);
         const inserted = (await tx.insert(def.table).values({ ...values, tenantId }).returning()) as Record<string, any>[];
         const row = inserted[0];
         await this.audit.record(tx, {
@@ -579,6 +620,18 @@ export class ExtendedService {
         }
         await this.validateProductionOrderRefs(tx, tenantId, values);
       }
+      if (def.key === 'assets' && values.residualValue !== undefined) {
+        const [current] = await tx
+          .select()
+          .from(fixedAsset)
+          .where(and(eq(fixedAsset.tenantId, tenantId), eq(fixedAsset.id, id)))
+          .for('update');
+        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
+        this.validateAssetValues({
+          residualValue: values.residualValue,
+          originalValue: values.originalValue ?? current.originalValue,
+        });
+      }
       const updated = (await tx
         .update(def.table)
         .set({ ...values, updatedAt: new Date() })
@@ -597,6 +650,14 @@ export class ExtendedService {
       });
       return row;
     });
+  }
+
+  /** 预计残值必须小于原值，否则可折旧基数为零、资产永不计提。 */
+  private validateAssetValues(values: Record<string, unknown>) {
+    if (values.residualValue === undefined || values.originalValue === undefined) return;
+    if (new Decimal(String(values.residualValue)).gte(new Decimal(String(values.originalValue)))) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.residualExceedsOriginal') });
+    }
   }
 
   private async validateProductionOrderRefs(tx: Database, tenantId: string, values: Record<string, unknown>) {

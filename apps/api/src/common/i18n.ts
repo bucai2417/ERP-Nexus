@@ -25,6 +25,7 @@ export function currentLocale(): Locale {
 }
 
 const zh: Record<string, string> = {
+  'err.asset.residualExceedsOriginal': '预计残值不能大于或等于原值',
   'err.year.invalid': '年度格式为 YYYY',
   'err.year.alreadyClosed': '{year} 年度已完成年结，不能重复年结',
   'err.year.draftEntries': '{year} 年度存在未过账凭证，请先审核过账或删除草稿',
@@ -587,6 +588,7 @@ const zh: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  'err.asset.residualExceedsOriginal': 'The residual value cannot be greater than or equal to the original value',
   'err.year.invalid': 'The year format must be YYYY',
   'err.year.alreadyClosed': 'Year {year} is already closed and cannot be closed again',
   'err.year.draftEntries': 'Year {year} has unposted entries; post or delete the drafts first',
