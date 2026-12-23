@@ -29,7 +29,7 @@ export const contract = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_contract_code').on(t.tenantId, t.contractCode)],
+  (t) => [uniqueIndex('uk_contract_code').on(t.tenantId, t.legalEntityId, t.contractCode)],
 );
 
 export const project = pgTable(
@@ -46,7 +46,7 @@ export const project = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('PLANNING'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_project_code').on(t.tenantId, t.projectCode)],
+  (t) => [uniqueIndex('uk_project_code').on(t.tenantId, t.legalEntityId, t.projectCode)],
 );
 
 export const budget = pgTable(
@@ -61,7 +61,7 @@ export const budget = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_budget_code').on(t.tenantId, t.budgetCode)],
+  (t) => [uniqueIndex('uk_budget_code').on(t.tenantId, t.legalEntityId, t.budgetCode)],
 );
 
 export const qualityInspection = pgTable(
@@ -79,7 +79,7 @@ export const qualityInspection = pgTable(
     inspectedDate: date('inspected_date'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_quality_inspection_no').on(t.tenantId, t.inspectionNo)],
+  (t) => [uniqueIndex('uk_quality_inspection_no').on(t.tenantId, t.legalEntityId, t.inspectionNo)],
 );
 
 export const fixedAsset = pgTable(
@@ -97,17 +97,22 @@ export const fixedAsset = pgTable(
     department: varchar('department', { length: 100 }),
     custodian: varchar('custodian', { length: 100 }),
     status: varchar('status', { length: 20 }).notNull().default('IN_USE'),
+    disposalDate: date('disposal_date'),
+    disposalAmount: numeric('disposal_amount', { precision: 20, scale: 6 }).notNull().default('0'),
+    disposalReason: varchar('disposal_reason', { length: 500 }),
+    disposalEntryId: uuid('disposal_entry_id').references(() => journalEntry.id),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_fixed_asset_code').on(t.tenantId, t.assetCode)],
+  (t) => [uniqueIndex('uk_fixed_asset_code').on(t.tenantId, t.legalEntityId, t.assetCode)],
 );
 
-// 折旧入账记录：每个期间至多一次，唯一约束同时承担幂等键职责。
+// 折旧入账记录：每个账套每个期间至多一次，唯一约束同时承担幂等键职责。
 export const assetDepreciationPosting = pgTable(
   'asset_depreciation_posting',
   {
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
     period: varchar('period', { length: 7 }).notNull(),
     entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
     totalAmount: numeric('total_amount', { precision: 20, scale: 6 }).notNull().default('0'),
@@ -115,7 +120,7 @@ export const assetDepreciationPosting = pgTable(
     createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uk_asset_depreciation_posting').on(t.tenantId, t.period)],
+  (t) => [uniqueIndex('uk_asset_depreciation_posting').on(t.tenantId, t.legalEntityId, t.period)],
 );
 
 export const employee = pgTable(
@@ -132,7 +137,7 @@ export const employee = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('ACTIVE'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_employee_no').on(t.tenantId, t.employeeNo)],
+  (t) => [uniqueIndex('uk_employee_no').on(t.tenantId, t.legalEntityId, t.employeeNo)],
 );
 
 export const bom = pgTable(
@@ -145,7 +150,7 @@ export const bom = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('ACTIVE'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_bom_code').on(t.tenantId, t.bomCode)],
+  (t) => [uniqueIndex('uk_bom_code').on(t.tenantId, t.legalEntityId, t.bomCode)],
 );
 
 export const productionOrder = pgTable(
@@ -158,8 +163,11 @@ export const productionOrder = pgTable(
     materialId: uuid('material_id').references(() => material.id),
     warehouseId: uuid('warehouse_id').references(() => warehouse.id),
     quantity: numeric('quantity', { precision: 20, scale: 6 }).notNull().default('0'),
+    issuedQty: numeric('issued_qty', { precision: 20, scale: 6 }).notNull().default('0'),
     completedQty: numeric('completed_qty', { precision: 20, scale: 6 }),
     materialCost: numeric('material_cost', { precision: 20, scale: 6 }).notNull().default('0'),
+    laborCost: numeric('labor_cost', { precision: 20, scale: 6 }).notNull().default('0'),
+    overheadCost: numeric('overhead_cost', { precision: 20, scale: 6 }).notNull().default('0'),
     completedCost: numeric('completed_cost', { precision: 20, scale: 6 }).notNull().default('0'),
     unitCost: numeric('unit_cost', { precision: 20, scale: 6 }).default('0'),
     status: varchar('status', { length: 20 }).notNull().default('PLANNED'),
@@ -171,7 +179,7 @@ export const productionOrder = pgTable(
     completedBy: uuid('completed_by'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_production_order_no').on(t.tenantId, t.productionNo)],
+  (t) => [uniqueIndex('uk_production_order_no').on(t.tenantId, t.legalEntityId, t.productionNo)],
 );
 
 export const bomLine = pgTable(
@@ -205,7 +213,7 @@ export const retailStore = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('ACTIVE'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_retail_store_code').on(t.tenantId, t.storeCode)],
+  (t) => [uniqueIndex('uk_retail_store_code').on(t.tenantId, t.legalEntityId, t.storeCode)],
 );
 
 export const ecOrder = pgTable(
@@ -221,5 +229,5 @@ export const ecOrder = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('PENDING'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_ec_order_no').on(t.tenantId, t.orderNo)],
+  (t) => [uniqueIndex('uk_ec_order_no').on(t.tenantId, t.legalEntityId, t.orderNo)],
 );

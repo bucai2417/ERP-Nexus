@@ -82,7 +82,7 @@ export class FulfillmentService {
   ) {
     let completedEvent: AutomationEvent | null = null;
     const result = await withTenant(this.database, tenantId, async (tx) => {
-      await assertOpenPeriod(tx, tenantId, input.receiptDate);
+      await assertOpenPeriod(tx, tenantId, input.receiptDate, legalEntityId);
       const [order] = await tx
         .select()
         .from(purchaseOrder)
@@ -238,7 +238,7 @@ export class FulfillmentService {
   ) {
     let completedEvent: AutomationEvent | null = null;
     const result = await withTenant(this.database, tenantId, async (tx) => {
-      await assertOpenPeriod(tx, tenantId, input.deliveryDate);
+      await assertOpenPeriod(tx, tenantId, input.deliveryDate, legalEntityId);
       const [order] = await tx
         .select()
         .from(salesOrder)

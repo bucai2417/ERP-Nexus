@@ -352,7 +352,7 @@ export class FinanceService {
     }
     const requiresApproval = input.direction === 'PAYMENT';
     const result = await withTenant(this.database, tenantId, async (tx) => {
-      await assertOpenPeriod(tx, tenantId, input.paymentDate);
+      await assertOpenPeriod(tx, tenantId, input.paymentDate, legalEntityId);
       const isSales = input.sourceType === 'SALES_ORDER';
       const orderTable = isSales ? salesOrder : purchaseOrder;
       const [order] = await tx

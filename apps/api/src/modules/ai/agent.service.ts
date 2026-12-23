@@ -4,7 +4,7 @@ import { PERMISSIONS as P, type AgentCapabilities, type AgentDraft, type AgentMe
 import type { Database } from '../../db/client';
 import { aiConversation, aiProposal, aiQueryLog } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
-import { resolvePermissions } from '../identity/access';
+import { isSessionLegalEntityAllowed, resolveAccessibleLegalEntities, resolvePermissions } from '../identity/access';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { SalesOrderService } from '../sales/sales-order.service';
@@ -54,7 +54,8 @@ export class AgentService {
     return withTenant(this.db, actor.tenantId, async tx => {
       await tx.execute(sql`select set_config('app.user_id', ${actor.userId}, true)`);
       const live = await resolvePermissions(tx, actor.tenantId, actor.userId);
-      if (!live || live.legalEntityId !== actor.legalEntityId) throw new ForbiddenException(t('ai.answer.membershipChanged'));
+      const books = await resolveAccessibleLegalEntities(tx, actor.tenantId, actor.userId);
+      if (!live || !isSessionLegalEntityAllowed(books, actor.legalEntityId)) throw new ForbiddenException(t('ai.answer.membershipChanged'));
       assertAccess(actor, []);
       if (!actor.permissions.every(code => live.permissions.includes(code))) {
         throw new ForbiddenException(t('ai.answer.authChanged'));

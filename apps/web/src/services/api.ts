@@ -64,6 +64,10 @@ export const authApi = {
     apiFetch<{ enabled: true }>('/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code }) }),
   mfaDisable: (code: string) =>
     apiFetch<{ enabled: false }>('/auth/mfa/disable', { method: 'POST', body: JSON.stringify({ code }) }),
+  switchLegalEntity: (legalEntityId: string | null) =>
+    apiFetch<{ user: SessionUser }>('/auth/switch-legal-entity', {
+      method: 'POST', body: JSON.stringify({ legalEntityId }),
+    }),
 };
 
 export interface PagedResult<T> {
@@ -78,7 +82,16 @@ export interface LegalEntityItem {
   entityCode: string;
   entityName: string;
   baseCurrency: string;
+  countryCode?: string;
   status: string;
+}
+
+export interface AccessibleLegalEntityItem {
+  id: string | null;
+  entityCode: string;
+  entityName: string;
+  baseCurrency: string | null;
+  shared: boolean;
 }
 
 export interface OrgUnitItem {
@@ -100,6 +113,9 @@ export interface UserItem {
   lastLoginAt: string | null;
   orgUnitId: string | null;
   orgUnitName: string | null;
+  defaultLegalEntityId: string | null;
+  defaultLegalEntityName: string | null;
+  legalEntityIds: string[];
   roles: { id: string; code: string; name: string }[];
 }
 
@@ -121,6 +137,24 @@ function qs(params: Record<string, string | number | undefined>): string {
 
 export const orgApi = {
   legalEntities: () => apiFetch<LegalEntityItem[]>('/org/legal-entities'),
+  accessibleLegalEntities: () =>
+    apiFetch<{
+      currentLegalEntityId: string | null;
+      defaultLegalEntityId: string | null;
+      items: AccessibleLegalEntityItem[];
+    }>('/org/accessible-legal-entities'),
+  createLegalEntity: (body: {
+    entityCode: string;
+    entityName: string;
+    baseCurrency: string;
+    countryCode?: string;
+  }) => apiFetch<LegalEntityItem>('/org/legal-entities', { method: 'POST', body: JSON.stringify(body) }),
+  updateLegalEntity: (id: string, body: {
+    entityName?: string;
+    baseCurrency?: string;
+    countryCode?: string;
+    status?: 'ACTIVE' | 'DISABLED';
+  }) => apiFetch<LegalEntityItem>(`/org/legal-entities/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   units: (params: { page?: number; size?: number; keyword?: string }) =>
     apiFetch<PagedResult<OrgUnitItem>>(`/org/units${qs(params)}`),
   createUnit: (body: {
@@ -144,6 +178,8 @@ export const identityApi = {
     password: string;
     roleIds: string[];
     orgUnitId?: string | null;
+    defaultLegalEntityId?: string | null;
+    legalEntityIds?: string[];
   }) => apiFetch<{ id: string }>('/identity/users', { method: 'POST', body: JSON.stringify(body) }),
   updateUser: (id: string, body: Record<string, unknown>) =>
     apiFetch<{ ok: true }>(`/identity/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -1176,6 +1212,7 @@ export const financeApi = {
   trialBalance: (period?: string) => apiFetch<TrialBalanceResult>(`/finance/trial-balance${qs({ period })}`),
   balanceSheet: (period?: string) => apiFetch<BalanceSheetResult>(`/finance/reports/balance-sheet${qs({ period })}`),
   incomeStatement: (period?: string) => apiFetch<IncomeStatementResult>(`/finance/reports/income-statement${qs({ period })}`),
+  cashFlow: (period?: string) => apiFetch<CashFlowResult>(`/finance/reports/cash-flow${qs({ period })}`),
   invoices: (params: { page?: number; size?: number; keyword?: string; invoiceType?: string }) =>
     apiFetch<PagedResult<InvoiceItem>>(`/finance/invoices${qs(params)}`),
   createInvoice: (body: Record<string, unknown>) =>
@@ -1299,6 +1336,21 @@ export interface IncomeStatementResult {
   expense: StatementLine[];
   totalExpense: string;
   netProfit: string;
+}
+
+export interface CashFlowResult {
+  period: string | null;
+  asOfDate: string | null;
+  operating: StatementLine[];
+  totalOperating: string;
+  investing: StatementLine[];
+  totalInvesting: string;
+  financing: StatementLine[];
+  totalFinancing: string;
+  netCashFlow: string;
+  openingCash: string;
+  endingCash: string;
+  reconciled: boolean;
 }
 
 export interface InvoiceItem {
@@ -1437,9 +1489,15 @@ export interface AssetDepreciationItem {
   purchaseDate: string | null;
   usefulLifeMonths: number;
   monthsUsed: number;
+  department: string | null;
+  residualValue: string;
+  depreciationMethod: string;
+  depreciableBase: string;
   monthlyDepreciation: string;
   accumulatedDepreciation: string;
   netValue: string;
+  disposalDate: string | null;
+  disposalAmount: string;
 }
 
 export interface AssetDepreciationResult {
@@ -1451,12 +1509,30 @@ export interface AssetDepreciationResult {
   posted: boolean;
 }
 
+export interface AssetDepreciationDepartment {
+  department: string;
+  assetCount: number;
+  amount: string;
+}
+
 export interface AssetDepreciationPostResult {
   period: string;
   entryId: string;
   voucherNo: string;
   totalAmount: string;
   assetCount: number;
+  departments: AssetDepreciationDepartment[];
+}
+
+export interface AssetDisposalResult {
+  asset: Record<string, unknown>;
+  entryId: string;
+  voucherNo: string;
+  originalValue: string;
+  accumulatedDepreciation: string;
+  netBookValue: string;
+  disposalAmount: string;
+  gainOrLoss: string;
 }
 
 export interface BomLineItem {
@@ -1500,7 +1576,10 @@ export interface ProductionIssuePreviewLine {
 }
 
 export interface ProductionIssuePreview {
-  order: { id: string; productionNo: string; productName: string; bomCode: string | null; quantity: string; status: string };
+  order: {
+    id: string; productionNo: string; productName: string; bomCode: string | null; quantity: string;
+    issuedQty: string; remainingQty: string; status: string;
+  };
   bom: { id: string; bomCode: string; productName: string; status: string };
   warehouseId: string | null;
   warehouseName: string | null;
@@ -1521,18 +1600,28 @@ export const extendedApi = {
       method: 'POST',
       body: JSON.stringify({ period }),
     }),
+  disposeAsset: (id: string, body: { disposalDate: string; disposalAmount?: string; reason: string }) =>
+    apiFetch<AssetDisposalResult>(`/extended/assets/${id}/dispose`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   bomLines: (id: string) => apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`),
   replaceBomLines: (id: string, lines: BomLineInput[]) =>
     apiFetch<BomLinesResult>(`/extended/boms/${id}/lines`, { method: 'PUT', body: JSON.stringify({ lines }) }),
   productionIssuePreview: (id: string) =>
     apiFetch<ProductionIssuePreview>(`/extended/production-orders/${id}/issue-preview`),
-  issueProductionOrder: (id: string, body: { businessDate?: string; batches?: { materialId: string; batchNo?: string }[]; remark?: string }) =>
-    apiFetch<{ order: Record<string, unknown>; issuedLineCount: number; materialCost: string }>(`/extended/production-orders/${id}/issue`, {
+  issueProductionOrder: (id: string, body: { quantity?: string; businessDate?: string; batches?: { materialId: string; batchNo?: string }[]; remark?: string }) =>
+    apiFetch<{ order: Record<string, unknown>; issuedLineCount: number; issueQuantity: string; materialCost: string; totalMaterialCost: string }>(`/extended/production-orders/${id}/issue`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  completeProductionOrder: (id: string, body: { quantity: string; businessDate?: string; batchNo?: string; expiryDate?: string; remark?: string }) =>
-    apiFetch<{ order: Record<string, unknown>; completedCost: string; unitCost: string }>(`/extended/production-orders/${id}/complete`, {
+  completeProductionOrder: (id: string, body: { quantity: string; final?: boolean; businessDate?: string; batchNo?: string; expiryDate?: string; remark?: string }) =>
+    apiFetch<{ order: Record<string, unknown>; completedCost: string; unitCost: string; cumulativeQty: string; cumulativeCost: string; closed: boolean }>(`/extended/production-orders/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  recordProductionCost: (id: string, body: { laborCost?: string; overheadCost?: string; businessDate?: string; remark?: string }) =>
+    apiFetch<{ order: Record<string, unknown>; entryId: string; voucherNo: string; laborCost: string; overheadCost: string }>(`/extended/production-orders/${id}/cost`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),

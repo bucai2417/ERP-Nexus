@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import { permission, role, rolePermission, tenant, userAccount, userRole, userTenantMembership } from '../../db/schema';
+import { legalEntity, permission, role, rolePermission, tenant, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
 
 /** 系统管理员角色码：拥有全部权限，不依赖 role_permission 显式授权。 */
 export const ADMIN_ROLE_CODE = 'ADMIN';
@@ -53,4 +53,64 @@ export async function resolvePermissions(tx: Database, tenantId: string, userId:
     mustChangePassword: rows[0].mustChangePassword,
     credentialVersion: createHash('sha256').update(rows[0].passwordHash).digest('hex'),
   };
+}
+
+/**
+ * 用户当前可访问的具名法人账套（不含共享账套 null，共享账套对所有用户开放）。
+ * 默认法人（若 ACTIVE）与显式授权（user_legal_entity_grant 且法人 ACTIVE）取并集，实时查库使撤销授权立即生效。
+ */
+export async function resolveAccessibleLegalEntities(tx: Database, tenantId: string, userId: string) {
+  const [membership] = await tx
+    .select({ defaultLegalEntityId: userTenantMembership.defaultLegalEntityId })
+    .from(userTenantMembership)
+    .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, userId), eq(userTenantMembership.membershipStatus, 'ACTIVE')))
+    .limit(1);
+  if (!membership) return null;
+  const adminRows = await tx
+    .select({ id: role.id })
+    .from(userRole)
+    .innerJoin(role, and(eq(role.tenantId, tenantId), eq(role.id, userRole.roleId), eq(role.roleCode, ADMIN_ROLE_CODE)))
+    .where(and(
+      eq(userRole.tenantId, tenantId),
+      eq(userRole.userId, userId),
+      lte(userRole.validFrom, sql`current_timestamp`),
+      or(isNull(userRole.validTo), gt(userRole.validTo, sql`current_timestamp`)),
+    ))
+    .limit(1);
+  if (adminRows.length) {
+    const allActive = await tx
+      .select({ id: legalEntity.id, entityCode: legalEntity.entityCode, entityName: legalEntity.entityName, baseCurrency: legalEntity.baseCurrency })
+      .from(legalEntity)
+      .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.status, 'ACTIVE')))
+      .orderBy(legalEntity.entityCode);
+    return { defaultEntityId: membership.defaultLegalEntityId, items: allActive, ids: allActive.map((i) => i.id) };
+  }
+  const [grants, defaults] = await Promise.all([
+    tx
+      .select({ id: legalEntity.id, entityCode: legalEntity.entityCode, entityName: legalEntity.entityName, baseCurrency: legalEntity.baseCurrency })
+      .from(userLegalEntityGrant)
+      .innerJoin(legalEntity, and(eq(legalEntity.id, userLegalEntityGrant.legalEntityId), eq(legalEntity.tenantId, tenantId), eq(legalEntity.status, 'ACTIVE')))
+      .where(and(eq(userLegalEntityGrant.tenantId, tenantId), eq(userLegalEntityGrant.userId, userId))),
+    membership.defaultLegalEntityId
+      ? tx
+          .select({ id: legalEntity.id, entityCode: legalEntity.entityCode, entityName: legalEntity.entityName, baseCurrency: legalEntity.baseCurrency })
+          .from(legalEntity)
+          .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, membership.defaultLegalEntityId), eq(legalEntity.status, 'ACTIVE')))
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
+  const map = new Map<string, { id: string; entityCode: string; entityName: string; baseCurrency: string }>();
+  for (const row of [...defaults, ...grants]) map.set(row.id, row);
+  const items = [...map.values()].sort((a, b) => a.entityCode.localeCompare(b.entityCode));
+  const defaultEntityId = defaults[0]?.id ?? null;
+  return { defaultEntityId, items, ids: items.map((i) => i.id) };
+}
+
+/** 校验会话当前账套是否仍被允许：共享账套（null）开放，具名法人必须在实时授权集合内。 */
+export function isSessionLegalEntityAllowed(
+  access: { defaultEntityId: string | null; ids: string[] } | null,
+  legalEntityId: string | null,
+): boolean {
+  if (!access) return false;
+  return legalEntityId === null || access.ids.includes(legalEntityId);
 }

@@ -7,6 +7,7 @@ export const ledgerAccount = pgTable(
   {
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
     accountCode: varchar('account_code', { length: 20 }).notNull(),
     accountName: varchar('account_name', { length: 100 }).notNull(),
     accountType: varchar('account_type', { length: 20 }).notNull().default('ASSET'),
@@ -14,7 +15,10 @@ export const ledgerAccount = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uk_ledger_account_code').on(t.tenantId, t.accountCode)],
+  (t) => [
+    uniqueIndex('uk_ledger_account_code').on(t.tenantId, t.legalEntityId, t.accountCode),
+    index('idx_ledger_account_legal').on(t.tenantId, t.legalEntityId),
+  ],
 );
 
 export const accountingPeriod = pgTable(
@@ -22,6 +26,7 @@ export const accountingPeriod = pgTable(
   {
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
     period: varchar('period', { length: 7 }).notNull(),
     status: varchar('status', { length: 20 }).notNull().default('OPEN'),
     reason: varchar('reason', { length: 500 }),
@@ -32,7 +37,7 @@ export const accountingPeriod = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uk_accounting_period').on(t.tenantId, t.period)],
+  (t) => [uniqueIndex('uk_accounting_period').on(t.tenantId, t.legalEntityId, t.period)],
 );
 
 export const journalEntry = pgTable(
@@ -60,10 +65,11 @@ export const journalEntry = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('uk_journal_voucher_no').on(t.tenantId, t.voucherNo),
+    uniqueIndex('uk_journal_voucher_no').on(t.tenantId, t.legalEntityId, t.voucherNo),
     uniqueIndex('uk_journal_reversal').on(t.tenantId, t.reversalOfId),
     index('idx_journal_source').on(t.tenantId, t.sourceType, t.sourceId),
     index('idx_journal_date').on(t.tenantId, t.voucherDate),
+    index('idx_journal_legal_date').on(t.tenantId, t.legalEntityId, t.voucherDate),
   ],
 );
 
@@ -90,13 +96,14 @@ export const yearClosing = pgTable(
   {
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
     fiscalYear: varchar('fiscal_year', { length: 4 }).notNull(),
     entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
     netProfit: numeric('net_profit', { precision: 20, scale: 6 }).notNull().default('0'),
     createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uk_year_closing').on(t.tenantId, t.fiscalYear)],
+  (t) => [uniqueIndex('uk_year_closing').on(t.tenantId, t.legalEntityId, t.fiscalYear)],
 );
 
 export const periodClosing = pgTable(
@@ -104,6 +111,7 @@ export const periodClosing = pgTable(
   {
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    legalEntityId: uuid('legal_entity_id'),
     period: varchar('period', { length: 7 }).notNull(),
     entryId: uuid('entry_id').notNull().references(() => journalEntry.id),
     totalRevenue: numeric('total_revenue', { precision: 20, scale: 6 }).notNull().default('0'),
@@ -112,5 +120,5 @@ export const periodClosing = pgTable(
     createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('uk_period_closing').on(t.tenantId, t.period)],
+  (t) => [uniqueIndex('uk_period_closing').on(t.tenantId, t.legalEntityId, t.period)],
 );

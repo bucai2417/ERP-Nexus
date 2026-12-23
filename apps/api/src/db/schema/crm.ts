@@ -27,7 +27,7 @@ export const crmLead = pgTable(
     convertedCustomerId: uuid('converted_customer_id'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_crm_lead_code').on(t.tenantId, t.leadCode)],
+  (t) => [uniqueIndex('uk_crm_lead_code').on(t.tenantId, t.legalEntityId, t.leadCode)],
 );
 
 export const crmOpportunity = pgTable(
@@ -43,7 +43,7 @@ export const crmOpportunity = pgTable(
     ownerName: varchar('owner_name', { length: 100 }),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_crm_opportunity_code').on(t.tenantId, t.opportunityCode)],
+  (t) => [uniqueIndex('uk_crm_opportunity_code').on(t.tenantId, t.legalEntityId, t.opportunityCode)],
 );
 
 export const crmActivity = pgTable(
@@ -59,5 +59,5 @@ export const crmActivity = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('PLANNED'),
     remark: text('remark'),
   },
-  (t) => [uniqueIndex('uk_crm_activity_code').on(t.tenantId, t.activityCode)],
+  (t) => [uniqueIndex('uk_crm_activity_code').on(t.tenantId, t.legalEntityId, t.activityCode)],
 );

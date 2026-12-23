@@ -3,6 +3,7 @@ import { Decimal } from 'decimal.js';
 import { and, eq } from 'drizzle-orm';
 import { ERROR_CODES } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
+import { journalSequenceScope, legalEntityCond } from '../../common/books';
 import type { Database } from '../../db/client';
 import { journalEntry, journalLine, ledgerAccount } from '../../db/schema';
 import { assertOpenPeriod } from './accounting-period.service';
@@ -16,14 +17,19 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '1405': { name: '库存商品', type: 'ASSET' },
   '1403': { name: '原材料', type: 'ASSET' },
   '1602': { name: '累计折旧', type: 'ASSET' },
+  '1601': { name: '固定资产', type: 'ASSET' },
+  '1603': { name: '固定资产清理', type: 'ASSET' },
   '5001': { name: '生产成本', type: 'ASSET' },
   '2202': { name: '应付账款', type: 'LIABILITY' },
+  '2211': { name: '应付职工薪酬', type: 'LIABILITY' },
   '2221': { name: '应交税费', type: 'LIABILITY' },
   '2241': { name: '其他应付款', type: 'LIABILITY' },
   '4103': { name: '本年利润', type: 'EQUITY' },
   '4104': { name: '未分配利润', type: 'EQUITY' },
   '6001': { name: '主营业务收入', type: 'REVENUE' },
+  '6301': { name: '营业外收入', type: 'REVENUE' },
   '6602': { name: '管理费用', type: 'EXPENSE' },
+  '6711': { name: '营业外支出', type: 'EXPENSE' },
 };
 
 export const CARRY_FORWARD_SOURCE = 'CARRY_FORWARD';
@@ -32,26 +38,40 @@ export const RETAINED_EARNINGS_CODE = '4104';
 export const YEAR_CLOSE_SOURCE = 'YEAR_CLOSE';
 export const DEPRECIATION_EXPENSE_CODE = '6602';
 export const ACCUMULATED_DEPRECIATION_CODE = '1602';
+export const FIXED_ASSET_CODE = '1601';
+export const ASSET_CLEARING_CODE = '1603';
+export const CASH_CODE = '1002';
+export const CASH_ACCOUNT_CODES = ['1001', '1002', '1012'];
+export const NON_OPERATING_INCOME_CODE = '6301';
+export const NON_OPERATING_EXPENSE_CODE = '6711';
+export const ASSET_DISPOSAL_SOURCE = 'ASSET_DISPOSAL';
 export const RAW_MATERIAL_CODE = '1403';
 export const PRODUCTION_COST_CODE = '5001';
 export const FINISHED_GOODS_CODE = '1405';
+export const PAYROLL_PAYABLE_CODE = '2211';
+export const OTHER_PAYABLE_CODE = '2241';
+export const PRODUCTION_COST_SOURCE = 'PRODUCTION_COST';
 
-export async function ensureDefaultAccounts(tx: Database, tenantId: string) {
+export async function ensureDefaultAccounts(tx: Database, tenantId: string, legalEntityId: string | null = null) {
+  const bookId = legalEntityId ?? null;
+  const scope = and(eq(ledgerAccount.tenantId, tenantId), legalEntityCond(ledgerAccount.legalEntityId, bookId));
   const existing = await tx
     .select({ id: ledgerAccount.id, accountCode: ledgerAccount.accountCode })
     .from(ledgerAccount)
-    .where(eq(ledgerAccount.tenantId, tenantId));
+    .where(scope);
   const map = new Map(existing.map((a) => [a.accountCode, a.id]));
   const missing = Object.entries(DEFAULT_ACCOUNTS).filter(([code]) => !map.has(code));
   if (missing.length) {
     await tx
       .insert(ledgerAccount)
-      .values(missing.map(([code, def]) => ({ tenantId, accountCode: code, accountName: def.name, accountType: def.type })))
+      .values(missing.map(([code, def]) => ({
+        tenantId, legalEntityId: bookId, accountCode: code, accountName: def.name, accountType: def.type,
+      })))
       .onConflictDoNothing();
     const rows = await tx
       .select({ id: ledgerAccount.id, accountCode: ledgerAccount.accountCode })
       .from(ledgerAccount)
-      .where(eq(ledgerAccount.tenantId, tenantId));
+      .where(scope);
     return new Map(rows.map((r) => [r.accountCode, r.id]));
   }
   return map;
@@ -78,10 +98,11 @@ export async function postAutoJournal(
     lines: AutoJournalLine[];
   },
 ): Promise<string> {
-  await assertOpenPeriod(tx, tenantId, input.voucherDate);
-  const accounts = await ensureDefaultAccounts(tx, tenantId);
+  const bookId = legalEntityId ?? null;
+  await assertOpenPeriod(tx, tenantId, input.voucherDate, bookId);
+  const accounts = await ensureDefaultAccounts(tx, tenantId, bookId);
   const active = await tx.select({ id: ledgerAccount.id }).from(ledgerAccount)
-    .where(and(eq(ledgerAccount.tenantId, tenantId), eq(ledgerAccount.status, 'ACTIVE')));
+    .where(and(eq(ledgerAccount.tenantId, tenantId), legalEntityCond(ledgerAccount.legalEntityId, bookId), eq(ledgerAccount.status, 'ACTIVE')));
   const activeIds = new Set(active.map(a => a.id));
   let totalDebit = new Money(0);
   let totalCredit = new Money(0);
@@ -103,12 +124,12 @@ export async function postAutoJournal(
   if (!totalDebit.eq(totalCredit) || totalDebit.lte(0)) {
     throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-journal-entry-is-not-balanced') });
   }
-  const voucherNo = await nextDocumentNo(tx, tenantId, 'JOURNAL_ENTRY', 'JE');
+  const voucherNo = await nextDocumentNo(tx, tenantId, journalSequenceScope(bookId), 'JE');
   const [entry] = await tx
     .insert(journalEntry)
     .values({
       tenantId,
-      legalEntityId,
+      legalEntityId: bookId,
       voucherNo,
       voucherDate: input.voucherDate,
       description: input.description.slice(0, 300),

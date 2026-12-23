@@ -295,6 +295,34 @@
       "when": 1797940000000,
       "tag": "0041_asset_depreciation_method",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797941000000,
+      "tag": "0042_asset_disposal",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797942000000,
+      "tag": "0043_production_partial_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797943000000,
+      "tag": "0044_legal_entity_books",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797944000000,
+      "tag": "0045_extended_entity_legal_books",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ export class SalesOrderController {
     return this.salesOrderService.listSalesOrders(req.session!.tenantId, this.orderQuery(query), {
       userId: req.session!.userId,
       orgUnitId: req.session!.orgUnitId ?? null,
+      legalEntityId: req.session!.legalEntityId ?? null,
     });
   }
 
@@ -27,6 +28,7 @@ export class SalesOrderController {
     return this.salesOrderService.getSalesOrder(req.session!.tenantId, id, {
       userId: req.session!.userId,
       orgUnitId: req.session!.orgUnitId ?? null,
+      legalEntityId: req.session!.legalEntityId ?? null,
     });
   }
 
@@ -47,7 +49,7 @@ export class SalesOrderController {
   updateOrder(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     return this.salesOrderService.updateDraft(
       req.session!.tenantId, req.session!.userId, id, parseOrThrow(salesOrderUpdateSchema, body),
-      req.session!.orgUnitId ?? null, { requestId: req.id, clientIp: req.ip },
+      req.session!.orgUnitId ?? null, { requestId: req.id, clientIp: req.ip }, req.session!.legalEntityId ?? null,
     );
   }
 
@@ -56,7 +58,7 @@ export class SalesOrderController {
   batchAction(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.salesOrderService.batchAction(
       req.session!.tenantId, req.session!.userId, parseOrThrow(orderBatchActionSchema, body),
-      { requestId: req.id, clientIp: req.ip },
+      { requestId: req.id, clientIp: req.ip }, req.session!.legalEntityId ?? null,
     );
   }
 
@@ -66,7 +68,7 @@ export class SalesOrderController {
     return this.salesOrderService.submitSalesOrder(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 
   @Post('orders/:id/cancel')
@@ -75,7 +77,7 @@ export class SalesOrderController {
     return this.salesOrderService.cancelSalesOrder(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 
   @Post('orders/:id/complete')
@@ -84,7 +86,7 @@ export class SalesOrderController {
     return this.salesOrderService.completeSalesOrder(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 
   private orderQuery(query: Record<string, unknown>): SalesOrderQuery {

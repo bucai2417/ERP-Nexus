@@ -15,6 +15,7 @@ import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
 import { t } from '../../common/i18n';
+import { legalEntityCond } from '../../common/books';
 
 export interface ExpenseRequestMeta {
   requestId?: string | null;
@@ -32,7 +33,7 @@ export class ExpenseService {
     private readonly changeLog?: ChangeLogService,
   ) {}
 
-  async listClaims(tenantId: string, query: ExpenseClaimQuery, actor?: { userId: string; orgUnitId?: string | null }) {
+  async listClaims(tenantId: string, query: ExpenseClaimQuery, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [eq(expenseClaim.tenantId, tenantId)];
       if (query.status && query.status !== 'ALL') conditions.push(eq(expenseClaim.status, query.status));
@@ -45,6 +46,7 @@ export class ExpenseService {
           )!,
         );
       }
+      if (actor?.legalEntityId !== undefined) conditions.push(legalEntityCond(expenseClaim.legalEntityId, actor.legalEntityId)!);
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         const scopeCond = createdByScopeCondition(expenseClaim.applicantId, tenantId, scope);
@@ -80,9 +82,12 @@ export class ExpenseService {
     });
   }
 
-  async getClaim(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null }) {
+  async getClaim(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const detail = await this.loadDetail(tx, tenantId, id);
+      if (actor?.legalEntityId !== undefined && (detail.legalEntityId ?? null) !== actor.legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
+      }
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.applicantId ?? null))) {
@@ -140,12 +145,12 @@ export class ExpenseService {
     });
   }
 
-  async submitClaim(tenantId: string, actorId: string, id: string, meta: ExpenseRequestMeta) {
+  async submitClaim(tenantId: string, actorId: string, id: string, meta: ExpenseRequestMeta, legalEntityId?: string | null) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [claim] = await tx
         .select()
         .from(expenseClaim)
-        .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id)))
+        .where(and(eq(expenseClaim.tenantId, tenantId), legalEntityCond(expenseClaim.legalEntityId, legalEntityId), eq(expenseClaim.id, id)))
         .for('update');
       if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
       if (claim.applicantId !== actorId) {
@@ -188,12 +193,12 @@ export class ExpenseService {
     });
   }
 
-  async cancelClaim(tenantId: string, actorId: string, id: string, meta: ExpenseRequestMeta) {
+  async cancelClaim(tenantId: string, actorId: string, id: string, meta: ExpenseRequestMeta, legalEntityId?: string | null) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [claim] = await tx
         .select()
         .from(expenseClaim)
-        .where(and(eq(expenseClaim.tenantId, tenantId), eq(expenseClaim.id, id)))
+        .where(and(eq(expenseClaim.tenantId, tenantId), legalEntityCond(expenseClaim.legalEntityId, legalEntityId), eq(expenseClaim.id, id)))
         .for('update');
       if (!claim) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-expense-claim-does-not-exist') });
       if (claim.applicantId !== actorId) {

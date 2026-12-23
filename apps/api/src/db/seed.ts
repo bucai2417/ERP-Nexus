@@ -21,6 +21,7 @@ const PERMISSION_DEFS: { code: string; name: string; module: string }[] = [
   { code: PERMISSIONS.PLATFORM_TENANT_MANAGE, name: '租户管理', module: 'platform' },
   { code: PERMISSIONS.PLATFORM_ORG_VIEW, name: '组织查看', module: 'platform' },
   { code: PERMISSIONS.PLATFORM_ORG_MANAGE, name: '组织管理', module: 'platform' },
+  { code: PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE, name: '账套与法人管理', module: 'platform' },
   { code: PERMISSIONS.IDENTITY_USER_MANAGE, name: '用户管理', module: 'identity' },
   { code: PERMISSIONS.IDENTITY_ROLE_MANAGE, name: '角色权限管理', module: 'identity' },
   { code: PERMISSIONS.WORKFLOW_DEFINITION_VIEW, name: '流程定义查看', module: 'workflow' },
@@ -173,10 +174,27 @@ async function main(): Promise<void> {
     console.log(`[seed] created admin user${adminPassword === DEMO_PASSWORD ? '' : ' (NEXUS_ADMIN_PASSWORD)'}`);
   }
 
+  const [firstEntity] = await db
+    .select({ id: legalEntity.id })
+    .from(legalEntity)
+    .where(and(eq(legalEntity.tenantId, tenantRow.id), eq(legalEntity.status, 'ACTIVE')))
+    .orderBy(legalEntity.entityCode)
+    .limit(1);
+
   await db
     .insert(userTenantMembership)
-    .values({ tenantId: tenantRow.id, userId: admin.id })
+    .values({ tenantId: tenantRow.id, userId: admin.id, defaultLegalEntityId: firstEntity?.id ?? null })
     .onConflictDoNothing();
+
+  await db
+    .update(userTenantMembership)
+    .set({ defaultLegalEntityId: firstEntity.id })
+    .where(and(
+      eq(userTenantMembership.tenantId, tenantRow.id),
+      eq(userTenantMembership.userId, admin.id),
+      sql`${userTenantMembership.defaultLegalEntityId} is null`,
+      firstEntity ? sql`true` : sql`false`,
+    ));
 
   await db
     .insert(userRole)

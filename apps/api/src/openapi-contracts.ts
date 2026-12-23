@@ -34,12 +34,21 @@ register('post auth/login', ok, shared.loginSchema);
 register('post auth/change-password', ok, shared.changePasswordSchema);
 register('post auth/logout', ok);
 register('get auth/me', z.object({ user: shared.sessionUserSchema }));
+register('post auth/switch-legal-entity', z.object({ user: shared.sessionUserSchema }), shared.switchLegalEntitySchema);
 const org = shared.orgUnitCreateSchema.extend({ ...common, tenantId: id, parentId: nullable, legalEntityId: nullable });
-register('get org/legal-entities', z.array(z.object({ ...common, tenantId: id, entityCode: str, entityName: str, baseCurrency: str, countryCode: str })));
+const legalEntityOut = z.object({ ...common, tenantId: id, entityCode: str, entityName: str, baseCurrency: str, countryCode: str });
+register('get org/legal-entities', z.array(legalEntityOut));
+register('post org/legal-entities', legalEntityOut, shared.legalEntityCreateSchema);
+register('patch org/legal-entities/{id}', legalEntityOut, shared.legalEntityUpdateSchema);
+register('get org/accessible-legal-entities', z.object({
+  currentLegalEntityId: nullable,
+  defaultLegalEntityId: nullable,
+  items: z.array(z.object({ id: nullable, entityCode: str, entityName: str, baseCurrency: nullable, shared: z.boolean() })),
+}));
 register('get org/units', page(org), undefined, list);
 register('post org/units', org, shared.orgUnitCreateSchema);
 register('patch org/units/{id}', org, shared.orgUnitUpdateSchema);
-register('get identity/users', page(z.object({ id, loginName: str, displayName: str, accountStatus: str, email: nullable, lastLoginAt: nullable, orgUnitId: nullable, orgUnitName: nullable, roles: z.array(z.object({ id, code: str, name: str })) })), undefined, list);
+register('get identity/users', page(z.object({ id, loginName: str, displayName: str, accountStatus: str, email: nullable, lastLoginAt: nullable, orgUnitId: nullable, orgUnitName: nullable, defaultLegalEntityId: nullable, defaultLegalEntityName: nullable, legalEntityIds: z.array(id), roles: z.array(z.object({ id, code: str, name: str })) })), undefined, list);
 register('get identity/roles', z.array(z.object({ id, roleName: str, roleCode: str, scopeType: str, permissionCount: num, userCount: num, isSystem: z.boolean() })));
 register('post identity/users', z.object({ id, loginName: str }), shared.userCreateSchema);
 register('patch identity/users/{id}', ok, shared.userUpdateSchema);
@@ -289,7 +298,7 @@ register('patch identity/roles/{id}', z.object({ id, roleCode: str, roleName: st
 register('delete identity/roles/{id}', ok);
 register('get audit/events', page(z.object({ id, userId: nullable, userName: nullable, action: str, resourceType: str, resourceId: nullable, payload: z.record(z.unknown()).nullable(), requestId: nullable, occurredAt: stamp })), undefined, list);
 
-const ledgerAccountOut = z.object({ id, tenantId: id, accountCode: str, accountName: str, accountType: str, status: str, createdAt: stamp, updatedAt: stamp });
+const ledgerAccountOut = z.object({ id, tenantId: id, legalEntityId: nullable, accountCode: str, accountName: str, accountType: str, status: str, createdAt: stamp, updatedAt: stamp });
 const journalEntryOut = z.object({ id, tenantId: id, legalEntityId: nullable, voucherNo: str, voucherDate: str, description: str, sourceType: nullable, sourceId: nullable, sourceNo: nullable, status: str, totalDebit: str, totalCredit: str, createdBy: nullable, createdAt: stamp,
   reversalOfId: nullable, reversalReason: nullable, reversedAt: stamp.nullable(), reversedBy: nullable,
   reviewedAt: stamp.nullable(), reviewedBy: nullable,
@@ -300,7 +309,7 @@ const journalDetailOut = journalEntryOut.extend({ original: journalReference, re
 });
 const periodOut = z.object({ period: str, status: str, reason: nullable, closedAt: stamp.nullable(), closedBy: nullable, reopenedAt: stamp.nullable(), reopenedBy: nullable });
 const carryForwardOut = z.object({ period: str, entryId: id, voucherNo: str, totalRevenue: str, totalExpense: str, netProfit: str });
-register('get finance/periods', z.object({ year: num, items: periodOut.extend({ entryCount: num, totalDebit: str, totalCredit: str, carriedForward: z.boolean(), closingEntryId: nullable, netProfit: nullable }).array() }), undefined, ['year']);
+register('get finance/periods', z.object({ year: num, legalEntityId: nullable, items: periodOut.extend({ entryCount: num, totalDebit: str, totalCredit: str, carriedForward: z.boolean(), closingEntryId: nullable, netProfit: nullable }).array() }), undefined, ['year']);
 register('post finance/periods/{period}/close', periodOut, shared.accountingPeriodActionSchema);
 register('post finance/periods/{period}/reopen', periodOut, shared.accountingPeriodActionSchema);
 register('post finance/periods/{period}/carry-forward', carryForwardOut);
@@ -328,6 +337,13 @@ register('get finance/reports/balance-sheet', z.object({
 register('get finance/reports/income-statement', z.object({
   period: nullable, revenue: z.array(statementLine), totalRevenue: str,
   expense: z.array(statementLine), totalExpense: str, netProfit: str,
+}), undefined, ['period']);
+register('get finance/reports/cash-flow', z.object({
+  period: nullable, asOfDate: nullable,
+  operating: z.array(statementLine), totalOperating: str,
+  investing: z.array(statementLine), totalInvesting: str,
+  financing: z.array(statementLine), totalFinancing: str,
+  netCashFlow: str, openingCash: str, endingCash: str, reconciled: z.boolean(),
 }), undefined, ['period']);
 const invoiceOut = z.object({ id, tenantId: id, legalEntityId: nullable, invoiceNo: str, invoiceType: z.enum(['SALES', 'PURCHASE']), sourceOrderId: id, sourceOrderNo: str, partyName: nullable, amount: str, taxAmount: str, totalAmount: str, invoiceDate: str, status: str, remark: nullable, createdBy: nullable, createdAt: stamp, updatedAt: stamp });
 register('get finance/invoices', page(invoiceOut), undefined, [...list, 'invoiceType']);
@@ -362,7 +378,9 @@ register('put notifications/channel', channelOut, shared.notificationChannelUpse
 register('post notifications/channel/test', z.object({ ok: z.boolean(), error: str.optional() }));
 const depreciationItem = z.object({
   id, assetCode: str, assetName: str, category: nullable, status: str, originalValue: str, purchaseDate: nullable,
-  usefulLifeMonths: num, monthsUsed: num, monthlyDepreciation: str, accumulatedDepreciation: str, netValue: str,
+  usefulLifeMonths: num, monthsUsed: num, department: nullable, residualValue: str, depreciationMethod: str,
+  depreciableBase: str, monthlyDepreciation: str, accumulatedDepreciation: str, netValue: str,
+  disposalDate: nullable, disposalAmount: str,
 });
 register('get extended/assets/depreciation', z.object({
   asOf: str, items: z.array(depreciationItem),
@@ -371,7 +389,13 @@ register('get extended/assets/depreciation', z.object({
 }), undefined, ['asOf']);
 register('post extended/assets/depreciation/post', z.object({
   period: str, entryId: id, voucherNo: str, totalAmount: str, assetCount: num,
+  departments: z.array(z.object({ department: str, assetCount: num, amount: str })),
 }), z.object({ period: shared.accountingPeriodSchema }).strict());
+register('post extended/assets/{id}/dispose', z.object({
+  asset: z.record(z.string(), z.unknown()),
+  entryId: id, voucherNo: str,
+  originalValue: str, accumulatedDepreciation: str, netBookValue: str, disposalAmount: str, gainOrLoss: str,
+}), shared.assetDisposalSchema);
 const bomLineOut = z.object({
   id, bomId: id, lineNo: num, materialId: id, quantity: str, remark: nullable,
   materialCode: str, materialName: str, spec: nullable, uomCode: str, trackingType: str,
@@ -383,7 +407,10 @@ const bomLinesOut = z.object({
 register('get extended/boms/{id}/lines', bomLinesOut);
 register('put extended/boms/{id}/lines', bomLinesOut, shared.bomLinesReplaceSchema);
 register('get extended/production-orders/{id}/issue-preview', z.object({
-  order: z.object({ id, productionNo: str, productName: str, bomCode: nullable, quantity: str, status: str }),
+  order: z.object({
+    id, productionNo: str, productName: str, bomCode: nullable, quantity: str,
+    issuedQty: str, remainingQty: str, status: str,
+  }),
   bom: z.object({ id, bomCode: str, productName: str, status: str }),
   warehouseId: nullable, warehouseName: nullable,
   lines: z.array(z.object({
@@ -393,11 +420,17 @@ register('get extended/production-orders/{id}/issue-preview', z.object({
   })),
 }));
 register('post extended/production-orders/{id}/issue', z.object({
-  order: z.record(z.string(), z.unknown()), issuedLineCount: num, materialCost: str,
+  order: z.record(z.string(), z.unknown()), issuedLineCount: num, issueQuantity: str,
+  materialCost: str, totalMaterialCost: str,
 }), shared.productionOrderIssueSchema);
 register('post extended/production-orders/{id}/complete', z.object({
   order: z.record(z.string(), z.unknown()), completedCost: str, unitCost: str,
+  cumulativeQty: str, cumulativeCost: str, closed: z.boolean(),
 }), shared.productionOrderCompleteSchema);
+register('post extended/production-orders/{id}/cost', z.object({
+  order: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str,
+  laborCost: str, overheadCost: str,
+}), shared.productionOrderCostSchema);
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
 register('patch extended/{entity}/{id}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));

@@ -1,9 +1,9 @@
-import { BadRequestException, HttpException, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { ERROR_CODES } from '@nexus/shared';
 import * as argon2 from 'argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import { LoginRateLimiter } from '../../common/login-rate-limit';
-import { resolvePermissions } from './access';
+import { resolveAccessibleLegalEntities, resolvePermissions } from './access';
 import { v7 as uuidv7 } from 'uuid';
 import { DEFAULT_ADMIN_PASSWORD } from '../../common/default-admin';
 import { sessionStore } from '../../common/session-store';
@@ -141,19 +141,25 @@ export class AuthService {
 
     const [tenantRow] = await this.database.select().from(tenant).where(eq(tenant.id, tenantId)).limit(1);
 
-    // 以下查询涉及启用 RLS 的表，必须在租户上下文中执行
+    // 以下查询涉及启用 RLS 的表，必须在租户上下文中执行；默认法人若已停用则回退到共享账套，避免锁死登录
+    let legalEntityId: string | null = null;
     let legalEntityName: string | null = null;
     if (membership.defaultLegalEntityId) {
       const entityId = membership.defaultLegalEntityId;
       const [le] = await withTenant(this.database, tenantId, (tx) =>
         tx.select().from(legalEntity).where(and(eq(legalEntity.id, entityId), eq(legalEntity.tenantId, tenantId), eq(legalEntity.status, 'ACTIVE'))).limit(1),
       );
-      if (!le) throw invalidCredentials();
-      legalEntityName = le.entityName;
+      if (le) {
+        legalEntityId = le.id;
+        legalEntityName = le.entityName;
+      }
     }
 
     if (!tenantRow || tenantRow.status !== 'ACTIVE') throw invalidCredentials();
-    const access = await withTenant(this.database, tenantId, tx => resolvePermissions(tx, tenantId, user.id));
+    const { access, books } = await withTenant(this.database, tenantId, async (tx) => ({
+      access: await resolvePermissions(tx, tenantId, user.id),
+      books: await resolveAccessibleLegalEntities(tx, tenantId, user.id),
+    }));
     if (!access) throw invalidCredentials();
 
     const [accepted] = await this.database.update(userAccount).set({
@@ -174,8 +180,9 @@ export class AuthService {
         displayName: user.displayName,
         tenantId,
         tenantName: tenantRow?.tenantName ?? '',
-        legalEntityId: membership.defaultLegalEntityId ?? null,
+        legalEntityId,
         legalEntityName,
+        legalEntityIds: books?.ids ?? [],
         roles: access.roles,
         permissions: access.permissions,
         orgUnitId: access.orgUnitId ?? null,
@@ -215,6 +222,51 @@ export class AuthService {
       });
     });
     return { ok: true };
+  }
+
+  /** 切换当前会话的账套：仅允许切换到已授权且启用的法人账套，或共享账套（null）。 */
+  async switchLegalEntity(
+    sid: string,
+    tenantId: string,
+    userId: string,
+    legalEntityId: string | null,
+    meta: { requestId?: string | null; clientIp?: string | null } = {},
+  ) {
+    const session = await sessionStore.get(sid);
+    if (!session || session.userId !== userId || session.tenantId !== tenantId) {
+      throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
+    }
+    const result = await withTenant(this.database, tenantId, async (tx) => {
+      const books = await resolveAccessibleLegalEntities(tx, tenantId, userId);
+      if (!books) {
+        throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.your-membership-status-changed-please-sign-in-') });
+      }
+      if (legalEntityId !== null && !books.ids.includes(legalEntityId)) {
+        throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.legalEntity.notAuthorized') });
+      }
+      const target = legalEntityId === null ? null : books.items.find((b) => b.id === legalEntityId)!;
+      const updated = {
+        ...session,
+        legalEntityId: target?.id ?? null,
+        legalEntityName: target?.entityName ?? null,
+        legalEntityIds: books.ids,
+      };
+      await sessionStore.set(sid, updated, sessionTtlSeconds);
+      if (this.audit) {
+        await this.audit.record(tx, {
+          tenantId,
+          userId,
+          action: 'auth.legal_entity.switch',
+          resourceType: 'legal_entity',
+          resourceId: target?.id ?? null,
+          payload: { fromLegalEntityId: session.legalEntityId, toLegalEntityId: target?.id ?? null, entityCode: target?.entityCode ?? null },
+          ...meta,
+        });
+      }
+      const { credentialVersion: _credentialVersion, ...publicUser } = updated;
+      return publicUser;
+    });
+    return result;
   }
 
   /**

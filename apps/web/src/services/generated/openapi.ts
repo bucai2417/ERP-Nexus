@@ -208,6 +208,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/switch-legal-entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_switchLegalEntity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -393,11 +409,43 @@ export interface paths {
         };
         get: operations["OrganizationController_listLegalEntities"];
         put?: never;
+        post: operations["OrganizationController_createLegalEntity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org/accessible-legal-entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrganizationController_listAccessibleLegalEntities"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org/legal-entities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["OrganizationController_updateLegalEntity"];
         trace?: never;
     };
     "/api/v1/org/units": {
@@ -1690,7 +1738,7 @@ export interface paths {
         get: operations["LedgerController_getEntry"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["LedgerController_deleteDraft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1706,6 +1754,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["LedgerController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/journal-entries/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LedgerController_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1760,6 +1824,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/reports/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LedgerController_cashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/periods": {
         parameters: {
             query?: never;
@@ -1802,6 +1882,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AccountingPeriodController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/periods/{period}/carry-forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountingPeriodController_carryForward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/periods/{period}/carry-forward/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountingPeriodController_reverseCarryForward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/years/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FiscalYearController_getYearClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/years/{year}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FiscalYearController_closeYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/years/{year}/close/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FiscalYearController_reverseYearClose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1920,6 +2080,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/extended/assets/depreciation/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_postAssetDepreciation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/assets/{id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_disposeAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/extended/boms/{id}/lines": {
         parameters: {
             query?: never;
@@ -1978,6 +2170,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ExtendedController_completeProductionOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_recordProductionCost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3645,6 +3853,68 @@ export interface operations {
                             /** Format: uuid */
                             legalEntityId: string | null;
                             legalEntityName: string | null;
+                            legalEntityIds?: string[];
+                            roles: string[];
+                            permissions: string[];
+                            /** Format: uuid */
+                            orgUnitId?: string | null;
+                            mustChangePassword?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AuthController_switchLegalEntity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    legalEntityId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        user: {
+                            /** Format: uuid */
+                            userId: string;
+                            loginName: string;
+                            displayName: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                            tenantName: string;
+                            /** Format: uuid */
+                            legalEntityId: string | null;
+                            legalEntityName: string | null;
+                            legalEntityIds?: string[];
                             roles: string[];
                             permissions: string[];
                             /** Format: uuid */
@@ -3903,6 +4173,9 @@ export interface operations {
                             lastLoginAt: string | null;
                             orgUnitId: string | null;
                             orgUnitName: string | null;
+                            defaultLegalEntityId: string | null;
+                            defaultLegalEntityName: string | null;
+                            legalEntityIds: string[];
                             roles: {
                                 /** Format: uuid */
                                 id: string;
@@ -3951,6 +4224,9 @@ export interface operations {
                     roleIds?: string[];
                     /** Format: uuid */
                     orgUnitId?: string | null;
+                    /** Format: uuid */
+                    defaultLegalEntityId?: string | null;
+                    legalEntityIds?: string[];
                 };
             };
         };
@@ -4003,6 +4279,9 @@ export interface operations {
                     roleIds?: string[];
                     /** Format: uuid */
                     orgUnitId?: string | null;
+                    /** Format: uuid */
+                    defaultLegalEntityId?: string | null;
+                    legalEntityIds?: string[];
                 };
             };
         };
@@ -4375,6 +4654,169 @@ export interface operations {
                         baseCurrency: string;
                         countryCode: string;
                     }[];
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OrganizationController_createLegalEntity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entityCode: string;
+                    entityName: string;
+                    /** @default CNY */
+                    baseCurrency?: string;
+                    /** @default CN */
+                    countryCode?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        status: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        entityCode: string;
+                        entityName: string;
+                        baseCurrency: string;
+                        countryCode: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OrganizationController_listAccessibleLegalEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currentLegalEntityId: string | null;
+                        defaultLegalEntityId: string | null;
+                        items: {
+                            id: string | null;
+                            entityCode: string;
+                            entityName: string;
+                            baseCurrency: string | null;
+                            shared: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OrganizationController_updateLegalEntity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entityName?: string;
+                    baseCurrency?: string;
+                    countryCode?: string;
+                    /** @enum {string} */
+                    status?: "ACTIVE" | "DISABLED";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        status: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        entityCode: string;
+                        entityName: string;
+                        baseCurrency: string;
+                        countryCode: string;
+                    };
                 };
             };
             /** @description 请求失败 */
@@ -11588,6 +12030,7 @@ export interface operations {
                         id: string;
                         /** Format: uuid */
                         tenantId: string;
+                        legalEntityId: string | null;
                         accountCode: string;
                         accountName: string;
                         accountType: string;
@@ -11645,6 +12088,7 @@ export interface operations {
                         id: string;
                         /** Format: uuid */
                         tenantId: string;
+                        legalEntityId: string | null;
                         accountCode: string;
                         accountName: string;
                         accountType: string;
@@ -11677,6 +12121,7 @@ export interface operations {
                 size?: number;
                 keyword?: string;
                 sourceType?: string;
+                status?: string;
             };
             header?: never;
             path?: never;
@@ -11714,6 +12159,9 @@ export interface operations {
                             /** Format: date-time */
                             reversedAt: string | null;
                             reversedBy: string | null;
+                            /** Format: date-time */
+                            reviewedAt: string | null;
+                            reviewedBy: string | null;
                         }[];
                         page: number;
                         size: number;
@@ -11791,6 +12239,9 @@ export interface operations {
                         /** Format: date-time */
                         reversedAt: string | null;
                         reversedBy: string | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        reviewedBy: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -11870,6 +12321,9 @@ export interface operations {
                         /** Format: date-time */
                         reversedAt: string | null;
                         reversedBy: string | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        reviewedBy: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -11892,6 +12346,46 @@ export interface operations {
                             debit: string;
                             credit: string;
                         }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    LedgerController_deleteDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -11960,6 +12454,94 @@ export interface operations {
                         /** Format: date-time */
                         reversedAt: string | null;
                         reversedBy: string | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        reviewedBy: string | null;
+                        original: {
+                            /** Format: uuid */
+                            id: string;
+                            voucherNo: string;
+                        } | null;
+                        reversal: {
+                            /** Format: uuid */
+                            id: string;
+                            voucherNo: string;
+                        } | null;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            lineNo: number;
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string | null;
+                            accountName: string | null;
+                            summary: string | null;
+                            debit: string;
+                            credit: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    LedgerController_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        legalEntityId: string | null;
+                        voucherNo: string;
+                        voucherDate: string;
+                        description: string;
+                        sourceType: string | null;
+                        sourceId: string | null;
+                        sourceNo: string | null;
+                        status: string;
+                        totalDebit: string;
+                        totalCredit: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reversalOfId: string | null;
+                        reversalReason: string | null;
+                        /** Format: date-time */
+                        reversedAt: string | null;
+                        reversedBy: string | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        reviewedBy: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -12164,6 +12746,71 @@ export interface operations {
             };
         };
     };
+    LedgerController_cashFlow: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string | null;
+                        asOfDate: string | null;
+                        operating: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalOperating: string;
+                        investing: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalInvesting: string;
+                        financing: {
+                            /** Format: uuid */
+                            accountId: string;
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalFinancing: string;
+                        netCashFlow: string;
+                        openingCash: string;
+                        endingCash: string;
+                        reconciled: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     AccountingPeriodController_list: {
         parameters: {
             query?: {
@@ -12183,6 +12830,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         year: number;
+                        legalEntityId: string | null;
                         items: {
                             period: string;
                             status: string;
@@ -12196,6 +12844,9 @@ export interface operations {
                             entryCount: number;
                             totalDebit: string;
                             totalCredit: string;
+                            carriedForward: boolean;
+                            closingEntryId: string | null;
+                            netProfit: string | null;
                         }[];
                     };
                 };
@@ -12303,6 +12954,229 @@ export interface operations {
                         /** Format: date-time */
                         reopenedAt: string | null;
                         reopenedBy: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AccountingPeriodController_carryForward: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        totalRevenue: string;
+                        totalExpense: string;
+                        netProfit: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AccountingPeriodController_reverseCarryForward: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        /** Format: uuid */
+                        reversalId: string;
+                        voucherNo: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    FiscalYearController_getYearClosing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        year: string;
+                        closed: boolean;
+                        entryId: string | null;
+                        netProfit: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    FiscalYearController_closeYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                year: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        year: string;
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        netProfit: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    FiscalYearController_reverseYearClose: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                year: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        year: string;
+                        /** Format: uuid */
+                        reversalId: string;
+                        voucherNo: string;
                     };
                 };
             };
@@ -12956,13 +13830,132 @@ export interface operations {
                             purchaseDate: string | null;
                             usefulLifeMonths: number;
                             monthsUsed: number;
+                            department: string | null;
+                            residualValue: string;
+                            depreciationMethod: string;
+                            depreciableBase: string;
                             monthlyDepreciation: string;
                             accumulatedDepreciation: string;
                             netValue: string;
+                            disposalDate: string | null;
+                            disposalAmount: string;
                         }[];
                         totalOriginalValue: string;
                         totalAccumulatedDepreciation: string;
                         totalNetValue: string;
+                        posted: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_postAssetDepreciation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    period: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        totalAmount: string;
+                        assetCount: number;
+                        departments: {
+                            department: string;
+                            assetCount: number;
+                            amount: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_disposeAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    disposalDate: string;
+                    /** @default 0 */
+                    disposalAmount?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        asset: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        originalValue: string;
+                        accumulatedDepreciation: string;
+                        netBookValue: string;
+                        disposalAmount: string;
+                        gainOrLoss: string;
                     };
                 };
             };
@@ -13137,6 +14130,8 @@ export interface operations {
                             productName: string;
                             bomCode: string | null;
                             quantity: string;
+                            issuedQty: string;
+                            remainingQty: string;
                             status: string;
                         };
                         bom: {
@@ -13200,6 +14195,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    quantity?: (unknown | string) | "";
                     businessDate?: (unknown | string) | "";
                     batches?: {
                         /** Format: uuid */
@@ -13222,6 +14218,9 @@ export interface operations {
                             [key: string]: unknown;
                         };
                         issuedLineCount: number;
+                        issueQuantity: string;
+                        materialCost: string;
+                        totalMaterialCost: string;
                     };
                 };
             };
@@ -13255,6 +14254,7 @@ export interface operations {
             content: {
                 "application/json": {
                     quantity: string;
+                    final?: boolean;
                     businessDate?: (unknown | string) | "";
                     batchNo?: (unknown | string) | "";
                     expiryDate?: (unknown | string) | "";
@@ -13273,6 +14273,66 @@ export interface operations {
                         order: {
                             [key: string]: unknown;
                         };
+                        completedCost: string;
+                        unitCost: string;
+                        cumulativeQty: string;
+                        cumulativeCost: string;
+                        closed: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_recordProductionCost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    laborCost?: (unknown | string) | "";
+                    overheadCost?: (unknown | string) | "";
+                    businessDate?: (unknown | string) | "";
+                    remark?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        laborCost: string;
+                        overheadCost: string;
                     };
                 };
             };

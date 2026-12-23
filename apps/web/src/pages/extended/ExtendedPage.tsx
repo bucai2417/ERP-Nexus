@@ -1,14 +1,14 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Empty, Form, Input, Modal, Popconfirm, Result, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Checkbox, Empty, Form, Input, Modal, Popconfirm, Result, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
 import { AttachmentDrawer } from '../../components/AttachmentsPanel';
 import { CustomFieldItems, customFieldColumn, useCustomFieldDefs } from '../../components/customFieldUi';
 import {
   ApiError, authApi, crmApi, customFieldApi, extendedApi, inventoryApi, masterdataApi,
-  EXTENDED_ENTITY_OBJECT_TYPE, type AssetDepreciationItem, type BomLineItem, type CustomFieldDefinition,
-  type CustomFieldObjectType, type ProductionIssuePreviewLine,
+  EXTENDED_ENTITY_OBJECT_TYPE, type AssetDepreciationDepartment, type AssetDepreciationItem, type BomLineItem,
+  type CustomFieldDefinition, type CustomFieldObjectType, type ProductionIssuePreviewLine,
 } from '../../services/api';
 import { statusToneStyle } from '../../theme';
 import { useI18n } from '../../i18n';
@@ -132,6 +132,8 @@ const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
         name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'IN_USE',
         options: o([['IN_USE', t('ext.in-use'), 'success'], ['IDLE', t('ext.idle'), 'warning'], ['DISPOSED', t('ext.disposed'), 'neutral']]),
       },
+      { name: 'disposalDate', label: t('ext.disposal-date'), kind: 'date', hideInForm: true },
+      { name: 'disposalAmount', label: t('ext.disposal-amount'), kind: 'decimal', hideInForm: true },
       { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
@@ -174,8 +176,11 @@ const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
       { name: 'warehouseId', label: t('ext.production-warehouse'), kind: 'warehouse', required: true, hideInTable: true },
       { name: 'warehouseName', label: t('ext.production-warehouse'), hideInForm: true },
       { name: 'quantity', label: t('ext.planned-quantity'), kind: 'decimal' },
+      { name: 'issuedQty', label: t('ext.issued-quantity'), kind: 'decimal', hideInForm: true },
       { name: 'completedQty', label: t('ext.completed-quantity'), kind: 'decimal', hideInForm: true },
       { name: 'materialCost', label: t('ext.issued-cost'), kind: 'decimal', hideInForm: true },
+      { name: 'laborCost', label: t('ext.laborCost'), kind: 'decimal', hideInForm: true },
+      { name: 'overheadCost', label: t('ext.overheadCost'), kind: 'decimal', hideInForm: true },
       { name: 'completedCost', label: t('ext.completed-cost'), kind: 'decimal', hideInForm: true },
       { name: 'unitCost', label: t('ext.unit-cost'), kind: 'decimal', hideInForm: true },
       {
@@ -464,6 +469,7 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
     mutationFn: () => extendedApi.postAssetDepreciation(period),
     onSuccess: async (result) => {
       message.success(t('ext.depPosted', { no: result.voucherNo, amount: decimalText(result.totalAmount) }));
+      setAllocation(result.departments);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', 'assets', 'depreciation'] }),
         qc.invalidateQueries({ queryKey: ['finance'] }),
@@ -471,6 +477,7 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
     },
     onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.depPostFailed')),
   });
+  const [allocation, setAllocation] = useState<AssetDepreciationDepartment[] | null>(null);
   return (
     <Modal open title={t('ext.depTitle')} width={1060} footer={null} onCancel={onClose} destroyOnHidden>
       <Space wrap style={{ marginBottom: 12 }}>
@@ -479,6 +486,15 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
       </Space>
       {q.error && (
         <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : t('ext.depFailed')} style={{ marginBottom: 12 }} />
+      )}
+      {allocation && (
+        <Alert
+          type="success"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={t('ext.depAllocationTitle')}
+          description={allocation.map((row) => `${row.department} ${decimalText(row.amount)}（${row.assetCount}）`).join('　')}
+        />
       )}
       {data && (
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
@@ -512,15 +528,66 @@ function DepreciationModal({ onClose }: { onClose: () => void }) {
         columns={[
           { title: t('ext.assetCode'), dataIndex: 'assetCode', width: 110 },
           { title: t('ext.assetName'), dataIndex: 'assetName' },
+          { title: t('ext.using-department'), dataIndex: 'department', width: 110, render: (v: string | null) => v || '—' },
+          { title: t('ext.depreciation-method'), dataIndex: 'depreciationMethod', width: 130, render: (v: string) => t(`ext.method.${String(v).toLowerCase().replace(/_/g, '-')}`) },
           { title: t('ext.originalValue'), dataIndex: 'originalValue', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.residual-value'), dataIndex: 'residualValue', align: 'right', className: 'num', render: decimalText },
           { title: t('ext.purchaseDate'), dataIndex: 'purchaseDate', width: 100, render: (v: string | null) => v || '—' },
           { title: t('ext.usefulLifeMonths'), dataIndex: 'usefulLifeMonths', width: 80, align: 'right' },
           { title: t('ext.monthsUsed'), dataIndex: 'monthsUsed', width: 90, align: 'right' },
           { title: t('ext.monthlyDepreciation'), dataIndex: 'monthlyDepreciation', align: 'right', className: 'num', render: decimalText },
           { title: t('ext.accumulatedDepreciation'), dataIndex: 'accumulatedDepreciation', align: 'right', className: 'num', render: decimalText },
           { title: t('ext.netValue'), dataIndex: 'netValue', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.disposal-date'), dataIndex: 'disposalDate', width: 100, render: (v: string | null) => v || '—' },
         ]}
       />
+    </Modal>
+  );
+}
+
+function DisposalModal({ asset, onClose }: { asset: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [disposalDate, setDisposalDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [disposalAmount, setDisposalAmount] = useState('0');
+  const [reason, setReason] = useState('');
+  const dispose = useMutation({
+    mutationFn: () => extendedApi.disposeAsset(String(asset.id), { disposalDate, disposalAmount: disposalAmount.trim() || '0', reason: reason.trim() }),
+    onSuccess: async (result) => {
+      message.success(t('ext.disposalPosted', { no: result.voucherNo, gain: decimalText(result.gainOrLoss) }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'assets'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.disposalFailed')),
+  });
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(disposalDate) && reason.trim().length > 0;
+  return (
+    <Modal
+      open
+      title={t('ext.disposalTitle', { code: String(asset.assetCode ?? '') })}
+      onCancel={onClose}
+      destroyOnHidden
+      okText={t('ext.disposalOk')}
+      cancelText={t('common.back')}
+      okButtonProps={{ loading: dispose.isPending, disabled: !valid }}
+      onOk={() => dispose.mutate()}
+    >
+      <Alert type="warning" showIcon message={t('ext.disposalHint')} style={{ marginBottom: 12 }} />
+      <Form layout="vertical">
+        <Form.Item label={t('ext.disposal-date')} required>
+          <Input type="date" value={disposalDate} onChange={(e) => setDisposalDate(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.disposal-amount')} extra={t('ext.disposalAmountHint')}>
+          <Input value={disposalAmount} onChange={(e) => setDisposalAmount(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.disposalReason')} required>
+          <Input.TextArea maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Form.Item>
+      </Form>
     </Modal>
   );
 }
@@ -736,11 +803,17 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
   const orderId = String(order.id);
   const [batchMap, setBatchMap] = useState<Record<string, string>>({});
   const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [issueQty, setIssueQty] = useState('');
   const preview = useQuery({
     queryKey: ['extended', 'production-orders', orderId, 'issue-preview'],
     queryFn: () => extendedApi.productionIssuePreview(orderId),
   });
   const data = preview.data;
+  const remaining = Number(data?.order.remainingQty ?? 0);
+  const basis = issueQty.trim() === '' ? remaining : Number(issueQty);
+  const basisValid = Number.isFinite(basis) && basis > 0 && basis <= remaining;
+  const lineQty = (unitQuantity: string, fallback: string) =>
+    issueQty.trim() === '' ? fallback : (Number(unitQuantity) * basis).toFixed(6);
   const missingBatch = (data?.lines ?? []).filter(
     (line) => line.trackingType && line.trackingType !== 'NONE' && !batchMap[line.materialId],
   );
@@ -752,10 +825,13 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
         ? t('ext.issueBomEmpty')
         : !data.warehouseId
           ? t('ext.issueNoWarehouse')
-          : '';
+          : remaining <= 0
+            ? t('ext.issueNothingLeft')
+            : '';
   const issue = useMutation({
     mutationFn: () =>
       extendedApi.issueProductionOrder(orderId, {
+        quantity: issueQty.trim() || undefined,
         businessDate: businessDate || undefined,
         batches: Object.entries(batchMap)
           .filter(([, batchNo]) => batchNo)
@@ -786,7 +862,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
           key="ok"
           type="primary"
           loading={issue.isPending}
-          disabled={!data || Boolean(blockedReason) || missingBatch.length > 0}
+          disabled={!data || Boolean(blockedReason) || missingBatch.length > 0 || !basisValid}
           onClick={() => issue.mutate()}
         >
           {t('ext.issueConfirm')}
@@ -813,6 +889,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
             showIcon
             style={{ marginBottom: 12 }}
             message={t('ext.issueHint', { warehouse: data.warehouseName ?? '—', qty: decimalText(data.order.quantity) })}
+            description={t('ext.issueProgress', { issued: decimalText(data.order.issuedQty), remaining: decimalText(data.order.remainingQty) })}
           />
           <Space style={{ marginBottom: 12 }} wrap>
             <span>{t('ext.issueDate')}</span>
@@ -823,6 +900,15 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
               onChange={(e) => setBusinessDate(e.target.value)}
               style={{ width: 160 }}
             />
+            <span>{t('ext.issueBasisQty')}</span>
+            <Input
+              aria-label={t('ext.issueBasisQty')}
+              placeholder={decimalText(data.order.remainingQty)}
+              value={issueQty}
+              onChange={(e) => setIssueQty(e.target.value)}
+              style={{ width: 140 }}
+            />
+            {!basisValid && <Text type="danger">{t('ext.issueBasisInvalid', { remaining: decimalText(data.order.remainingQty) })}</Text>}
             {missingBatch.length > 0 && (
               <Text type="warning">{t('ext.issueBatchWarning')}</Text>
             )}
@@ -859,7 +945,7 @@ function IssueModal({ order, onClose }: { order: Record<string, unknown>; onClos
                 title: t('ext.issueQty'),
                 align: 'right',
                 className: 'num',
-                render: (_: unknown, line: ProductionIssuePreviewLine) => <b>{decimalText(line.requiredQty)}</b>,
+                render: (_: unknown, line: ProductionIssuePreviewLine) => <b>{decimalText(lineQty(line.unitQuantity, line.requiredQty))}</b>,
                 width: 110,
               },
               { title: t('inventory.column.unit'), dataIndex: 'uomCode', width: 64, render: (v: string | null) => v ?? '—' },
@@ -900,7 +986,11 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
   const { t } = useI18n();
   const qc = useQueryClient();
   const orderId = String(order.id);
-  const [quantity, setQuantity] = useState(String(order.quantity ?? ''));
+  const planned = Number(order.quantity ?? 0);
+  const completedBefore = Number(order.completedQty ?? 0);
+  const remaining = Math.max(0, planned - completedBefore);
+  const [quantity, setQuantity] = useState(String(order.completedQty ? remaining : planned));
+  const [final, setFinal] = useState(false);
   const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
   const [batchNo, setBatchNo] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -912,11 +1002,15 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
       if (!/^\d{1,14}(\.\d{1,6})?$/.test(qty) || !/[1-9]/.test(qty)) {
         throw new Error(t('ext.completeQtyPattern'));
       }
+      if (Number(qty) > remaining) {
+        throw new Error(t('ext.completeExceedsRemaining', { remaining: decimalText(remaining.toFixed(6)) }));
+      }
       if (needBatch && !batchNo.trim()) {
         throw new Error(t('ext.completeBatchRequired', { kind: t(tracking === 'SERIAL' ? 'ext.serialNo' : 'ext.batchNo') }));
       }
       return extendedApi.completeProductionOrder(orderId, {
         quantity: qty,
+        final,
         businessDate: businessDate || undefined,
         batchNo: batchNo.trim() || undefined,
         expiryDate: expiryDate || undefined,
@@ -952,10 +1046,14 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
         showIcon
         style={{ marginBottom: 14 }}
         message={t('ext.completeHint', { material: String(order.materialName ?? order.productName ?? ''), warehouse: String(order.warehouseName ?? '—') })}
+        description={t('ext.completeProgress', { completed: decimalText(completedBefore.toFixed(6)), remaining: decimalText(remaining.toFixed(6)) })}
       />
       <Form layout="vertical">
         <Form.Item label={t('ext.completedQty')} required>
           <Input className="num" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </Form.Item>
+        <Form.Item extra={t('ext.completeFinalHint')}>
+          <Checkbox checked={final} onChange={(e) => setFinal(e.target.checked)}>{t('ext.completeFinal')}</Checkbox>
         </Form.Item>
         <Form.Item label={t('ext.completedDate')}>
           <Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />
@@ -976,6 +1074,64 @@ function CompleteModal({ order, onClose }: { order: Record<string, unknown>; onC
   );
 }
 
+function ProductionCostModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const orderId = String(order.id);
+  const [laborCost, setLaborCost] = useState('');
+  const [overheadCost, setOverheadCost] = useState('');
+  const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [remark, setRemark] = useState('');
+  const record = useMutation({
+    mutationFn: () =>
+      extendedApi.recordProductionCost(orderId, {
+        laborCost: laborCost.trim() || undefined,
+        overheadCost: overheadCost.trim() || undefined,
+        businessDate: businessDate || undefined,
+        remark: remark.trim() || undefined,
+      }),
+    onSuccess: async (res) => {
+      message.success(t('ext.costDone', { no: res.voucherNo }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.costFailed')),
+  });
+  const valid = /[1-9]/.test(laborCost.trim()) || /[1-9]/.test(overheadCost.trim());
+  return (
+    <Modal
+      open
+      title={t('ext.costTitle', { no: String(order.productionNo ?? '') })}
+      onCancel={onClose}
+      destroyOnHidden
+      okText={t('ext.costConfirm')}
+      cancelText={t('common.cancel')}
+      okButtonProps={{ loading: record.isPending, disabled: !valid }}
+      onOk={() => record.mutate()}
+    >
+      <Alert type="info" showIcon message={t('ext.costHint')} style={{ marginBottom: 12 }} />
+      <Form layout="vertical">
+        <Form.Item label={t('ext.laborCost')} extra={t('ext.costAccumulated', { amount: decimalText(String(order.laborCost ?? '0')) })}>
+          <Input className="num" inputMode="decimal" value={laborCost} onChange={(e) => setLaborCost(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.overheadCost')} extra={t('ext.costAccumulated', { amount: decimalText(String(order.overheadCost ?? '0')) })}>
+          <Input className="num" inputMode="decimal" value={overheadCost} onChange={(e) => setOverheadCost(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.issueDate')}>
+          <Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.remark')}>
+          <Input.TextArea maxLength={1000} rows={2} value={remark} onChange={(e) => setRemark(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 export function ExtendedPage({ entity }: { entity: string }) {
   const { t } = useI18n();
   const config = buildConfigs(t)[entity];
@@ -985,6 +1141,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const canView = isAdmin || permissions.has(`${config.permission}:view`);
   const canManage = isAdmin || permissions.has(`${config.permission}:manage`);
   const canStockManage = isAdmin || permissions.has(PERMISSIONS.INVENTORY_STOCK_MANAGE);
+  const canLedgerManage = isAdmin || permissions.has(PERMISSIONS.FINANCE_LEDGER_MANAGE);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<string>();
@@ -993,6 +1150,8 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const [bomRow, setBomRow] = useState<Record<string, unknown> | null>(null);
   const [issueRow, setIssueRow] = useState<Record<string, unknown> | null>(null);
   const [completeRow, setCompleteRow] = useState<Record<string, unknown> | null>(null);
+  const [disposeRow, setDisposeRow] = useState<Record<string, unknown> | null>(null);
+  const [costRow, setCostRow] = useState<Record<string, unknown> | null>(null);
   const [depOpen, setDepOpen] = useState(false);
   const objectType = EXTENDED_ENTITY_OBJECT_TYPE[config.entity];
   const customDefs = useCustomFieldDefs(objectType);
@@ -1096,7 +1255,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
                     ? 230
                     : config.entity === 'production-orders'
                       ? 300
-                      : config.entity === 'boms'
+                      : config.entity === 'boms' || config.entity === 'assets'
                         ? 190
                         : 130,
                 render: (_: unknown, record: Record<string, unknown>) => (
@@ -1106,7 +1265,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
                         {t('ext.bomLines')}
                       </Button>
                     )}
-                    {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'PLANNED' && (
+                    {config.entity === 'production-orders' && canManage && canStockManage && (record.status === 'PLANNED' || record.status === 'IN_PROGRESS') && (
                       <Button size="small" type="link" onClick={() => setIssueRow(record)}>
                         {t('ext.issue')}
                       </Button>
@@ -1114,6 +1273,11 @@ export function ExtendedPage({ entity }: { entity: string }) {
                     {config.entity === 'production-orders' && canManage && canStockManage && record.status === 'IN_PROGRESS' && (
                       <Button size="small" type="link" onClick={() => setCompleteRow(record)}>
                         {t('ext.complete')}
+                      </Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && canLedgerManage && record.status === 'IN_PROGRESS' && (
+                      <Button size="small" type="link" onClick={() => setCostRow(record)}>
+                        {t('ext.cost')}
                       </Button>
                     )}
                     {config.entity === 'production-orders' && canManage && record.status === 'PLANNED' && (
@@ -1141,6 +1305,11 @@ export function ExtendedPage({ entity }: { entity: string }) {
                         onClick={() => convertLead.mutate(String(record.id))}
                       >
                         {t('ext.convertLead')}
+                      </Button>
+                    )}
+                    {config.entity === 'assets' && canManage && canLedgerManage && record.status !== 'DISPOSED' && (
+                      <Button size="small" type="link" onClick={() => setDisposeRow(record)}>
+                        {t('ext.dispose')}
                       </Button>
                     )}
                     {canManage && (
@@ -1178,6 +1347,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
       {depOpen && config.entity === 'assets' && (
         <DepreciationModal onClose={() => setDepOpen(false)} />
       )}
+      {disposeRow && config.entity === 'assets' && (
+        <DisposalModal asset={disposeRow} onClose={() => setDisposeRow(null)} />
+      )}
       {bomRow && config.entity === 'boms' && (
         <BomLinesModal bom={bomRow} canManage={canManage} onClose={() => setBomRow(null)} />
       )}
@@ -1186,6 +1358,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {completeRow && config.entity === 'production-orders' && (
         <CompleteModal order={completeRow} onClose={() => setCompleteRow(null)} />
+      )}
+      {costRow && config.entity === 'production-orders' && (
+        <ProductionCostModal order={costRow} onClose={() => setCostRow(null)} />
       )}
     </div>
   );

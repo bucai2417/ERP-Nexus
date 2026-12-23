@@ -16,6 +16,7 @@ import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
 import { t } from '../../common/i18n';
+import { legalEntityCond } from '../../common/books';
 
 export interface SalesRequestMeta {
   requestId?: string | null;
@@ -49,7 +50,7 @@ export class SalesOrderService {
     private readonly changeLog?: ChangeLogService,
   ) {}
 
-  async listSalesOrders(tenantId: string, query: SalesOrderQuery, actor?: { userId: string; orgUnitId?: string | null }) {
+  async listSalesOrders(tenantId: string, query: SalesOrderQuery, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [eq(salesOrder.tenantId, tenantId)];
       if (query.status && query.status !== 'ALL') conditions.push(eq(salesOrder.status, query.status));
@@ -61,6 +62,7 @@ export class SalesOrderService {
           )!,
         );
       }
+      if (actor?.legalEntityId !== undefined) conditions.push(legalEntityCond(salesOrder.legalEntityId, actor.legalEntityId)!);
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         const scopeCond = createdByScopeCondition(salesOrder.createdBy, tenantId, scope);
@@ -90,9 +92,12 @@ export class SalesOrderService {
     });
   }
 
-  async getSalesOrder(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null }) {
+  async getSalesOrder(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const detail = await this.loadDetail(tx, tenantId, id);
+      if (actor?.legalEntityId !== undefined && (detail.legalEntityId ?? null) !== actor.legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
+      }
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
@@ -154,10 +159,13 @@ export class SalesOrderService {
 
   async updateDraft(
     tenantId: string, actorId: string, id: string, input: SalesOrderUpdateInput,
-    orgUnitId: string | null, meta: SalesRequestMeta,
+    orgUnitId: string | null, meta: SalesRequestMeta, legalEntityId?: string | null,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
       const header = await this.loadHeader(tx, tenantId, id, true);
+      if (legalEntityId !== undefined && (header.legalEntityId ?? null) !== legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
+      }
       const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
       if (!(await canAccessOwner(tx, tenantId, scope, header.createdBy))) {
         throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
@@ -201,16 +209,16 @@ export class SalesOrderService {
     });
   }
 
-  async submitSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta) {
-    return this.transition(tenantId, actorId, id, 'submit', meta);
+  async submitSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta, legalEntityId?: string | null) {
+    return this.transition(tenantId, actorId, id, 'submit', meta, legalEntityId);
   }
 
-  async cancelSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta) {
-    return this.transition(tenantId, actorId, id, 'cancel', meta);
+  async cancelSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta, legalEntityId?: string | null) {
+    return this.transition(tenantId, actorId, id, 'cancel', meta, legalEntityId);
   }
 
-  async completeSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta) {
-    const order = await this.transition(tenantId, actorId, id, 'complete', meta);
+  async completeSalesOrder(tenantId: string, actorId: string, id: string, meta: SalesRequestMeta, legalEntityId?: string | null) {
+    const order = await this.transition(tenantId, actorId, id, 'complete', meta, legalEntityId);
     void emitAutomationEvent({
       tenantId,
       triggerType: 'SALES_ORDER_COMPLETED',
@@ -224,14 +232,14 @@ export class SalesOrderService {
     return order;
   }
 
-  async batchAction(tenantId: string, actorId: string, input: OrderBatchActionInput, meta: SalesRequestMeta) {
+  async batchAction(tenantId: string, actorId: string, input: OrderBatchActionInput, meta: SalesRequestMeta, legalEntityId?: string | null) {
     type BatchItem = { id: string; ok: boolean; documentNo?: string; status?: string; message?: string };
     const items: BatchItem[] = [];
     for (const id of input.ids) {
       try {
         const order = input.action === 'submit'
-          ? await this.submitSalesOrder(tenantId, actorId, id, meta)
-          : await this.cancelSalesOrder(tenantId, actorId, id, meta);
+          ? await this.submitSalesOrder(tenantId, actorId, id, meta, legalEntityId)
+          : await this.cancelSalesOrder(tenantId, actorId, id, meta, legalEntityId);
         items.push({ id, ok: true, documentNo: order.documentNo, status: order.status });
       } catch (error) {
         const response = error instanceof HttpException ? error.getResponse() : null;
@@ -251,9 +259,13 @@ export class SalesOrderService {
     id: string,
     action: 'submit' | 'cancel' | 'complete',
     meta: SalesRequestMeta,
+    legalEntityId?: string | null,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
       const order = await this.loadHeader(tx, tenantId, id, true);
+      if (legalEntityId !== undefined && (order.legalEntityId ?? null) !== legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-sales-order-does-not-exist') });
+      }
       const from = action === 'complete' ? 'APPROVED' : 'DRAFT';
       if (order.status !== from) {
         throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-current-sales-order-status-does-not-allow-') });

@@ -39,6 +39,19 @@ export const userTenantMembership = pgTable(
   (t) => [uniqueIndex('uk_membership').on(t.tenantId, t.userId)],
 );
 
+/** 用户可访问的账套（法人）授权；与 defaultLegalEntityId 共同构成可选账套集合。 */
+export const userLegalEntityGrant = pgTable(
+  'user_legal_entity_grant',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    userId: uuid('user_id').notNull().references(() => userAccount.id),
+    legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntity.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uk_user_legal_entity_grant').on(t.tenantId, t.userId, t.legalEntityId)],
+);
+
 export const role = pgTable(
   'role',
   {

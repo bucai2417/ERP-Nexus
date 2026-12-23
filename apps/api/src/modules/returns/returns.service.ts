@@ -91,7 +91,7 @@ export class ReturnsService {
     meta: ReturnRequestMeta,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
-      await assertOpenPeriod(tx, tenantId, input.returnDate);
+      await assertOpenPeriod(tx, tenantId, input.returnDate, legalEntityId);
       const [order] = await tx
         .select()
         .from(salesOrder)
@@ -248,7 +248,7 @@ export class ReturnsService {
     meta: ReturnRequestMeta,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
-      await assertOpenPeriod(tx, tenantId, input.returnDate);
+      await assertOpenPeriod(tx, tenantId, input.returnDate, legalEntityId);
       const [order] = await tx
         .select()
         .from(purchaseOrder)

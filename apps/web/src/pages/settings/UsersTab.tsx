@@ -13,6 +13,8 @@ interface CreateForm {
   password: string;
   roleIds: string[];
   orgUnitId?: string;
+  defaultLegalEntityId?: string;
+  legalEntityIds?: string[];
 }
 
 interface EditForm {
@@ -20,6 +22,8 @@ interface EditForm {
   accountStatus: 'ACTIVE' | 'DISABLED';
   roleIds: string[];
   orgUnitId?: string;
+  defaultLegalEntityId?: string;
+  legalEntityIds?: string[];
 }
 
 export function UsersTab() {
@@ -46,6 +50,11 @@ export function UsersTab() {
     value: u.id,
     label: `${u.orgCode} · ${u.orgName}`,
   }));
+  const legalEntities = useQuery({ queryKey: ['legal-entities'], queryFn: orgApi.legalEntities });
+  const activeEntityOptions = (legalEntities.data ?? [])
+    .filter((e) => e.status === 'ACTIVE')
+    .map((e) => ({ value: e.id, label: `${e.entityCode} · ${e.entityName}` }));
+  const sharedBookOption = { value: '', label: t('books.shared') };
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -85,6 +94,8 @@ export function UsersTab() {
       accountStatus: record.accountStatus as 'ACTIVE' | 'DISABLED',
       roleIds: record.roles.map((r) => r.id),
       orgUnitId: record.orgUnitId ?? undefined,
+      defaultLegalEntityId: record.defaultLegalEntityId ?? '',
+      legalEntityIds: (record.legalEntityIds ?? []).filter((id) => id !== record.defaultLegalEntityId),
     });
   };
 
@@ -129,6 +140,21 @@ export function UsersTab() {
           { title: t('users.column.loginName'), dataIndex: 'loginName', width: 140 },
           { title: t('users.column.displayName'), dataIndex: 'displayName', width: 140 },
           { title: t('users.column.department'), dataIndex: 'orgUnitName', width: 140, render: (v: string | null) => v ?? '—' },
+          {
+            title: t('books.defaultLabel'),
+            dataIndex: 'defaultLegalEntityName',
+            width: 180,
+            render: (v: string | null, record) => (
+              <div>
+                <div>{v ?? t('books.shared')}</div>
+                {(record.legalEntityIds?.length ?? 0) > (record.defaultLegalEntityId ? 1 : 0) && (
+                  <div style={{ fontSize: 12, color: '#64748B' }}>
+                    {t('books.extraCount', { n: record.legalEntityIds.filter((id) => id !== record.defaultLegalEntityId).length })}
+                  </div>
+                )}
+              </div>
+            ),
+          },
           { title: t('users.column.email'), dataIndex: 'email', render: (v: string | null) => v ?? '—' },
           {
             title: t('users.column.roles'),
@@ -176,7 +202,7 @@ export function UsersTab() {
         <Form<CreateForm>
           form={createForm}
           layout="vertical"
-          initialValues={{ roleIds: [] }}
+          initialValues={{ roleIds: [], defaultLegalEntityId: '', legalEntityIds: [] }}
           onFinish={(values) =>
             createMutation.mutate({
               loginName: values.loginName,
@@ -185,6 +211,11 @@ export function UsersTab() {
               password: values.password,
               roleIds: values.roleIds ?? [],
               orgUnitId: values.orgUnitId ?? null,
+              defaultLegalEntityId: values.defaultLegalEntityId || null,
+              legalEntityIds: [...new Set([
+                ...(values.legalEntityIds ?? []),
+                ...(values.defaultLegalEntityId ? [values.defaultLegalEntityId] : []),
+              ])],
             })
           }
         >
@@ -210,6 +241,12 @@ export function UsersTab() {
           <Form.Item label={t('users.department')} name="orgUnitId" extra={t('users.departmentExtra')}>
             <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder={t('users.departmentPlaceholder')} loading={orgUnits.isLoading} />
           </Form.Item>
+          <Form.Item label={t('books.defaultLabel')} name="defaultLegalEntityId">
+            <Select showSearch optionFilterProp="label" options={[sharedBookOption, ...activeEntityOptions]} loading={legalEntities.isLoading} />
+          </Form.Item>
+          <Form.Item label={t('books.accessibleLabel')} name="legalEntityIds" extra={t('books.accessibleExtra')}>
+            <Select mode="multiple" allowClear optionFilterProp="label" options={activeEntityOptions} placeholder={t('books.accessiblePlaceholder')} />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -233,6 +270,11 @@ export function UsersTab() {
                 accountStatus: values.accountStatus,
                 roleIds: values.roleIds ?? [],
                 orgUnitId: values.orgUnitId ?? null,
+                defaultLegalEntityId: values.defaultLegalEntityId || null,
+                legalEntityIds: [...new Set([
+                  ...(values.legalEntityIds ?? []),
+                  ...(values.defaultLegalEntityId ? [values.defaultLegalEntityId] : []),
+                ])],
               },
             })
           }
@@ -253,6 +295,12 @@ export function UsersTab() {
           </Form.Item>
           <Form.Item label={t('users.department')} name="orgUnitId">
             <Select allowClear showSearch optionFilterProp="label" options={orgOptions} placeholder={t('users.departmentPlaceholder')} loading={orgUnits.isLoading} />
+          </Form.Item>
+          <Form.Item label={t('books.defaultLabel')} name="defaultLegalEntityId">
+            <Select showSearch optionFilterProp="label" options={[sharedBookOption, ...activeEntityOptions]} loading={legalEntities.isLoading} />
+          </Form.Item>
+          <Form.Item label={t('books.accessibleLabel')} name="legalEntityIds" extra={t('books.accessibleExtra')}>
+            <Select mode="multiple" allowClear optionFilterProp="label" options={activeEntityOptions} placeholder={t('books.accessiblePlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

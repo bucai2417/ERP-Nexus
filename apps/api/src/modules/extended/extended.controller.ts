@@ -3,8 +3,10 @@ import { ApiTags } from '@nestjs/swagger';
 import {
   PERMISSIONS,
   accountingPeriodSchema,
+  assetDisposalSchema,
   bomLinesReplaceSchema,
   productionOrderCompleteSchema,
+  productionOrderCostSchema,
   productionOrderIssueSchema,
 } from '@nexus/shared';
 import { z } from 'zod';
@@ -41,6 +43,7 @@ export class ExtendedController {
     return this.extendedService.assetDepreciation(
       req.session!.tenantId,
       asOf ? parseOrThrow(accountingPeriodSchema, asOf) : undefined,
+      req.session!.legalEntityId ?? null,
     );
   }
 
@@ -57,10 +60,23 @@ export class ExtendedController {
     );
   }
 
+  @Post('assets/:id/dispose')
+  disposeAsset(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('assets', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.disposeAsset(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      id,
+      parseOrThrow(assetDisposalSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
   @Get('boms/:id/lines')
   bomLines(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'boms', 'view');
-    return this.extendedService.listBomLines(req.session!.tenantId, id);
+    return this.extendedService.listBomLines(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
   }
 
   @Put('boms/:id/lines')
@@ -72,13 +88,14 @@ export class ExtendedController {
       id,
       parseOrThrow(bomLinesReplaceSchema, body),
       { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
     );
   }
 
   @Get('production-orders/:id/issue-preview')
   productionIssuePreview(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'production-orders', 'view');
-    return this.extendedService.productionOrderIssuePreview(req.session!.tenantId, id);
+    return this.extendedService.productionOrderIssuePreview(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
   }
 
   @Post('production-orders/:id/issue')
@@ -90,6 +107,7 @@ export class ExtendedController {
       id,
       parseOrThrow(productionOrderIssueSchema, body),
       { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
     );
   }
 
@@ -102,6 +120,20 @@ export class ExtendedController {
       id,
       parseOrThrow(productionOrderCompleteSchema, body),
       { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('production-orders/:id/cost')
+  recordProductionCost(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.recordProductionCost(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(productionOrderCostSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
     );
   }
 
@@ -112,6 +144,7 @@ export class ExtendedController {
     return this.extendedService.list(entity, req.session!.tenantId, {
       ...page,
       status: typeof query.status === 'string' ? query.status : undefined,
+      legalEntityId: req.session!.legalEntityId ?? null,
     });
   }
 
@@ -121,7 +154,7 @@ export class ExtendedController {
     return this.extendedService.create(entity, req.session!.tenantId, req.session!.userId, parseOrThrow(payloadSchema, body), {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 
   @Patch(':entity/:id')
@@ -135,6 +168,6 @@ export class ExtendedController {
     return this.extendedService.update(entity, req.session!.tenantId, req.session!.userId, id, parseOrThrow(payloadSchema, body), {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 }

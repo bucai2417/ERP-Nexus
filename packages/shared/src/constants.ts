@@ -47,6 +47,7 @@ export const PERMISSIONS = {
   PLATFORM_TENANT_MANAGE: 'platform:tenant:manage',
   PLATFORM_ORG_VIEW: 'platform:org:view',
   PLATFORM_ORG_MANAGE: 'platform:org:manage',
+  PLATFORM_LEGAL_ENTITY_MANAGE: 'platform:legal-entity:manage',
   IDENTITY_USER_MANAGE: 'identity:user:manage',
   IDENTITY_ROLE_MANAGE: 'identity:role:manage',
   WORKFLOW_DEFINITION_VIEW: 'workflow:definition:view',

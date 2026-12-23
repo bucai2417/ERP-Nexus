@@ -1,6 +1,13 @@
 import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ERROR_CODES, PERMISSIONS, orgUnitCreateSchema, orgUnitUpdateSchema } from '@nexus/shared';
+import {
+  ERROR_CODES,
+  PERMISSIONS,
+  legalEntityCreateSchema,
+  legalEntityUpdateSchema,
+  orgUnitCreateSchema,
+  orgUnitUpdateSchema,
+} from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
@@ -14,9 +21,41 @@ export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
 
   @Get('legal-entities')
-  @RequirePermissions(PERMISSIONS.PLATFORM_ORG_VIEW)
   listLegalEntities(@Req() req: AuthenticatedRequest) {
+    const perms = req.session!.permissions;
+    if (
+      !perms.includes(PERMISSIONS.PLATFORM_ORG_VIEW) &&
+      !perms.includes(PERMISSIONS.IDENTITY_USER_MANAGE) &&
+      !perms.includes(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE)
+    ) {
+      throw new ForbiddenException({ code: ERROR_CODES.PERM_DENIED, message: t('err.insufficient-permission') });
+    }
     return this.organizationService.listLegalEntities(req.session!.tenantId);
+  }
+
+  @Get('accessible-legal-entities')
+  listAccessibleLegalEntities(@Req() req: AuthenticatedRequest) {
+    return this.organizationService.listAccessibleLegalEntities(
+      req.session!.tenantId, req.session!.userId, req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('legal-entities')
+  @RequirePermissions(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE)
+  createLegalEntity(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const input = parseOrThrow(legalEntityCreateSchema, body);
+    return this.organizationService.createLegalEntity(
+      req.session!.tenantId, req.session!.userId, input, { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Patch('legal-entities/:id')
+  @RequirePermissions(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE)
+  updateLegalEntity(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    const input = parseOrThrow(legalEntityUpdateSchema, body);
+    return this.organizationService.updateLegalEntity(
+      req.session!.tenantId, req.session!.userId, id, input, { requestId: req.id, clientIp: req.ip },
+    );
   }
 
   @Get('units')

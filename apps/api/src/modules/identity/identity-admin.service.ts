@@ -13,7 +13,7 @@ import { v7 as uuidv7 } from 'uuid';
 import type { PageQuery, Paged } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { orgUnit, permission, role, rolePermission, userAccount, userRole, userTenantMembership } from '../../db/schema';
+import { legalEntity, orgUnit, permission, role, rolePermission, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -29,6 +29,9 @@ export interface UserListItem {
   lastLoginAt: Date | null;
   orgUnitId: string | null;
   orgUnitName: string | null;
+  defaultLegalEntityId: string | null;
+  defaultLegalEntityName: string | null;
+  legalEntityIds: string[];
   roles: { id: string; code: string; name: string }[];
 }
 
@@ -77,10 +80,13 @@ export class IdentityAdminService {
           lastLoginAt: userAccount.lastLoginAt,
           orgUnitId: userTenantMembership.orgUnitId,
           orgUnitName: orgUnit.orgName,
+          defaultLegalEntityId: userTenantMembership.defaultLegalEntityId,
+          defaultLegalEntityName: legalEntity.entityName,
         })
         .from(userAccount)
         .innerJoin(userTenantMembership, eq(userTenantMembership.userId, userAccount.id))
         .leftJoin(orgUnit, and(eq(orgUnit.tenantId, tenantId), eq(orgUnit.id, userTenantMembership.orgUnitId)))
+        .leftJoin(legalEntity, and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, userTenantMembership.defaultLegalEntityId)))
         .where(base)
         .orderBy(userAccount.loginName)
         .limit(query.size)
@@ -108,7 +114,26 @@ export class IdentityAdminService {
         roleMap.set(r.userId, list);
       }
 
-      const items: UserListItem[] = rows.map((r) => ({ ...r, roles: roleMap.get(r.id) ?? [] }));
+      const grantRows = ids.length > 0
+        ? await tx
+            .select({ userId: userLegalEntityGrant.userId, legalEntityId: userLegalEntityGrant.legalEntityId })
+            .from(userLegalEntityGrant)
+            .where(and(eq(userLegalEntityGrant.tenantId, tenantId), inArray(userLegalEntityGrant.userId, ids)))
+        : [];
+      const grantMap = new Map<string, string[]>();
+      for (const g of grantRows) {
+        const list = grantMap.get(g.userId) ?? [];
+        list.push(g.legalEntityId);
+        grantMap.set(g.userId, list);
+      }
+      const items: UserListItem[] = rows.map((r) => ({
+        ...r,
+        legalEntityIds: [...new Set([
+          ...(r.defaultLegalEntityId ? [r.defaultLegalEntityId] : []),
+          ...(grantMap.get(r.id) ?? []),
+        ])],
+        roles: roleMap.get(r.id) ?? [],
+      }));
       return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
     });
   }
@@ -130,6 +155,11 @@ export class IdentityAdminService {
 
     await this.assertRolesInTenant(tenantId, input.roleIds);
     if (input.orgUnitId) await this.assertOrgUnitInTenant(tenantId, input.orgUnitId);
+    const legalEntityIds = [...new Set([
+      ...(input.legalEntityIds ?? []),
+      ...(input.defaultLegalEntityId ? [input.defaultLegalEntityId] : []),
+    ])];
+    await this.assertLegalEntitiesInTenant(tenantId, [...legalEntityIds, ...(input.defaultLegalEntityId ? [input.defaultLegalEntityId] : [])]);
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
 
     try {
@@ -144,7 +174,14 @@ export class IdentityAdminService {
           })
           .returning({ id: userAccount.id, loginName: userAccount.loginName });
 
-        await tx.insert(userTenantMembership).values({ tenantId, userId: created.id, orgUnitId: input.orgUnitId ?? null });
+        await tx.insert(userTenantMembership).values({
+          tenantId, userId: created.id, orgUnitId: input.orgUnitId ?? null, defaultLegalEntityId: input.defaultLegalEntityId ?? null,
+        });
+        if (legalEntityIds.length > 0) {
+          await tx.insert(userLegalEntityGrant).values(
+            legalEntityIds.map((legalEntityId) => ({ tenantId, userId: created.id, legalEntityId })),
+          );
+        }
 
         if (input.roleIds.length > 0) {
           await tx.insert(userRole).values(
@@ -158,7 +195,7 @@ export class IdentityAdminService {
           action: 'identity.user.create',
           resourceType: 'user_account',
           resourceId: created.id,
-          payload: { loginName: input.loginName, displayName: input.displayName, roleIds: input.roleIds, orgUnitId: input.orgUnitId ?? null },
+          payload: { loginName: input.loginName, displayName: input.displayName, roleIds: input.roleIds, orgUnitId: input.orgUnitId ?? null, legalEntityIds, defaultLegalEntityId: input.defaultLegalEntityId ?? null },
           ...meta,
         });
         return created;
@@ -192,6 +229,8 @@ export class IdentityAdminService {
     if (input.orgUnitId) {
       await this.assertOrgUnitInTenant(tenantId, input.orgUnitId);
     }
+    await this.assertLegalEntitiesInTenant(tenantId, input.legalEntityIds);
+    await this.assertLegalEntitiesInTenant(tenantId, input.defaultLegalEntityId ? [input.defaultLegalEntityId] : undefined);
 
     await withTenant(this.database, tenantId, async (tx) => {
       if (input.accountStatus === 'DISABLED' || input.roleIds !== undefined) {
@@ -207,11 +246,27 @@ export class IdentityAdminService {
           })
           .where(eq(userAccount.id, targetId));
       }
-      if (input.orgUnitId !== undefined) {
+      if (input.orgUnitId !== undefined || input.defaultLegalEntityId !== undefined) {
         await tx
           .update(userTenantMembership)
-          .set({ orgUnitId: input.orgUnitId })
+          .set({
+            ...(input.orgUnitId !== undefined ? { orgUnitId: input.orgUnitId } : {}),
+            ...(input.defaultLegalEntityId !== undefined ? { defaultLegalEntityId: input.defaultLegalEntityId } : {}),
+          })
           .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, targetId)));
+      }
+      if (input.legalEntityIds !== undefined) {
+        const merged = [...new Set([
+          ...input.legalEntityIds,
+          ...(input.defaultLegalEntityId ? [input.defaultLegalEntityId] : []),
+        ])];
+        await tx.delete(userLegalEntityGrant)
+          .where(and(eq(userLegalEntityGrant.tenantId, tenantId), eq(userLegalEntityGrant.userId, targetId)));
+        if (merged.length > 0) {
+          await tx.insert(userLegalEntityGrant).values(
+            merged.map((legalEntityId) => ({ tenantId, userId: targetId, legalEntityId })),
+          );
+        }
       }
       if (input.roleIds) {
         await tx
@@ -492,6 +547,20 @@ export class IdentityAdminService {
     );
     if (rows.length !== new Set(roleIds).size) {
       throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-role-does-not-exist-or-belongs-to-another-') });
+    }
+  }
+
+  private async assertLegalEntitiesInTenant(tenantId: string, legalEntityIds?: string[]): Promise<void> {
+    const ids = [...new Set(legalEntityIds ?? [])];
+    if (ids.length === 0) return;
+    const rows = await withTenant(this.database, tenantId, (tx) =>
+      tx
+        .select({ id: legalEntity.id })
+        .from(legalEntity)
+        .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.status, 'ACTIVE'), inArray(legalEntity.id, ids))),
+    );
+    if (rows.length !== ids.length) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.legalEntity.notInTenant') });
     }
   }
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Col, Empty, Input, Row, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useI18n } from '../../i18n';
-import { financeApi, type BalanceSheetResult, type IncomeStatementResult, type StatementLine } from '../../services/api';
+import { financeApi, type BalanceSheetResult, type CashFlowResult, type IncomeStatementResult, type StatementLine } from '../../services/api';
 
 const { Text } = Typography;
 
@@ -70,6 +70,23 @@ function incomeStatementRows(data: IncomeStatementResult, t: (key: string) => st
   ];
 }
 
+function cashFlowRows(data: CashFlowResult, t: (key: string) => string): StatementRow[] {
+  return [
+    { key: 'cf-operating-head', label: t('statement.cf.operating'), amount: '', bold: true },
+    ...statementRows(data.operating, 'operating'),
+    { key: 'cf-total-operating', label: t('statement.cf.totalOperating'), amount: data.totalOperating, bold: true },
+    { key: 'cf-investing-head', label: t('statement.cf.investing'), amount: '', bold: true },
+    ...statementRows(data.investing, 'investing'),
+    { key: 'cf-total-investing', label: t('statement.cf.totalInvesting'), amount: data.totalInvesting, bold: true },
+    { key: 'cf-financing-head', label: t('statement.cf.financing'), amount: '', bold: true },
+    ...statementRows(data.financing, 'financing'),
+    { key: 'cf-total-financing', label: t('statement.cf.totalFinancing'), amount: data.totalFinancing, bold: true },
+    { key: 'cf-net', label: t('statement.cf.netCashFlow'), amount: data.netCashFlow, bold: true },
+    { key: 'cf-opening', label: t('statement.cf.openingCash'), amount: data.openingCash },
+    { key: 'cf-ending', label: t('statement.cf.endingCash'), amount: data.endingCash, bold: true },
+  ];
+}
+
 export function FinancialStatementsTab() {
   const { t } = useI18n();
   const [period, setPeriod] = useState('');
@@ -81,7 +98,11 @@ export function FinancialStatementsTab() {
     queryKey: ['finance', 'income-statement', period],
     queryFn: () => financeApi.incomeStatement(period || undefined),
   });
-  const error = bs.error ?? income.error;
+  const cash = useQuery({
+    queryKey: ['finance', 'cash-flow', period],
+    queryFn: () => financeApi.cashFlow(period || undefined),
+  });
+  const error = bs.error ?? income.error ?? cash.error;
 
   return (
     <div>
@@ -110,6 +131,22 @@ export function FinancialStatementsTab() {
         <Col xs={24} xl={12}>
           <Card size="small" title={`${t('statement.incomeStatement')}${period ? `（${period}）` : t('statement.allPeriodsTitle')}`}>
             <StatementTable rows={income.data ? incomeStatementRows(income.data, t) : []} />
+          </Card>
+        </Col>
+      </Row>
+      <Row gutter={16} style={{ marginTop: 16 }}>
+        <Col span={24}>
+          <Card
+            size="small"
+            title={`${t('statement.cashFlow')}${period ? `（${period}）` : t('statement.allPeriodsTitle')}`}
+            extra={cash.data ? (
+              <Tag bordered={false} color={cash.data.reconciled ? 'green' : 'red'}>
+                {cash.data.reconciled ? t('statement.cf.reconciled') : t('statement.cf.unreconciled')}
+              </Tag>
+            ) : undefined}
+          >
+            <StatementTable rows={cash.data ? cashFlowRows(cash.data, t) : []} />
+            <Text type="secondary">{t('statement.cf.note')}</Text>
           </Card>
         </Col>
       </Row>

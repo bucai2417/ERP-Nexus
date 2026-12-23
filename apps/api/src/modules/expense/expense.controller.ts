@@ -20,6 +20,7 @@ export class ExpenseController {
     return this.expenseService.listClaims(req.session!.tenantId, claimQuery, {
       userId: req.session!.userId,
       orgUnitId: req.session!.orgUnitId ?? null,
+      legalEntityId: req.session!.legalEntityId ?? null,
     });
   }
 
@@ -29,6 +30,7 @@ export class ExpenseController {
     return this.expenseService.getClaim(req.session!.tenantId, id, {
       userId: req.session!.userId,
       orgUnitId: req.session!.orgUnitId ?? null,
+      legalEntityId: req.session!.legalEntityId ?? null,
     });
   }
 
@@ -50,7 +52,7 @@ export class ExpenseController {
     return this.expenseService.submitClaim(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 
   @Post('claims/:id/cancel')
@@ -59,6 +61,6 @@ export class ExpenseController {
     return this.expenseService.cancelClaim(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 }

@@ -19,7 +19,7 @@ export class AccountingPeriodController {
   @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_VIEW)
   list(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     const { year } = parseOrThrow(accountingPeriodQuerySchema, query);
-    return this.service.list(req.session!.tenantId, year);
+    return this.service.list(req.session!.tenantId, year, req.session!.legalEntityId ?? null);
   }
 
   @Post(':period/close')
@@ -27,7 +27,8 @@ export class AccountingPeriodController {
   close(@Req() req: AuthenticatedRequest, @Param('period') period: string, @Body() body: unknown) {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.service.changeStatus(req.session!.tenantId, req.session!.userId,
-      parseOrThrow(accountingPeriodSchema, period), 'CLOSED', reason, { requestId: req.id, clientIp: req.ip });
+      parseOrThrow(accountingPeriodSchema, period), 'CLOSED', reason, { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null);
   }
 
   @Post(':period/reopen')
@@ -35,7 +36,8 @@ export class AccountingPeriodController {
   reopen(@Req() req: AuthenticatedRequest, @Param('period') period: string, @Body() body: unknown) {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.service.changeStatus(req.session!.tenantId, req.session!.userId,
-      parseOrThrow(accountingPeriodSchema, period), 'OPEN', reason, { requestId: req.id, clientIp: req.ip });
+      parseOrThrow(accountingPeriodSchema, period), 'OPEN', reason, { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null);
   }
 
   @Post(':period/carry-forward')
@@ -51,7 +53,8 @@ export class AccountingPeriodController {
   reverseCarryForward(@Req() req: AuthenticatedRequest, @Param('period') period: string, @Body() body: unknown) {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.ledgerService.reverseCarryForward(req.session!.tenantId, req.session!.userId,
-      parseOrThrow(accountingPeriodSchema, period), reason, { requestId: req.id, clientIp: req.ip });
+      parseOrThrow(accountingPeriodSchema, period), reason, { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null);
   }
 }
 
@@ -63,7 +66,7 @@ export class FiscalYearController {
   @Get(':year')
   @RequirePermissions(PERMISSIONS.FINANCE_PERIOD_VIEW)
   getYearClosing(@Req() req: AuthenticatedRequest, @Param('year') year: string) {
-    return this.ledgerService.getYearClosing(req.session!.tenantId, parseOrThrow(fiscalYearSchema, year));
+    return this.ledgerService.getYearClosing(req.session!.tenantId, parseOrThrow(fiscalYearSchema, year), req.session!.legalEntityId ?? null);
   }
 
   @Post(':year/close')
@@ -79,6 +82,7 @@ export class FiscalYearController {
   reverseYearClose(@Req() req: AuthenticatedRequest, @Param('year') year: string, @Body() body: unknown) {
     const { reason } = parseOrThrow(accountingPeriodActionSchema, body);
     return this.ledgerService.reverseYearClose(req.session!.tenantId, req.session!.userId,
-      parseOrThrow(fiscalYearSchema, year), reason, { requestId: req.id, clientIp: req.ip });
+      parseOrThrow(fiscalYearSchema, year), reason, { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null);
   }
 }

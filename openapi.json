@@ -1540,6 +1540,13 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "legalEntityIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -1624,6 +1631,174 @@
             "nx_sid": []
           }
         ]
+      }
+    },
+    "/api/v1/auth/switch-legal-entity": {
+      "post": {
+        "operationId": "AuthController_switchLegalEntity",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "loginName": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "tenantName": {
+                          "type": "string"
+                        },
+                        "legalEntityId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "legalEntityName": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "legalEntityIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "orgUnitId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "mustChangePassword": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "userId",
+                        "loginName",
+                        "displayName",
+                        "tenantId",
+                        "tenantName",
+                        "legalEntityId",
+                        "legalEntityName",
+                        "roles",
+                        "permissions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "legalEntityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "legalEntityId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/change-password": {
@@ -2167,6 +2342,21 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "defaultLegalEntityId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "defaultLegalEntityName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "legalEntityIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
                           "roles": {
                             "type": "array",
                             "items": {
@@ -2201,6 +2391,9 @@
                           "lastLoginAt",
                           "orgUnitId",
                           "orgUnitName",
+                          "defaultLegalEntityId",
+                          "defaultLegalEntityName",
+                          "legalEntityIds",
                           "roles"
                         ],
                         "additionalProperties": false
@@ -2406,6 +2599,19 @@
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "defaultLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "legalEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 200
                   }
                 },
                 "required": [
@@ -2540,6 +2746,19 @@
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "defaultLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "legalEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 200
                   }
                 },
                 "additionalProperties": false
@@ -3411,6 +3630,422 @@
             "nx_sid": []
           }
         ]
+      },
+      "post": {
+        "operationId": "OrganizationController_createLegalEntity",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "entityCode": {
+                      "type": "string"
+                    },
+                    "entityName": {
+                      "type": "string"
+                    },
+                    "baseCurrency": {
+                      "type": "string"
+                    },
+                    "countryCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "createdAt",
+                    "updatedAt",
+                    "status",
+                    "tenantId",
+                    "entityCode",
+                    "entityName",
+                    "baseCurrency",
+                    "countryCode"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "organization"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "entityName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "baseCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$",
+                    "default": "CNY"
+                  },
+                  "countryCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$",
+                    "default": "CN"
+                  }
+                },
+                "required": [
+                  "entityCode",
+                  "entityName"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org/accessible-legal-entities": {
+      "get": {
+        "operationId": "OrganizationController_listAccessibleLegalEntities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currentLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "defaultLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "entityCode": {
+                            "type": "string"
+                          },
+                          "entityName": {
+                            "type": "string"
+                          },
+                          "baseCurrency": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entityCode",
+                          "entityName",
+                          "baseCurrency",
+                          "shared"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "currentLegalEntityId",
+                    "defaultLegalEntityId",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "organization"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/org/legal-entities/{id}": {
+      "patch": {
+        "operationId": "OrganizationController_updateLegalEntity",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "entityCode": {
+                      "type": "string"
+                    },
+                    "entityName": {
+                      "type": "string"
+                    },
+                    "baseCurrency": {
+                      "type": "string"
+                    },
+                    "countryCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "createdAt",
+                    "updatedAt",
+                    "status",
+                    "tenantId",
+                    "entityCode",
+                    "entityName",
+                    "baseCurrency",
+                    "countryCode"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "organization"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "baseCurrency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "countryCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "DISABLED"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/org/units": {
@@ -26459,6 +27094,10 @@
                         "type": "string",
                         "format": "uuid"
                       },
+                      "legalEntityId": {
+                        "type": "string",
+                        "nullable": true
+                      },
                       "accountCode": {
                         "type": "string"
                       },
@@ -26483,6 +27122,7 @@
                     "required": [
                       "id",
                       "tenantId",
+                      "legalEntityId",
                       "accountCode",
                       "accountName",
                       "accountType",
@@ -26570,6 +27210,10 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "accountCode": {
                       "type": "string"
                     },
@@ -26594,6 +27238,7 @@
                   "required": [
                     "id",
                     "tenantId",
+                    "legalEntityId",
                     "accountCode",
                     "accountName",
                     "accountType",
@@ -26726,6 +27371,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -26807,6 +27460,15 @@
                           "reversedBy": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "reviewedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reviewedBy": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -26827,7 +27489,9 @@
                           "reversalOfId",
                           "reversalReason",
                           "reversedAt",
-                          "reversedBy"
+                          "reversedBy",
+                          "reviewedAt",
+                          "reviewedBy"
                         ],
                         "additionalProperties": false
                       }
@@ -26986,6 +27650,15 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "reviewedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -27090,6 +27763,8 @@
                     "reversalReason",
                     "reversedAt",
                     "reversedBy",
+                    "reviewedAt",
+                    "reviewedBy",
                     "original",
                     "reversal",
                     "lines"
@@ -27305,6 +27980,15 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "reviewedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -27409,9 +28093,101 @@
                     "reversalReason",
                     "reversedAt",
                     "reversedBy",
+                    "reviewedAt",
+                    "reviewedBy",
                     "original",
                     "reversal",
                     "lines"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "LedgerController_deleteDraft",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ],
                   "additionalProperties": false
                 }
@@ -27562,6 +28338,15 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "reviewedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -27666,6 +28451,8 @@
                     "reversalReason",
                     "reversedAt",
                     "reversedBy",
+                    "reviewedAt",
+                    "reviewedBy",
                     "original",
                     "reversal",
                     "lines"
@@ -27742,6 +28529,274 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/finance/journal-entries/{id}/post": {
+      "post": {
+        "operationId": "LedgerController_post",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "voucherDate": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "sourceType": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "sourceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "sourceNo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "totalDebit": {
+                      "type": "string"
+                    },
+                    "totalCredit": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reversalOfId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "reversalReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "reversedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "reversedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "reviewedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "original": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "voucherNo": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "reversal": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "voucherNo": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "lineNo": {
+                            "type": "integer"
+                          },
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "accountCode": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "accountName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "summary": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "debit": {
+                            "type": "string"
+                          },
+                          "credit": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "lineNo",
+                          "accountId",
+                          "accountCode",
+                          "accountName",
+                          "summary",
+                          "debit",
+                          "credit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "legalEntityId",
+                    "voucherNo",
+                    "voucherDate",
+                    "description",
+                    "sourceType",
+                    "sourceId",
+                    "sourceNo",
+                    "status",
+                    "totalDebit",
+                    "totalCredit",
+                    "createdBy",
+                    "createdAt",
+                    "reversalOfId",
+                    "reversalReason",
+                    "reversedAt",
+                    "reversedBy",
+                    "reviewedAt",
+                    "reviewedBy",
+                    "original",
+                    "reversal",
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
       }
     },
     "/api/v1/finance/trial-balance": {
@@ -28209,6 +29264,203 @@
         ]
       }
     },
+    "/api/v1/finance/reports/cash-flow": {
+      "get": {
+        "operationId": "LedgerController_cashFlow",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "asOfDate": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "operating": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalOperating": {
+                      "type": "string"
+                    },
+                    "investing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalInvesting": {
+                      "type": "string"
+                    },
+                    "financing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFinancing": {
+                      "type": "string"
+                    },
+                    "netCashFlow": {
+                      "type": "string"
+                    },
+                    "openingCash": {
+                      "type": "string"
+                    },
+                    "endingCash": {
+                      "type": "string"
+                    },
+                    "reconciled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "asOfDate",
+                    "operating",
+                    "totalOperating",
+                    "investing",
+                    "totalInvesting",
+                    "financing",
+                    "totalFinancing",
+                    "netCashFlow",
+                    "openingCash",
+                    "endingCash",
+                    "reconciled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
     "/api/v1/finance/periods": {
       "get": {
         "operationId": "AccountingPeriodController_list",
@@ -28232,6 +29484,10 @@
                   "properties": {
                     "year": {
                       "type": "integer"
+                    },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "items": {
                       "type": "array",
@@ -28274,6 +29530,17 @@
                           },
                           "totalCredit": {
                             "type": "string"
+                          },
+                          "carriedForward": {
+                            "type": "boolean"
+                          },
+                          "closingEntryId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "netProfit": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -28286,7 +29553,10 @@
                           "reopenedBy",
                           "entryCount",
                           "totalDebit",
-                          "totalCredit"
+                          "totalCredit",
+                          "carriedForward",
+                          "closingEntryId",
+                          "netProfit"
                         ],
                         "additionalProperties": false
                       }
@@ -28294,6 +29564,7 @@
                   },
                   "required": [
                     "year",
+                    "legalEntityId",
                     "items"
                   ],
                   "additionalProperties": false
@@ -28554,6 +29825,545 @@
                     "closedBy",
                     "reopenedAt",
                     "reopenedBy"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/finance/periods/{period}/carry-forward": {
+      "post": {
+        "operationId": "AccountingPeriodController_carryForward",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "totalRevenue": {
+                      "type": "string"
+                    },
+                    "totalExpense": {
+                      "type": "string"
+                    },
+                    "netProfit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "entryId",
+                    "voucherNo",
+                    "totalRevenue",
+                    "totalExpense",
+                    "netProfit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/periods/{period}/carry-forward/reverse": {
+      "post": {
+        "operationId": "AccountingPeriodController_reverseCarryForward",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "reversalId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "reversalId",
+                    "voucherNo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/finance/years/{year}": {
+      "get": {
+        "operationId": "FiscalYearController_getYearClosing",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "string"
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "netProfit": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "closed",
+                    "entryId",
+                    "netProfit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/years/{year}/close": {
+      "post": {
+        "operationId": "FiscalYearController_closeYear",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "netProfit": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "entryId",
+                    "voucherNo",
+                    "netProfit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/years/{year}/close/reverse": {
+      "post": {
+        "operationId": "FiscalYearController_reverseYearClose",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "string"
+                    },
+                    "reversalId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "reversalId",
+                    "voucherNo"
                   ],
                   "additionalProperties": false
                 }
@@ -30545,6 +32355,19 @@
                           "monthsUsed": {
                             "type": "integer"
                           },
+                          "department": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "residualValue": {
+                            "type": "string"
+                          },
+                          "depreciationMethod": {
+                            "type": "string"
+                          },
+                          "depreciableBase": {
+                            "type": "string"
+                          },
                           "monthlyDepreciation": {
                             "type": "string"
                           },
@@ -30552,6 +32375,13 @@
                             "type": "string"
                           },
                           "netValue": {
+                            "type": "string"
+                          },
+                          "disposalDate": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "disposalAmount": {
                             "type": "string"
                           }
                         },
@@ -30565,9 +32395,15 @@
                           "purchaseDate",
                           "usefulLifeMonths",
                           "monthsUsed",
+                          "department",
+                          "residualValue",
+                          "depreciationMethod",
+                          "depreciableBase",
                           "monthlyDepreciation",
                           "accumulatedDepreciation",
-                          "netValue"
+                          "netValue",
+                          "disposalDate",
+                          "disposalAmount"
                         ],
                         "additionalProperties": false
                       }
@@ -30580,6 +32416,9 @@
                     },
                     "totalNetValue": {
                       "type": "string"
+                    },
+                    "posted": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -30587,7 +32426,8 @@
                     "items",
                     "totalOriginalValue",
                     "totalAccumulatedDepreciation",
-                    "totalNetValue"
+                    "totalNetValue",
+                    "posted"
                   ],
                   "additionalProperties": false
                 }
@@ -30635,6 +32475,297 @@
             "nx_sid": []
           }
         ]
+      }
+    },
+    "/api/v1/extended/assets/depreciation/post": {
+      "post": {
+        "operationId": "ExtendedController_postAssetDepreciation",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "totalAmount": {
+                      "type": "string"
+                    },
+                    "assetCount": {
+                      "type": "integer"
+                    },
+                    "departments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "department": {
+                            "type": "string"
+                          },
+                          "assetCount": {
+                            "type": "integer"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "department",
+                          "assetCount",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "entryId",
+                    "voucherNo",
+                    "totalAmount",
+                    "assetCount",
+                    "departments"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                  }
+                },
+                "required": [
+                  "period"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/assets/{id}/dispose": {
+      "post": {
+        "operationId": "ExtendedController_disposeAsset",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "originalValue": {
+                      "type": "string"
+                    },
+                    "accumulatedDepreciation": {
+                      "type": "string"
+                    },
+                    "netBookValue": {
+                      "type": "string"
+                    },
+                    "disposalAmount": {
+                      "type": "string"
+                    },
+                    "gainOrLoss": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "entryId",
+                    "voucherNo",
+                    "originalValue",
+                    "accumulatedDepreciation",
+                    "netBookValue",
+                    "disposalAmount",
+                    "gainOrLoss"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "disposalDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "disposalAmount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$",
+                    "default": "0"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "disposalDate",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/extended/boms/{id}/lines": {
@@ -31076,6 +33207,12 @@
                         "quantity": {
                           "type": "string"
                         },
+                        "issuedQty": {
+                          "type": "string"
+                        },
+                        "remainingQty": {
+                          "type": "string"
+                        },
                         "status": {
                           "type": "string"
                         }
@@ -31086,6 +33223,8 @@
                         "productName",
                         "bomCode",
                         "quantity",
+                        "issuedQty",
+                        "remainingQty",
                         "status"
                       ],
                       "additionalProperties": false
@@ -31307,11 +33446,23 @@
                     },
                     "issuedLineCount": {
                       "type": "integer"
+                    },
+                    "issueQuantity": {
+                      "type": "string"
+                    },
+                    "materialCost": {
+                      "type": "string"
+                    },
+                    "totalMaterialCost": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "order",
-                    "issuedLineCount"
+                    "issuedLineCount",
+                    "issueQuantity",
+                    "materialCost",
+                    "totalMaterialCost"
                   ],
                   "additionalProperties": false
                 }
@@ -31366,6 +33517,27 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
                   "businessDate": {
                     "anyOf": [
                       {
@@ -31491,10 +33663,30 @@
                     "order": {
                       "type": "object",
                       "additionalProperties": {}
+                    },
+                    "completedCost": {
+                      "type": "string"
+                    },
+                    "unitCost": {
+                      "type": "string"
+                    },
+                    "cumulativeQty": {
+                      "type": "string"
+                    },
+                    "cumulativeCost": {
+                      "type": "string"
+                    },
+                    "closed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "order"
+                    "order",
+                    "completedCost",
+                    "unitCost",
+                    "cumulativeQty",
+                    "cumulativeCost",
+                    "closed"
                   ],
                   "additionalProperties": false
                 }
@@ -31552,6 +33744,9 @@
                   "quantity": {
                     "type": "string",
                     "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  },
+                  "final": {
+                    "type": "boolean"
                   },
                   "businessDate": {
                     "anyOf": [
@@ -31641,6 +33836,210 @@
                 "required": [
                   "quantity"
                 ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/production-orders/{id}/cost": {
+      "post": {
+        "operationId": "ExtendedController_recordProductionCost",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "laborCost": {
+                      "type": "string"
+                    },
+                    "overheadCost": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order",
+                    "entryId",
+                    "voucherNo",
+                    "laborCost",
+                    "overheadCost"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "laborCost": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "overheadCost": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "businessDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "remark": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 1000
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
                 "additionalProperties": false
               }
             }

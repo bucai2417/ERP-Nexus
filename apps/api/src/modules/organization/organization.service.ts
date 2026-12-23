@@ -1,14 +1,16 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, ilike, or, sql } from 'drizzle-orm';
-import type { OrgUnitCreateInput, OrgUnitUpdateInput } from '@nexus/shared';
+import type { LegalEntityCreateInput, LegalEntityUpdateInput, OrgUnitCreateInput, OrgUnitUpdateInput } from '@nexus/shared';
 import { ERROR_CODES } from '@nexus/shared';
 import type { PageQuery, Paged } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { legalEntity, orgUnit } from '../../db/schema';
+import { journalEntry, legalEntity, orgUnit } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
+import { ensureDefaultAccounts } from '../finance/ledger-posting';
+import { resolveAccessibleLegalEntities } from '../identity/access';
 import { t } from '../../common/i18n';
 
 export interface RequestMeta {
@@ -30,6 +32,101 @@ export class OrganizationService {
     return withTenant(this.database, tenantId, (tx) =>
       tx.select().from(legalEntity).where(eq(legalEntity.tenantId, tenantId)).orderBy(legalEntity.entityCode),
     );
+  }
+
+  /** 当前用户可切换的账套列表：共享账套 + 已授权且启用的法人账套。 */
+  async listAccessibleLegalEntities(tenantId: string, userId: string, currentLegalEntityId: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const books = await resolveAccessibleLegalEntities(tx, tenantId, userId);
+      const items = [
+        { id: null, entityCode: '', entityName: t('org.sharedBook'), baseCurrency: null, shared: true },
+        ...(books?.items ?? []).map((row) => ({ ...row, shared: false })),
+      ];
+      return { currentLegalEntityId, defaultLegalEntityId: books?.defaultEntityId ?? null, items };
+    });
+  }
+
+  async createLegalEntity(
+    tenantId: string,
+    actorId: string,
+    input: LegalEntityCreateInput,
+    meta: RequestMeta,
+  ): Promise<LegalEntityRow> {
+    try {
+      return await withTenant(this.database, tenantId, async (tx) => {
+        const [row] = await tx
+          .insert(legalEntity)
+          .values({
+            tenantId,
+            entityCode: input.entityCode,
+            entityName: input.entityName,
+            baseCurrency: input.baseCurrency,
+            countryCode: input.countryCode,
+          })
+          .returning();
+        // 新法人账套初始化独立科目表
+        await ensureDefaultAccounts(tx, tenantId, row.id);
+        await this.audit.record(tx, {
+          tenantId,
+          userId: actorId,
+          action: 'org.legal_entity.create',
+          resourceType: 'legal_entity',
+          resourceId: row.id,
+          payload: { entityCode: row.entityCode, entityName: row.entityName, baseCurrency: row.baseCurrency },
+          ...meta,
+        });
+        return row;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.legalEntity.codeExists') });
+      }
+      throw err;
+    }
+  }
+
+  async updateLegalEntity(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: LegalEntityUpdateInput,
+    meta: RequestMeta,
+  ): Promise<LegalEntityRow> {
+    try {
+      return await withTenant(this.database, tenantId, async (tx) => {
+        const [current] = await tx.select().from(legalEntity)
+          .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, id))).for('update');
+        if (!current) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.legalEntity.notFound') });
+        if (input.baseCurrency && input.baseCurrency !== current.baseCurrency) {
+          const [posted] = await tx.select({ id: journalEntry.id }).from(journalEntry)
+            .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.legalEntityId, id), eq(journalEntry.status, 'POSTED')))
+            .limit(1);
+          if (posted) throw new BadRequestException({
+            code: ERROR_CODES.VALIDATION_FAILED, message: t('err.legalEntity.currencyLocked'),
+          });
+        }
+        const [row] = await tx
+          .update(legalEntity)
+          .set({ ...input, updatedAt: new Date() })
+          .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, id)))
+          .returning();
+        await this.audit.record(tx, {
+          tenantId,
+          userId: actorId,
+          action: 'org.legal_entity.update',
+          resourceType: 'legal_entity',
+          resourceId: id,
+          payload: { before: { entityName: current.entityName, baseCurrency: current.baseCurrency, status: current.status }, input },
+          ...meta,
+        });
+        return row;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException({ code: ERROR_CODES.CONFLICT_DUPLICATE, message: t('err.legalEntity.codeExists') });
+      }
+      throw err;
+    }
   }
 
   async listOrgUnits(tenantId: string, query: PageQuery): Promise<Paged<OrgUnitRow>> {
@@ -66,6 +163,9 @@ export class OrganizationService {
   ): Promise<OrgUnitRow> {
     if (input.parentId) {
       await this.assertOrgExists(tenantId, input.parentId);
+    }
+    if (input.legalEntityId) {
+      await this.assertLegalEntityInTenant(tenantId, input.legalEntityId);
     }
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
@@ -112,6 +212,9 @@ export class OrganizationService {
       }
       await this.assertOrgExists(tenantId, input.parentId);
     }
+    if (input.legalEntityId) {
+      await this.assertLegalEntityInTenant(tenantId, input.legalEntityId);
+    }
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
         const [row] = await tx
@@ -151,6 +254,19 @@ export class OrganizationService {
     );
     if (!row) {
       throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-parent-organization-does-not-exist') });
+    }
+  }
+
+  private async assertLegalEntityInTenant(tenantId: string, legalEntityId: string): Promise<void> {
+    const [row] = await withTenant(this.database, tenantId, (tx) =>
+      tx
+        .select({ id: legalEntity.id })
+        .from(legalEntity)
+        .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, legalEntityId)))
+        .limit(1),
+    );
+    if (!row) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.legalEntity.notInTenant') });
     }
   }
 }

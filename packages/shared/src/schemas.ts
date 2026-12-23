@@ -23,6 +23,7 @@ export const sessionUserSchema = z.object({
   tenantName: z.string(),
   legalEntityId: z.string().uuid().nullable(),
   legalEntityName: z.string().nullable(),
+  legalEntityIds: z.array(z.string().uuid()).optional(),
   roles: z.array(z.string()),
   permissions: z.array(z.string()),
   orgUnitId: z.string().uuid().nullable().optional(),
@@ -54,6 +55,8 @@ export const userCreateSchema = z.object({
   password: z.string().min(8).max(128),
   roleIds: z.array(z.string().uuid()).default([]),
   orgUnitId: z.string().uuid().nullable().optional(),
+  defaultLegalEntityId: z.string().uuid().nullable().optional(),
+  legalEntityIds: z.array(z.string().uuid()).max(200).optional(),
 });
 
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
@@ -63,9 +66,35 @@ export const userUpdateSchema = z.object({
   accountStatus: z.enum(['ACTIVE', 'DISABLED']).optional(),
   roleIds: z.array(z.string().uuid()).optional(),
   orgUnitId: z.string().uuid().nullable().optional(),
+  defaultLegalEntityId: z.string().uuid().nullable().optional(),
+  legalEntityIds: z.array(z.string().uuid()).max(200).optional(),
 });
 
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
+
+export const legalEntityCreateSchema = z.object({
+  entityCode: z.string().trim().min(1).max(50),
+  entityName: z.string().trim().min(1).max(200),
+  baseCurrency: z.string().trim().regex(/^[A-Z]{3}$/, '本位币须为 3 位大写字母代码').default('CNY'),
+  countryCode: z.string().trim().regex(/^[A-Z]{2}$/, '国家代码须为 2 位大写字母').default('CN'),
+}).strict();
+
+export type LegalEntityCreateInput = z.infer<typeof legalEntityCreateSchema>;
+
+export const legalEntityUpdateSchema = z.object({
+  entityName: z.string().trim().min(1).max(200).optional(),
+  baseCurrency: z.string().trim().regex(/^[A-Z]{3}$/, '本位币须为 3 位大写字母代码').optional(),
+  countryCode: z.string().trim().regex(/^[A-Z]{2}$/, '国家代码须为 2 位大写字母').optional(),
+  status: z.enum(['ACTIVE', 'DISABLED']).optional(),
+}).strict();
+
+export type LegalEntityUpdateInput = z.infer<typeof legalEntityUpdateSchema>;
+
+export const switchLegalEntitySchema = z.object({
+  legalEntityId: z.string().uuid().nullable(),
+}).strict();
+
+export type SwitchLegalEntityInput = z.infer<typeof switchLegalEntitySchema>;
 
 export const workflowConditionSchema = z.object({
   field: z.string().trim().min(1).max(50),
@@ -356,6 +385,8 @@ export const bomLinesReplaceSchema = z.object({
 export type BomLinesReplaceInput = z.infer<typeof bomLinesReplaceSchema>;
 
 export const productionOrderIssueSchema = z.object({
+  /** 本次领料对应的产量基准；缺省为剩余未领数量（计划数量 − 已领基准）。 */
+  quantity: quantityInput.optional().or(z.literal('')),
   businessDate: z.string().date().optional().or(z.literal('')),
   batches: z.array(z.object({
     materialId: z.string().uuid(),
@@ -367,12 +398,24 @@ export type ProductionOrderIssueInput = z.infer<typeof productionOrderIssueSchem
 
 export const productionOrderCompleteSchema = z.object({
   quantity: quantityInput,
+  /** 累计完工不足计划数量时强制结案，剩余成本一并结转。 */
+  final: z.boolean().optional(),
   businessDate: z.string().date().optional().or(z.literal('')),
   batchNo: z.string().trim().max(100).optional().or(z.literal('')),
   expiryDate: z.string().date().optional().or(z.literal('')),
   remark: z.string().max(1000).optional().or(z.literal('')),
 }).strict();
 export type ProductionOrderCompleteInput = z.infer<typeof productionOrderCompleteSchema>;
+
+export const productionOrderCostSchema = z.object({
+  laborCost: decimalString.optional().or(z.literal('')),
+  overheadCost: decimalString.optional().or(z.literal('')),
+  businessDate: z.string().date().optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+}).strict().refine((v) => /[1-9]/.test(v.laborCost ?? '') || /[1-9]/.test(v.overheadCost ?? ''), {
+  message: '人工成本与制造费用至少填写一项大于 0 的金额',
+});
+export type ProductionOrderCostInput = z.infer<typeof productionOrderCostSchema>;
 
 const financeAmountSchema = decimalString.refine((v) => /[1-9]/.test(v), '金额必须大于 0');
 
@@ -614,6 +657,13 @@ export const journalReverseSchema = z.object({
   reason: z.string().trim().min(1, '请填写冲销原因').max(500),
 }).strict();
 export type JournalReverseInput = z.infer<typeof journalReverseSchema>;
+
+export const assetDisposalSchema = z.object({
+  disposalDate: z.string().date(),
+  disposalAmount: decimalString.default('0'),
+  reason: z.string().trim().min(1, '请填写处置原因').max(500),
+}).strict();
+export type AssetDisposalInput = z.infer<typeof assetDisposalSchema>;
 
 export const ledgerAccountCreateSchema = z.object({
   accountCode: z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9.-]+$/, '科目编码格式不正确'),

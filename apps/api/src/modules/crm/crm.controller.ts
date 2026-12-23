@@ -17,6 +17,6 @@ export class CrmController {
     return this.crmService.convertLead(req.session!.tenantId, req.session!.userId, id, {
       requestId: req.id,
       clientIp: req.ip,
-    });
+    }, req.session!.legalEntityId ?? null);
   }
 }

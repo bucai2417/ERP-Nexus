@@ -14,6 +14,7 @@ import { ChangeLogService } from '../platform/change-log.service';
 import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
 import { t } from '../../common/i18n';
+import { legalEntityCond } from '../../common/books';
 
 export interface PurchaseRequestMeta {
   requestId?: string | null;
@@ -47,7 +48,7 @@ export class PurchaseOrderService {
     private readonly changeLog?: ChangeLogService,
   ) {}
 
-  async listPurchaseOrders(tenantId: string, query: PurchaseOrderQuery, actor?: { userId: string; orgUnitId?: string | null }) {
+  async listPurchaseOrders(tenantId: string, query: PurchaseOrderQuery, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [eq(purchaseOrder.tenantId, tenantId)];
       if (query.status && query.status !== 'ALL') conditions.push(eq(purchaseOrder.status, query.status));
@@ -59,6 +60,7 @@ export class PurchaseOrderService {
           )!,
         );
       }
+      if (actor?.legalEntityId !== undefined) conditions.push(legalEntityCond(purchaseOrder.legalEntityId, actor.legalEntityId)!);
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         const scopeCond = createdByScopeCondition(purchaseOrder.createdBy, tenantId, scope);
@@ -88,9 +90,12 @@ export class PurchaseOrderService {
     });
   }
 
-  async getPurchaseOrder(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null }) {
+  async getPurchaseOrder(tenantId: string, id: string, actor?: { userId: string; orgUnitId?: string | null; legalEntityId?: string | null }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const detail = await this.loadDetail(tx, tenantId, id);
+      if (actor?.legalEntityId !== undefined && (detail.legalEntityId ?? null) !== actor.legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
+      }
       if (actor) {
         const scope = await resolveDataScope(tx, tenantId, actor.userId, actor.orgUnitId ?? null);
         if (!(await canAccessOwner(tx, tenantId, scope, detail.createdBy ?? null))) {
@@ -152,10 +157,13 @@ export class PurchaseOrderService {
 
   async updateDraft(
     tenantId: string, actorId: string, id: string, input: PurchaseOrderUpdateInput,
-    orgUnitId: string | null, meta: PurchaseRequestMeta,
+    orgUnitId: string | null, meta: PurchaseRequestMeta, legalEntityId?: string | null,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
       const header = await this.loadHeader(tx, tenantId, id, true);
+      if (legalEntityId !== undefined && (header.legalEntityId ?? null) !== legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
+      }
       const scope = await resolveDataScope(tx, tenantId, actorId, orgUnitId);
       if (!(await canAccessOwner(tx, tenantId, scope, header.createdBy))) {
         throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
@@ -199,22 +207,22 @@ export class PurchaseOrderService {
     });
   }
 
-  async submitPurchaseOrder(tenantId: string, actorId: string, id: string, meta: PurchaseRequestMeta) {
-    return this.transition(tenantId, actorId, id, 'submit', meta);
+  async submitPurchaseOrder(tenantId: string, actorId: string, id: string, meta: PurchaseRequestMeta, legalEntityId?: string | null) {
+    return this.transition(tenantId, actorId, id, 'submit', meta, legalEntityId);
   }
 
-  async cancelPurchaseOrder(tenantId: string, actorId: string, id: string, meta: PurchaseRequestMeta) {
-    return this.transition(tenantId, actorId, id, 'cancel', meta);
+  async cancelPurchaseOrder(tenantId: string, actorId: string, id: string, meta: PurchaseRequestMeta, legalEntityId?: string | null) {
+    return this.transition(tenantId, actorId, id, 'cancel', meta, legalEntityId);
   }
 
-  async batchAction(tenantId: string, actorId: string, input: OrderBatchActionInput, meta: PurchaseRequestMeta) {
+  async batchAction(tenantId: string, actorId: string, input: OrderBatchActionInput, meta: PurchaseRequestMeta, legalEntityId?: string | null) {
     type BatchItem = { id: string; ok: boolean; documentNo?: string; status?: string; message?: string };
     const items: BatchItem[] = [];
     for (const id of input.ids) {
       try {
         const order = input.action === 'submit'
-          ? await this.submitPurchaseOrder(tenantId, actorId, id, meta)
-          : await this.cancelPurchaseOrder(tenantId, actorId, id, meta);
+          ? await this.submitPurchaseOrder(tenantId, actorId, id, meta, legalEntityId)
+          : await this.cancelPurchaseOrder(tenantId, actorId, id, meta, legalEntityId);
         items.push({ id, ok: true, documentNo: order.documentNo, status: order.status });
       } catch (error) {
         const response = error instanceof HttpException ? error.getResponse() : null;
@@ -234,9 +242,13 @@ export class PurchaseOrderService {
     id: string,
     action: 'submit' | 'cancel',
     meta: PurchaseRequestMeta,
+    legalEntityId?: string | null,
   ) {
     return withTenant(this.database, tenantId, async (tx) => {
       const order = await this.loadHeader(tx, tenantId, id, true);
+      if (legalEntityId !== undefined && (order.legalEntityId ?? null) !== legalEntityId) {
+        throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-purchase-order-does-not-exist') });
+      }
       if (order.status !== 'DRAFT') {
         throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.only-a-draft-purchase-order-can-be-submitted-o') });
       }

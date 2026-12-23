@@ -201,7 +201,7 @@ describe('制造执行：BOM 物料明细、生产领料与完工入库', () => 
   });
 
   it('完工入库：仅生产中工单可入库，产成品入库、重复入库被拒，完工后不可改数量', async () => {
-    const done = await service.completeProductionOrder(tenantA, actorId, orderId, { quantity: '9.5', businessDate: '2026-12-21' }, {});
+    const done = await service.completeProductionOrder(tenantA, actorId, orderId, { quantity: '9.5', final: true, businessDate: '2026-12-21' }, {});
     expect(done.order).toMatchObject({ status: 'COMPLETED', completedQty: '9.500000' });
     const balances = await inventory.listBalances(tenantA, { page: 1, size: 50 });
     expect(balances.items.find((b) => b.materialId === productId)?.qty).toBe('9.500000');

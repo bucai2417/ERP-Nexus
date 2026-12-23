@@ -8,6 +8,7 @@ export interface SessionData {
   tenantName: string;
   legalEntityId: string | null;
   legalEntityName: string | null;
+  legalEntityIds?: string[];
   roles: string[];
   permissions: string[];
   orgUnitId?: string | null;

@@ -20,7 +20,7 @@ export function SettingsPage() {
   const { data } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
   const permissions = new Set(data?.user.permissions ?? []);
 
-  const canViewOrg = permissions.has(PERMISSIONS.PLATFORM_ORG_VIEW);
+  const canViewOrg = permissions.has(PERMISSIONS.PLATFORM_ORG_VIEW) || permissions.has(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE);
   const canManageUsers = permissions.has(PERMISSIONS.IDENTITY_USER_MANAGE);
   const canManageRoles = permissions.has(PERMISSIONS.IDENTITY_ROLE_MANAGE);
   const canViewAudit = permissions.has(PERMISSIONS.SYSTEM_AUDIT_VIEW);

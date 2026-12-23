@@ -6,6 +6,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { t } from '../../common/i18n';
+import { legalEntityCond } from '../../common/books';
 
 export interface CrmRequestMeta {
   requestId?: string | null;
@@ -20,12 +21,12 @@ export class CrmService {
   ) {}
 
   /** 线索转化客户：创建客户主数据并把线索标记为已转化，保留来源链（convertedCustomerId）。 */
-  async convertLead(tenantId: string, actorId: string, leadId: string, meta: CrmRequestMeta) {
+  async convertLead(tenantId: string, actorId: string, leadId: string, meta: CrmRequestMeta, legalEntityId?: string | null) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [lead] = await tx
         .select()
         .from(crmLead)
-        .where(and(eq(crmLead.tenantId, tenantId), eq(crmLead.id, leadId)))
+        .where(and(eq(crmLead.tenantId, tenantId), legalEntityCond(crmLead.legalEntityId, legalEntityId), eq(crmLead.id, leadId)))
         .for('update');
       if (!lead) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-lead-does-not-exist') });
       if (lead.convertedCustomerId) {

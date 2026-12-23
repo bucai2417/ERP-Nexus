@@ -40,6 +40,9 @@ export const API_PATHS = {
   "/api/v1/auth/me": [
     "GET"
   ],
+  "/api/v1/auth/switch-legal-entity": [
+    "POST"
+  ],
   "/api/v1/auth/change-password": [
     "POST"
   ],
@@ -78,7 +81,14 @@ export const API_PATHS = {
     "DELETE"
   ],
   "/api/v1/org/legal-entities": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/org/accessible-legal-entities": [
     "GET"
+  ],
+  "/api/v1/org/legal-entities/{id}": [
+    "PATCH"
   ],
   "/api/v1/org/units": [
     "GET",
@@ -343,9 +353,13 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/finance/journal-entries/{id}": [
-    "GET"
+    "GET",
+    "DELETE"
   ],
   "/api/v1/finance/journal-entries/{id}/reverse": [
+    "POST"
+  ],
+  "/api/v1/finance/journal-entries/{id}/post": [
     "POST"
   ],
   "/api/v1/finance/trial-balance": [
@@ -357,6 +371,9 @@ export const API_PATHS = {
   "/api/v1/finance/reports/income-statement": [
     "GET"
   ],
+  "/api/v1/finance/reports/cash-flow": [
+    "GET"
+  ],
   "/api/v1/finance/periods": [
     "GET"
   ],
@@ -364,6 +381,21 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/finance/periods/{period}/reopen": [
+    "POST"
+  ],
+  "/api/v1/finance/periods/{period}/carry-forward": [
+    "POST"
+  ],
+  "/api/v1/finance/periods/{period}/carry-forward/reverse": [
+    "POST"
+  ],
+  "/api/v1/finance/years/{year}": [
+    "GET"
+  ],
+  "/api/v1/finance/years/{year}/close": [
+    "POST"
+  ],
+  "/api/v1/finance/years/{year}/close/reverse": [
     "POST"
   ],
   "/api/v1/purchase/orders/{id}/receipts": [
@@ -390,6 +422,12 @@ export const API_PATHS = {
   "/api/v1/extended/assets/depreciation": [
     "GET"
   ],
+  "/api/v1/extended/assets/depreciation/post": [
+    "POST"
+  ],
+  "/api/v1/extended/assets/{id}/dispose": [
+    "POST"
+  ],
   "/api/v1/extended/boms/{id}/lines": [
     "GET",
     "PUT"
@@ -401,6 +439,9 @@ export const API_PATHS = {
     "POST"
   ],
   "/api/v1/extended/production-orders/{id}/complete": [
+    "POST"
+  ],
+  "/api/v1/extended/production-orders/{id}/cost": [
     "POST"
   ],
   "/api/v1/extended/{entity}": [

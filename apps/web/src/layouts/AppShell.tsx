@@ -28,7 +28,7 @@ import {
   ToolOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Button, Dropdown, Layout, Menu, Tooltip } from 'antd';
+import { App, Avatar, Button, Dropdown, Layout, Menu, Select, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PERMISSIONS } from '@nexus/shared';
@@ -36,7 +36,7 @@ import { ChangePassword } from '../components/ChangePassword';
 import { CommandPalette, type PalettePage } from '../components/CommandPalette';
 import { MfaModal } from '../components/MfaModal';
 import { useI18n } from '../i18n';
-import { authApi } from '../services/api';
+import { ApiError, authApi, orgApi } from '../services/api';
 import { NotificationBell } from './NotificationBell';
 
 const { Sider, Header, Content } = Layout;
@@ -226,6 +226,7 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
 
 export function AppShell() {
   const { t, locale, setLocale } = useI18n();
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -235,6 +236,11 @@ export function AppShell() {
   const [mfaOpen, setMfaOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const books = useQuery({
+    queryKey: ['org', 'accessible-legal-entities'],
+    queryFn: orgApi.accessibleLegalEntities,
+    enabled: Boolean(data?.user),
+  });
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -268,10 +274,28 @@ export function AppShell() {
     },
   });
 
+  const switchBook = useMutation({
+    mutationFn: (legalEntityId: string | null) => authApi.switchLegalEntity(legalEntityId),
+    onSuccess: async () => {
+      // 账套变更后必须清空全部业务查询缓存，避免上一账套数据残留；随后重取会话与可切换账套列表
+      queryClient.clear();
+      await Promise.all([
+        queryClient.fetchQuery({ queryKey: ['me'], queryFn: authApi.me }),
+        queryClient.fetchQuery({ queryKey: ['org', 'accessible-legal-entities'], queryFn: orgApi.accessibleLegalEntities }),
+      ]);
+      message.success(t('books.switchSuccess'));
+    },
+    onError: (err) => {
+      message.error(err instanceof ApiError ? err.message : t('books.switchFailed'));
+      void queryClient.invalidateQueries({ queryKey: ['org', 'accessible-legal-entities'] });
+    },
+  });
+
   const user = data?.user;
   const permissions = new Set(user?.permissions ?? []);
   const canAccessSettings =
     permissions.has(PERMISSIONS.PLATFORM_ORG_VIEW) ||
+    permissions.has(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE) ||
     permissions.has(PERMISSIONS.IDENTITY_USER_MANAGE) ||
     permissions.has(PERMISSIONS.IDENTITY_ROLE_MANAGE) ||
     permissions.has(PERMISSIONS.NOTIFICATION_CHANNEL_MANAGE) ||
@@ -381,10 +405,28 @@ export function AppShell() {
             <Tooltip title={tenantLabel}>
               <span className="nx-tenant-pill">
                 <span className="nx-tenant-dot" />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenantLabel}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.tenantName}</span>
               </span>
             </Tooltip>
           )}
+
+          <Tooltip title={t('books.switchLabel')}>
+            <Select
+              size="small"
+              value={user?.legalEntityId ?? ''}
+              loading={books.isLoading || switchBook.isPending}
+              onChange={(value: string) => switchBook.mutate(value === '' ? null : value)}
+              options={(books.data?.items ?? [
+                { id: null, entityCode: '', entityName: t('books.shared'), baseCurrency: null, shared: true },
+              ]).map((item) => ({
+                value: item.id ?? '',
+                label: item.shared ? t('books.shared') : `${item.entityCode} · ${item.entityName}`,
+              }))}
+              style={{ minWidth: 190, maxWidth: 260 }}
+              popupMatchSelectWidth={false}
+              aria-label={t('books.switchLabel')}
+            />
+          </Tooltip>
 
           {permissions.has(PERMISSIONS.AI_ASSISTANT_USE) && (
             <Button

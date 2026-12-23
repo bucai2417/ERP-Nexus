@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, 
 import type { Database } from '../../db/client';
 import { withTenant } from '../../db/tenant-tx';
 import { DATABASE } from '../platform/database.token';
-import { resolvePermissions } from './access';
+import { isSessionLegalEntityAllowed, resolveAccessibleLegalEntities, resolvePermissions } from './access';
 import { Reflector } from '@nestjs/core';
 import { ERROR_CODES, SESSION_COOKIE } from '@nexus/shared';
 import type { FastifyRequest } from 'fastify';
@@ -34,17 +34,26 @@ export class SessionGuard implements CanActivate {
     if (!session) {
       throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
     }
-    const access = await withTenant(this.database, session.tenantId, tx => resolvePermissions(tx, session.tenantId, session.userId));
-    if (!access || access.legalEntityId !== session.legalEntityId) {
+    const { access, books } = await withTenant(this.database, session.tenantId, async (tx) => ({
+      access: await resolvePermissions(tx, session.tenantId, session.userId),
+      books: await resolveAccessibleLegalEntities(tx, session.tenantId, session.userId),
+    }));
+    if (!access || !isSessionLegalEntityAllowed(books, session.legalEntityId)) {
       await sessionStore.del(sid);
       throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.your-membership-status-changed-please-sign-in-') });
     }
-    const { credentialVersion, ...publicAccess } = access;
+    const { credentialVersion, legalEntityId: _defaultEntityId, ...publicAccess } = access;
     if (session.credentialVersion !== credentialVersion) {
       await sessionStore.del(sid);
       throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.the-password-changed-please-sign-in-again') });
     }
-    req.session = { ...session, ...publicAccess };
+    req.session = {
+      ...session,
+      ...publicAccess,
+      legalEntityId: session.legalEntityId,
+      legalEntityName: session.legalEntityId ? (books?.items.find((b) => b.id === session.legalEntityId)?.entityName ?? null) : null,
+      legalEntityIds: books?.ids ?? [],
+    };
     delete req.session.credentialVersion;
     // 初始/默认密码未修改前，只允许查看会话、退出与修改密码本身
     if (access.mustChangePassword) {

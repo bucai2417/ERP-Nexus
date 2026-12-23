@@ -1,12 +1,13 @@
 import { BadRequestException, Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ERROR_CODES, SESSION_COOKIE, changePasswordSchema, loginSchema, mfaCodeSchema, type SessionUser } from '@nexus/shared';
+import { ERROR_CODES, SESSION_COOKIE, changePasswordSchema, loginSchema, mfaCodeSchema, switchLegalEntitySchema, type SessionUser } from '@nexus/shared';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../../common/public.decorator';
 import { sessionStore } from '../../common/session-store';
 import { parseOrThrow } from '../../common/zod';
 import { sessionTtlSeconds } from '../../config';
 import { sessionCookieOptions } from '../../common/session-cookie';
+import { t } from '../../common/i18n';
 import type { AuthenticatedRequest } from './session.guard';
 import { AuthService } from './auth.service';
 
@@ -57,6 +58,23 @@ export class AuthController {
   @Get('me')
   me(@Req() req: AuthenticatedRequest): { user: SessionUser } {
     return { user: req.session! };
+  }
+
+  @Post('switch-legal-entity')
+  async switchLegalEntity(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ): Promise<{ user: SessionUser }> {
+    const input = parseOrThrow(switchLegalEntitySchema, body);
+    const sid = req.cookies?.[SESSION_COOKIE];
+    if (!sid) {
+      throw new BadRequestException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
+    }
+    const user = await this.authService.switchLegalEntity(sid, req.session!.tenantId, req.session!.userId, input.legalEntityId, {
+      requestId: req.id,
+      clientIp: req.ip,
+    });
+    return { user: user as unknown as SessionUser };
   }
 
   @Post('change-password')
