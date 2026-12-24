@@ -431,6 +431,11 @@ register('post extended/production-orders/{id}/cost', z.object({
   order: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str,
   laborCost: str, overheadCost: str,
 }), shared.productionOrderCostSchema);
+register('post extended/inspections/{id}/dispose', z.object({
+  inspection: z.record(z.string(), z.unknown()),
+  qualifiedQty: str, rejectedQty: str, stockInQty: str, unitCost: str, inventoryAmount: str,
+  transactionId: nullable, entryId: nullable, voucherNo: str,
+}), shared.inspectionDispositionSchema);
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
 register('patch extended/{entity}/{id}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));

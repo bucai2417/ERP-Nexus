@@ -5,6 +5,7 @@ import {
   accountingPeriodSchema,
   assetDisposalSchema,
   bomLinesReplaceSchema,
+  inspectionDispositionSchema,
   productionOrderCompleteSchema,
   productionOrderCostSchema,
   productionOrderIssueSchema,
@@ -132,6 +133,19 @@ export class ExtendedController {
       req.session!.userId,
       id,
       parseOrThrow(productionOrderCostSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('inspections/:id/dispose')
+  disposeInspection(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('inspections', 'manage'), PERMISSIONS.INVENTORY_STOCK_MANAGE]);
+    return this.extendedService.disposeInspection(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(inspectionDispositionSchema, body),
       { requestId: req.id, clientIp: req.ip },
       req.session!.legalEntityId ?? null,
     );

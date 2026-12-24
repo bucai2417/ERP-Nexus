@@ -444,6 +444,9 @@ export const API_PATHS = {
   "/api/v1/extended/production-orders/{id}/cost": [
     "POST"
   ],
+  "/api/v1/extended/inspections/{id}/dispose": [
+    "POST"
+  ],
   "/api/v1/extended/{entity}": [
     "GET",
     "POST"

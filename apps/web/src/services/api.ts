@@ -1586,6 +1586,18 @@ export interface ProductionIssuePreview {
   lines: ProductionIssuePreviewLine[];
 }
 
+export interface InspectionDispositionResult {
+  inspection: Record<string, unknown>;
+  qualifiedQty: string;
+  rejectedQty: string;
+  stockInQty: string;
+  unitCost: string;
+  inventoryAmount: string;
+  transactionId: string | null;
+  entryId: string | null;
+  voucherNo: string;
+}
+
 export const extendedApi = {
   list: (entity: string, params: { page?: number; size?: number; keyword?: string; status?: string }) =>
     apiFetch<PagedResult<Record<string, unknown>>>(`/extended/${entity}${qs(params)}`),
@@ -1622,6 +1634,11 @@ export const extendedApi = {
     }),
   recordProductionCost: (id: string, body: { laborCost?: string; overheadCost?: string; businessDate?: string; remark?: string }) =>
     apiFetch<{ order: Record<string, unknown>; entryId: string; voucherNo: string; laborCost: string; overheadCost: string }>(`/extended/production-orders/${id}/cost`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  disposeInspection: (id: string, body: { dispositionDate?: string; unitCost?: string; remark?: string }) =>
+    apiFetch<InspectionDispositionResult>(`/extended/inspections/${id}/dispose`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),

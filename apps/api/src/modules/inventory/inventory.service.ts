@@ -8,7 +8,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { inventoryBalance, inventoryBatch, inventoryTransaction, material, stockCount, stockCountLine, stockTransfer, stockTransferLine, warehouse, customer, deliveryOrder, goodsReceipt, purchaseOrder, purchaseReturn, salesOrder, salesReturn, supplier } from '../../db/schema';
+import { inventoryBalance, inventoryBatch, inventoryTransaction, material, qualityInspection, stockCount, stockCountLine, stockTransfer, stockTransferLine, warehouse, customer, deliveryOrder, goodsReceipt, purchaseOrder, purchaseReturn, salesOrder, salesReturn, supplier } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -322,6 +322,14 @@ export class InventoryService {
           .where(and(eq(stockCount.tenantId, tenantId), inArray(stockCount.id, countIds)));
         for (const r of rows) refs.set(`STOCK_COUNT:${r.id}`, { sourceNo: r.sourceNo, orderId: null, orderNo: null, partyName: null });
       }
+      const inspectionIds = sourceIds('QUALITY_INSPECTION');
+      if (inspectionIds.length) {
+        const rows = await tx
+          .select({ id: qualityInspection.id, sourceNo: qualityInspection.inspectionNo })
+          .from(qualityInspection)
+          .where(and(eq(qualityInspection.tenantId, tenantId), inArray(qualityInspection.id, inspectionIds)));
+        for (const r of rows) refs.set(`QUALITY_INSPECTION:${r.id}`, { sourceNo: r.sourceNo, orderId: null, orderNo: null, partyName: null });
+      }
 
       const stock = await tx
         .select({
@@ -494,7 +502,8 @@ export class InventoryService {
         (input.businessType === 'SALES_RETURN' && input.direction !== 'IN') ||
         (input.businessType === 'PURCHASE_RETURN' && input.direction !== 'OUT') ||
         (input.businessType === 'PRODUCTION_ISSUE' && input.direction !== 'OUT') ||
-        (input.businessType === 'PRODUCTION_IN' && input.direction !== 'IN')) {
+        (input.businessType === 'PRODUCTION_IN' && input.direction !== 'IN') ||
+        (input.businessType === 'QUALITY_IN' && input.direction !== 'IN')) {
       throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-stock-direction-does-not-match-the-busines') });
     }
       const [wh] = await tx

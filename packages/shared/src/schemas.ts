@@ -349,7 +349,7 @@ export const inventoryMovementSchema = z.object({
   direction: z.enum(['IN', 'OUT']),
   quantity: quantityInput,
   unitCost: decimalString.optional(),
-  businessType: z.enum(['PURCHASE_IN', 'SALES_OUT', 'SALES_RETURN', 'PURCHASE_RETURN', 'ADJUSTMENT', 'OPENING', 'OTHER', 'PRODUCTION_ISSUE', 'PRODUCTION_IN']).optional(),
+  businessType: z.enum(['PURCHASE_IN', 'SALES_OUT', 'SALES_RETURN', 'PURCHASE_RETURN', 'ADJUSTMENT', 'OPENING', 'OTHER', 'PRODUCTION_ISSUE', 'PRODUCTION_IN', 'QUALITY_IN']).optional(),
   businessDate: z.string().date().optional(),
   batchNo: z.string().trim().max(100).optional().or(z.literal('')),
   expiryDate: z.string().date().optional().or(z.literal('')),
@@ -416,6 +416,13 @@ export const productionOrderCostSchema = z.object({
   message: '人工成本与制造费用至少填写一项大于 0 的金额',
 });
 export type ProductionOrderCostInput = z.infer<typeof productionOrderCostSchema>;
+
+export const inspectionDispositionSchema = z.object({
+  dispositionDate: z.string().date().optional().or(z.literal('')),
+  unitCost: decimalString.optional().or(z.literal('')),
+  remark: z.string().max(1000).optional().or(z.literal('')),
+}).strict();
+export type InspectionDispositionInput = z.infer<typeof inspectionDispositionSchema>;
 
 const financeAmountSchema = decimalString.refine((v) => /[1-9]/.test(v), '金额必须大于 0');
 

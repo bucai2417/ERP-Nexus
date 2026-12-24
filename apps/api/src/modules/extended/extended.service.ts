@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { BomLinesReplaceInput, ProductionOrderCompleteInput, ProductionOrderIssueInput } from '@nexus/shared';
+import type { BomLinesReplaceInput, InspectionDispositionInput, ProductionOrderCompleteInput, ProductionOrderIssueInput } from '@nexus/shared';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { PageQuery } from '../../common/pagination';
@@ -30,6 +30,7 @@ import {
 import { withTenant } from '../../db/tenant-tx';
 import { InventoryService } from '../inventory/inventory.service';
 import {
+  ACCOUNTS_PAYABLE_CODE,
   ACCUMULATED_DEPRECIATION_CODE,
   ASSET_CLEARING_CODE,
   ASSET_DISPOSAL_SOURCE,
@@ -43,6 +44,7 @@ import {
   PAYROLL_PAYABLE_CODE,
   PRODUCTION_COST_CODE,
   PRODUCTION_COST_SOURCE,
+  QUALITY_INSPECTION_SOURCE,
   RAW_MATERIAL_CODE,
   postAutoJournal,
   type AutoJournalLine,
@@ -197,8 +199,9 @@ export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
     key: 'inspections', permission: 'quality', table: qualityInspection, codeField: 'inspectionNo',
     keywordFields: ['inspectionNo', 'materialName', 'batchNo'],
     fields: [
-      s('inspectionNo', true, 50), e('inspectionType', ['IQC', 'FQC', 'OQC'], 'IQC'), s('materialName', false, 200),
-      s('batchNo', false, 100), dec('quantity'), dec('qualifiedQty'),
+      s('inspectionNo', true, 50), e('inspectionType', ['IQC', 'FQC', 'OQC'], 'IQC'),
+      uid('materialId'), s('materialName', false, 200), uid('warehouseId'), s('batchNo', false, 100),
+      dec('quantity'), dec('qualifiedQty'),
       e('result', ['PENDING', 'PASS', 'FAIL', 'CONCESSION'], 'PENDING'), s('inspectorName', false, 100),
       dt('inspectedDate'), s('remark', false, 1000),
     ],
@@ -708,7 +711,7 @@ export class ExtendedService {
         const map = new Map(valueRows.map((v) => [v.objectId, v.values ?? {}]));
         for (const item of items) item.customValues = map.get(String(item.id)) ?? {};
       }
-      if (def.key === 'production-orders' && items.length) {
+      if ((def.key === 'production-orders' || def.key === 'inspections') && items.length) {
         const materialIds = [...new Set(items.map((r) => (r.materialId ? String(r.materialId) : '')).filter(Boolean))];
         const warehouseIds = [...new Set(items.map((r) => (r.warehouseId ? String(r.warehouseId) : '')).filter(Boolean))];
         const mats = materialIds.length
@@ -729,7 +732,7 @@ export class ExtendedService {
           const m = item.materialId ? matMap.get(String(item.materialId)) : undefined;
           const w = item.warehouseId ? whMap.get(String(item.warehouseId)) : undefined;
           item.materialCode = m?.materialCode ?? null;
-          item.materialName = m?.materialName ?? null;
+          if (def.key === 'production-orders') item.materialName = m?.materialName ?? null;
           item.materialTrackingType = m?.trackingType ?? null;
           item.warehouseCode = w?.warehouseCode ?? null;
           item.warehouseName = w?.warehouseName ?? null;
@@ -769,6 +772,10 @@ export class ExtendedService {
       return await withTenant(this.database, tenantId, async (tx) => {
         if (def.key === 'production-orders') await this.validateProductionOrderRefs(tx, tenantId, values);
         if (def.key === 'assets') this.validateAssetValues(values);
+        if (def.key === 'inspections') {
+          await this.validateInspectionRefs(tx, tenantId, values);
+          this.validateInspectionQuantities(values);
+        }
         const inserted = (await tx.insert(def.table)
           .values({ ...values, tenantId, ...(legalEntityId !== undefined ? { legalEntityId: legalEntityId ?? null } : {}) })
           .returning()) as Record<string, any>[];
@@ -853,6 +860,34 @@ export class ExtendedService {
           });
         }
       }
+      if (def.key === 'inspections') {
+        const [current] = await tx
+          .select()
+          .from(qualityInspection)
+          .where(and(eq(qualityInspection.tenantId, tenantId), legalEntityCond(qualityInspection.legalEntityId, legalEntityId), eq(qualityInspection.id, id)))
+          .for('update');
+        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
+        if (current.postedAt) {
+          const changed = Object.entries(values).some(([key, value]) => {
+            if (key === 'remark') return false;
+            const prev = (current as Record<string, unknown>)[key];
+            if ((value === null || value === undefined) && (prev === null || prev === undefined)) return false;
+            if (value === null || value === undefined || prev === null || prev === undefined) return true;
+            const sa = String(value).trim();
+            const sb = String(prev).trim();
+            if (sa === sb) return false;
+            return !(/^-?\d+(?:\.\d+)?$/.test(sa) && /^-?\d+(?:\.\d+)?$/.test(sb) && new Decimal(sa).eq(new Decimal(sb)));
+          });
+          if (changed) {
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.disposedReadOnly') });
+          }
+        }
+        await this.validateInspectionRefs(tx, tenantId, values);
+        this.validateInspectionQuantities({
+          quantity: values.quantity ?? current.quantity,
+          qualifiedQty: values.qualifiedQty ?? current.qualifiedQty,
+        });
+      }
       const updated = (await tx
         .update(def.table)
         .set({ ...values, updatedAt: new Date() })
@@ -878,6 +913,36 @@ export class ExtendedService {
     if (values.residualValue === undefined || values.originalValue === undefined) return;
     if (new Decimal(String(values.residualValue)).gte(new Decimal(String(values.originalValue)))) {
       throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.residualExceedsOriginal') });
+    }
+  }
+
+  private validateInspectionQuantities(values: Record<string, unknown>) {
+    if (values.quantity === undefined && values.qualifiedQty === undefined) return;
+    const quantity = new Decimal(String(values.quantity ?? '0'));
+    const qualified = new Decimal(String(values.qualifiedQty ?? '0'));
+    if (qualified.gt(quantity)) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.qualifiedExceedsQuantity') });
+    }
+  }
+
+  private async validateInspectionRefs(tx: Database, tenantId: string, values: Record<string, unknown>) {
+    if (values.materialId !== undefined) {
+      const [mat] = await tx
+        .select()
+        .from(material)
+        .where(and(eq(material.tenantId, tenantId), eq(material.id, String(values.materialId))));
+      if (!mat || mat.status !== 'ACTIVE' || mat.materialType === 'SERVICE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.materialInvalid') });
+      }
+    }
+    if (values.warehouseId !== undefined) {
+      const [wh] = await tx
+        .select()
+        .from(warehouse)
+        .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, String(values.warehouseId))));
+      if (!wh || wh.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.warehouseInvalid') });
+      }
     }
   }
 
@@ -1453,6 +1518,164 @@ export class ExtendedService {
         voucherNo: entry?.voucherNo ?? '',
         laborCost: totalLabor.toFixed(6),
         overheadCost: totalOverhead.toFixed(6),
+      };
+    });
+  }
+
+  /**
+   * 质检处置：PASS / CONCESSION 按合格数量办理质检入库并生成暂估应付凭证，
+   * 不合格数量不入库；FAIL 整批不入库，仅关闭质检单。每张质检单只能处置一次。
+   */
+  async disposeInspection(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: InspectionDispositionInput,
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [inspection] = await tx
+        .select()
+        .from(qualityInspection)
+        .where(and(
+          eq(qualityInspection.tenantId, tenantId),
+          legalEntityCond(qualityInspection.legalEntityId, legalEntityId),
+          eq(qualityInspection.id, id),
+        ))
+        .for('update');
+      if (!inspection) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.inspection.notFound') });
+      if (inspection.postedAt) {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.inspection.alreadyDisposed', { no: inspection.inspectionNo }) });
+      }
+      if (inspection.result === 'PENDING') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.pendingResult') });
+      }
+      const materialId = inspection.materialId;
+      const warehouseId = inspection.warehouseId;
+      if (!materialId) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.materialRequired') });
+      }
+      if (!warehouseId) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.warehouseRequired') });
+      }
+      const [mat] = await tx.select().from(material)
+        .where(and(eq(material.tenantId, tenantId), eq(material.id, materialId)));
+      if (!mat || mat.status !== 'ACTIVE' || mat.materialType === 'SERVICE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.materialInvalid') });
+      }
+      const [wh] = await tx.select().from(warehouse)
+        .where(and(eq(warehouse.tenantId, tenantId), eq(warehouse.id, warehouseId)));
+      if (!wh || wh.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.warehouseInvalid') });
+      }
+      const quantity = new Decimal(inspection.quantity);
+      const qualified = new Decimal(inspection.qualifiedQty);
+      if (qualified.gt(quantity)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.qualifiedExceedsQuantity') });
+      }
+      const failed = inspection.result === 'FAIL';
+      if (failed && qualified.gt(0)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.failNoQualified') });
+      }
+      if (!failed && qualified.lte(0)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.inspection.passRequiresQualified') });
+      }
+      const stockInQty = failed ? new Decimal(0) : qualified;
+      const rejectedQty = quantity.minus(qualified);
+      const businessDate = input.dispositionDate || inspection.inspectedDate || new Date().toISOString().slice(0, 10);
+      const unitCost = new Decimal(input.unitCost || (stockInQty.gt(0) ? mat.standardPrice : '0'))
+        .toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
+      const inventoryAmount = stockInQty.mul(unitCost).toDecimalPlaces(6, Decimal.ROUND_HALF_UP);
+      let transactionId: string | null = null;
+      let entryId: string | null = null;
+      if (stockInQty.gt(0)) {
+        const moved = await this.inventory.postMovementInTx(
+          tx,
+          tenantId,
+          actorId,
+          {
+            warehouseId,
+            materialId,
+            direction: 'IN',
+            quantity: stockInQty.toFixed(6),
+            businessType: 'QUALITY_IN',
+            unitCost: unitCost.toFixed(6),
+            businessDate,
+            batchNo: inspection.batchNo ?? undefined,
+            sourceType: QUALITY_INSPECTION_SOURCE,
+            sourceId: inspection.id,
+            remark: input.remark?.trim() || `质检入库 ${inspection.inspectionNo}`,
+          },
+          meta,
+        );
+        transactionId = moved.transaction.id;
+        if (inventoryAmount.gt(0)) {
+          const inventoryAccount = mat.materialType === 'FINISHED' ? FINISHED_GOODS_CODE : RAW_MATERIAL_CODE;
+          entryId = await postAutoJournal(tx, tenantId, inspection.legalEntityId ?? null, {
+            voucherDate: businessDate,
+            description: `质检入库 ${inspection.inspectionNo}`,
+            sourceType: QUALITY_INSPECTION_SOURCE,
+            sourceId: inspection.id,
+            sourceNo: inspection.inspectionNo,
+            createdBy: actorId,
+            lines: [
+              { accountCode: inventoryAccount, summary: `质检入库 ${inspection.inspectionNo}`, debit: inventoryAmount.toFixed(6) },
+              { accountCode: ACCOUNTS_PAYABLE_CODE, summary: `质检暂估应付 ${inspection.inspectionNo}`, credit: inventoryAmount.toFixed(6) },
+            ],
+          });
+        } else {
+          await assertOpenPeriod(tx, tenantId, businessDate, inspection.legalEntityId ?? null);
+        }
+      }
+      const now = new Date();
+      const [updated] = await tx
+        .update(qualityInspection)
+        .set({
+          dispositionDate: businessDate,
+          postedAt: now,
+          postedBy: actorId,
+          stockTxId: transactionId,
+          entryId,
+          updatedAt: now,
+        })
+        .where(and(eq(qualityInspection.tenantId, tenantId), eq(qualityInspection.id, id)))
+        .returning();
+      const [entry] = entryId
+        ? await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+          .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)))
+        : [];
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.inspections.dispose',
+        resourceType: 'inspections',
+        resourceId: id,
+        payload: {
+          inspectionNo: inspection.inspectionNo,
+          result: inspection.result,
+          quantity: quantity.toFixed(6),
+          qualifiedQty: qualified.toFixed(6),
+          rejectedQty: rejectedQty.toFixed(6),
+          stockInQty: stockInQty.toFixed(6),
+          unitCost: unitCost.toFixed(6),
+          inventoryAmount: inventoryAmount.toFixed(6),
+          businessDate,
+          transactionId,
+          voucherNo: entry?.voucherNo ?? null,
+        },
+        ...meta,
+      });
+      return {
+        inspection: updated,
+        qualifiedQty: qualified.toFixed(6),
+        rejectedQty: rejectedQty.toFixed(6),
+        stockInQty: stockInQty.toFixed(6),
+        unitCost: unitCost.toFixed(6),
+        inventoryAmount: inventoryAmount.toFixed(6),
+        transactionId,
+        entryId,
+        voucherNo: entry?.voucherNo ?? '',
       };
     });
   }

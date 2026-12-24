@@ -2192,6 +2192,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/extended/inspections/{id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_disposeInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/extended/{entity}": {
         parameters: {
             query?: never;
@@ -10319,7 +10335,7 @@ export interface operations {
                     quantity: string;
                     unitCost?: string;
                     /** @enum {string} */
-                    businessType?: "PURCHASE_IN" | "SALES_OUT" | "SALES_RETURN" | "PURCHASE_RETURN" | "ADJUSTMENT" | "OPENING" | "OTHER" | "PRODUCTION_ISSUE" | "PRODUCTION_IN";
+                    businessType?: "PURCHASE_IN" | "SALES_OUT" | "SALES_RETURN" | "PURCHASE_RETURN" | "ADJUSTMENT" | "OPENING" | "OTHER" | "PRODUCTION_ISSUE" | "PRODUCTION_IN" | "QUALITY_IN";
                     /** Format: date */
                     businessDate?: string;
                     batchNo?: (unknown | string) | "";
@@ -14333,6 +14349,63 @@ export interface operations {
                         voucherNo: string;
                         laborCost: string;
                         overheadCost: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_disposeInspection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dispositionDate?: (unknown | string) | "";
+                    unitCost?: (unknown | string) | "";
+                    remark?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        inspection: {
+                            [key: string]: unknown;
+                        };
+                        qualifiedQty: string;
+                        rejectedQty: string;
+                        stockInQty: string;
+                        unitCost: string;
+                        inventoryAmount: string;
+                        transactionId: string | null;
+                        entryId: string | null;
+                        voucherNo: string;
                     };
                 };
             };

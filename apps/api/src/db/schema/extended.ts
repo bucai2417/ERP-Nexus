@@ -3,7 +3,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
 import { journalEntry } from './ledger';
 import { material } from './masterdata';
-import { warehouse } from './inventory';
+import { inventoryTransaction, warehouse } from './inventory';
 
 function baseCols() {
   return {
@@ -70,13 +70,20 @@ export const qualityInspection = pgTable(
     ...baseCols(),
     inspectionNo: varchar('inspection_no', { length: 50 }).notNull(),
     inspectionType: varchar('inspection_type', { length: 20 }).notNull().default('IQC'),
+    materialId: uuid('material_id').references(() => material.id),
     materialName: varchar('material_name', { length: 200 }),
+    warehouseId: uuid('warehouse_id').references(() => warehouse.id),
     batchNo: varchar('batch_no', { length: 100 }),
     quantity: numeric('quantity', { precision: 20, scale: 6 }).notNull().default('0'),
     qualifiedQty: numeric('qualified_qty', { precision: 20, scale: 6 }).notNull().default('0'),
     result: varchar('result', { length: 20 }).notNull().default('PENDING'),
     inspectorName: varchar('inspector_name', { length: 100 }),
     inspectedDate: date('inspected_date'),
+    dispositionDate: date('disposition_date'),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    postedBy: uuid('posted_by'),
+    stockTxId: uuid('stock_tx_id').references(() => inventoryTransaction.id),
+    entryId: uuid('entry_id').references(() => journalEntry.id),
     remark: text('remark'),
   },
   (t) => [uniqueIndex('uk_quality_inspection_no').on(t.tenantId, t.legalEntityId, t.inspectionNo)],

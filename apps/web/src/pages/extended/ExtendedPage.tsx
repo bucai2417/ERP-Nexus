@@ -1,4 +1,4 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Checkbox, Empty, Form, Input, Modal, Popconfirm, Result, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
@@ -99,7 +99,11 @@ const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
     fields: [
       { name: 'inspectionNo', label: t('ext.inspection-no'), required: true },
       { name: 'inspectionType', label: t('ext.inspection-type'), kind: 'select', defaultValue: 'IQC', options: o([['IQC', t('ext.incoming-inspection')], ['FQC', t('ext.in-process-inspection')], ['OQC', t('ext.outgoing-inspection')]]) },
+      { name: 'materialId', label: t('ext.linked-material'), kind: 'material', hideInTable: true },
+      { name: 'materialCode', label: t('ext.linked-material'), hideInForm: true },
       { name: 'materialName', label: t('ext.material-product') },
+      { name: 'warehouseId', label: t('ext.receiving-warehouse'), kind: 'warehouse', hideInTable: true },
+      { name: 'warehouseName', label: t('ext.receiving-warehouse'), hideInForm: true },
       { name: 'batchNo', label: t('ext.batch-no') },
       { name: 'quantity', label: t('ext.submitted-quantity'), kind: 'decimal' },
       { name: 'qualifiedQty', label: t('ext.qualified-quantity'), kind: 'decimal' },
@@ -268,6 +272,34 @@ function decimalText(value: string) {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction ? `.${fraction}` : '');
 }
 
+const MICRO = 1_000_000n;
+const DECIMAL_INPUT = /^\d{1,14}(?:\.\d{1,6})?$/;
+
+function microValue(text: string): bigint | null {
+  const value = text.trim();
+  if (!DECIMAL_INPUT.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole) * MICRO + BigInt(fraction.padEnd(6, '0'));
+}
+
+function microText(value: bigint): string {
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  return `${negative ? '-' : ''}${abs / MICRO}.${(abs % MICRO).toString().padStart(6, '0')}`;
+}
+
+/** 仅用于界面金额预览，最终金额由服务端高精度计算。 */
+function microMultiply(quantity: string, unitCost: string): string {
+  const q = microValue(quantity);
+  const c = microValue(unitCost);
+  if (q === null || c === null) return '0.000000';
+  return microText((q * c + MICRO / 2n) / MICRO);
+}
+
+function microSubtract(a: string, b: string): string {
+  return microText((microValue(a) ?? 0n) - (microValue(b) ?? 0n));
+}
+
 function renderCell(field: UiField, value: unknown) {
   if (value === null || value === undefined || value === '') return '—';
   if (field.kind === 'select') {
@@ -389,20 +421,29 @@ function RecordModal({
   };
 
   const handleValuesChange = (changed: Record<string, unknown>) => {
-    if (config.entity !== 'production-orders') return;
-    if ('materialId' in changed) {
+    if (config.entity === 'production-orders') {
+      if ('materialId' in changed) {
+        const mat = (materialsQ.data?.items ?? []).find((m) => m.id === changed.materialId);
+        if (mat) form.setFieldValue('productName', mat.materialName);
+      } else if ('bomCode' in changed) {
+        const target = (bomsQ.data?.items ?? []).find((b) => String(b.bomCode) === changed.bomCode);
+        if (target) form.setFieldValue('productName', String(target.productName ?? ''));
+      }
+      return;
+    }
+    if (config.entity === 'inspections' && 'materialId' in changed) {
       const mat = (materialsQ.data?.items ?? []).find((m) => m.id === changed.materialId);
-      if (mat) form.setFieldValue('productName', mat.materialName);
-    } else if ('bomCode' in changed) {
-      const target = (bomsQ.data?.items ?? []).find((b) => String(b.bomCode) === changed.bomCode);
-      if (target) form.setFieldValue('productName', String(target.productName ?? ''));
+      if (mat) form.setFieldValue('materialName', mat.materialName);
     }
   };
 
-  const inputNode = (f: UiField) => {
+  const disposedInspection = config.entity === 'inspections' && Boolean(editing?.postedAt);
+
+  const inputNode = (f: UiField, disabled = false) => {
     if (f.kind === 'select' || f.kind === 'material' || f.kind === 'warehouse' || f.kind === 'bom') {
       return (
         <Select
+          disabled={disabled}
           options={fieldOptions(f)}
           showSearch
           optionFilterProp="label"
@@ -411,10 +452,10 @@ function RecordModal({
         />
       );
     }
-    if (f.kind === 'textarea') return <Input.TextArea rows={3} maxLength={1000} />;
-    if (f.kind === 'date') return <Input type="date" />;
-    if (f.kind === 'decimal' || f.kind === 'int') return <Input className="num" inputMode="decimal" />;
-    return <Input maxLength={200} />;
+    if (f.kind === 'textarea') return <Input.TextArea disabled={disabled} rows={3} maxLength={1000} />;
+    if (f.kind === 'date') return <Input disabled={disabled} type="date" />;
+    if (f.kind === 'decimal' || f.kind === 'int') return <Input disabled={disabled} className="num" inputMode="decimal" />;
+    return <Input disabled={disabled} maxLength={200} />;
   };
 
   return (
@@ -429,6 +470,9 @@ function RecordModal({
       destroyOnHidden
     >
       <Form form={form} layout="vertical" initialValues={initial} onFinish={(v) => save.mutate(v)} onValuesChange={handleValuesChange}>
+        {disposedInspection && (
+          <Alert type="info" showIcon message={t('ext.inspection-disposedReadonly')} style={{ marginBottom: 12 }} />
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 14 }}>
           {formFields.map((f) => (
             <Form.Item
@@ -444,7 +488,7 @@ function RecordModal({
               ]}
               style={f.kind === 'textarea' ? { gridColumn: '1 / -1' } : undefined}
             >
-              {inputNode(f)}
+              {inputNode(f, disposedInspection && f.name !== 'remark')}
             </Form.Item>
           ))}
         </div>
@@ -1132,6 +1176,168 @@ function ProductionCostModal({ order, onClose }: { order: Record<string, unknown
   );
 }
 
+const INSPECTION_RESULT_KEY: Record<string, string> = {
+  PENDING: 'ext.pending', PASS: 'ext.pass', FAIL: 'ext.fail', CONCESSION: 'ext.concession',
+};
+const INSPECTION_RESULT_TONE: Record<string, string> = {
+  PENDING: 'neutral', PASS: 'success', FAIL: 'danger', CONCESSION: 'warning',
+};
+
+function InspectionDisposeModal({ inspection, onClose }: { inspection: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const inspectionId = String(inspection.id);
+  const failed = inspection.result === 'FAIL';
+  const quantity = String(inspection.quantity ?? '0');
+  const qualifiedQty = String(inspection.qualifiedQty ?? '0');
+  const stockInQty = failed ? '0.000000' : qualifiedQty;
+  const rejectedQty = microSubtract(quantity, qualifiedQty);
+  const [dispositionDate, setDispositionDate] = useState(() =>
+    typeof inspection.inspectedDate === 'string' && inspection.inspectedDate
+      ? inspection.inspectedDate
+      : new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [unitCost, setUnitCost] = useState<string | null>(null);
+  const [remark, setRemark] = useState('');
+  const materialsQ = useQuery({
+    queryKey: ['extended', 'options', 'materials'],
+    queryFn: () => masterdataApi.materials({ page: 1, size: 100 }),
+  });
+  const warehousesQ = useQuery({
+    queryKey: ['extended', 'options', 'warehouses'],
+    queryFn: () => inventoryApi.warehouses({ page: 1, size: 100 }),
+  });
+  const material = (materialsQ.data?.items ?? []).find((m) => m.id === inspection.materialId);
+  const warehouse = (warehousesQ.data?.items ?? []).find((w) => w.id === inspection.warehouseId);
+  const standardPrice = material?.standardPrice ?? '0';
+  const effectiveUnitCost = unitCost === null ? standardPrice : unitCost.trim();
+  const amount = failed ? '0.000000' : microMultiply(stockInQty, effectiveUnitCost || '0');
+  const missingRefs = !inspection.materialId || !inspection.warehouseId;
+  const missingMaterial = !materialsQ.isLoading && Boolean(inspection.materialId) && !material;
+  const missingWarehouse = !warehousesQ.isLoading && Boolean(inspection.warehouseId) && !warehouse;
+  const missingBatch = material?.trackingType !== 'NONE' && !inspection.batchNo;
+  const costValid = failed || effectiveUnitCost === '' || DECIMAL_INPUT.test(effectiveUnitCost);
+  const valid = Boolean(dispositionDate) && costValid && !missingRefs && !missingMaterial && !missingWarehouse && !missingBatch;
+  const resultText = t(INSPECTION_RESULT_KEY[String(inspection.result)] ?? 'ext.pending');
+  const resultTone = statusToneStyle[INSPECTION_RESULT_TONE[String(inspection.result)] ?? 'neutral'];
+  const materialLabel = material ? `${material.materialCode} · ${material.materialName}` : String(inspection.materialName ?? '—') || '—';
+  const warehouseLabel = warehouse ? `${warehouse.warehouseCode} · ${warehouse.warehouseName}` : '—';
+
+  const dispose = useMutation({
+    mutationFn: () => extendedApi.disposeInspection(inspectionId, {
+      dispositionDate,
+      unitCost: failed ? undefined : (unitCost === null ? undefined : unitCost.trim() || undefined),
+      remark: remark.trim() || undefined,
+    }),
+    onSuccess: async (res) => {
+      if (res.stockInQty !== '0.000000') {
+        message.success(t('ext.inspection-dispose.success', { qty: decimalText(res.stockInQty), amount: decimalText(res.inventoryAmount) }));
+      } else {
+        message.success(t('ext.inspection-dispose.successNoStock'));
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'inspections'] }),
+        qc.invalidateQueries({ queryKey: ['inventory'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+        qc.invalidateQueries({ queryKey: ['overview'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.saveFailed')),
+  });
+
+  return (
+    <Modal
+      open
+      title={t('ext.inspection-dispose.title', { no: String(inspection.inspectionNo ?? '') })}
+      width={760}
+      footer={null}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><SafetyCertificateOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">{resultText} · {String(inspection.inspectionNo ?? '')}</div>
+          {failed ? t('ext.inspection-dispose.failNotice') : t('ext.inspection-dispose.lead')}
+        </div>
+      </div>
+      <div className="nx-modal-section" style={{ marginTop: 14 }}>
+        <div className="nx-modal-section-title">
+          {t('ext.inspection-dispose.summary')}
+          <span className="nx-modal-section-extra">{String(inspection.inspectionType ?? '')}{inspection.batchNo ? ` · ${t('ext.inspection-dispose.batch')} ${String(inspection.batchNo)}` : ''}</span>
+        </div>
+        <dl className="nx-modal-kv" style={{ gridTemplateColumns: '88px minmax(0, 1fr) 88px minmax(0, 1fr)' }}>
+          <dt>{t('ext.inspection-dispose.material')}</dt>
+          <dd>{materialLabel}</dd>
+          <dt>{t('ext.inspection-dispose.result')}</dt>
+          <dd><Tag style={{ margin: 0, border: 'none', ...resultTone }}>{resultText}</Tag></dd>
+          <dt>{t('ext.inspection-dispose.warehouse')}</dt>
+          <dd>{warehouseLabel}</dd>
+          <dt>{t('ext.inspection-dispose.batch')}</dt>
+          <dd>{inspection.batchNo ? String(inspection.batchNo) : '—'}</dd>
+          <dt>{t('ext.inspection-dispose.quantity')}</dt>
+          <dd className="num">{decimalText(quantity)}</dd>
+          <dt>{t('ext.inspection-dispose.qualified')}</dt>
+          <dd className="num">{decimalText(qualifiedQty)}</dd>
+          <dt>{t('ext.inspection-dispose.rejected')}</dt>
+          <dd className="num">{decimalText(rejectedQty)}</dd>
+          <dt>{t('ext.inspection-dispose.stockIn')}</dt>
+          <dd className="num" style={{ color: '#4338ca', fontWeight: 700 }}>{decimalText(stockInQty)}</dd>
+        </dl>
+      </div>
+      <div className="nx-modal-section">
+        <div className="nx-modal-section-title">{t('ext.inspection-dispose.form')}</div>
+        <Form layout="vertical">
+          <div style={{ display: 'grid', gridTemplateColumns: failed ? '1fr' : 'repeat(2, minmax(0, 1fr))', columnGap: 14 }}>
+            <Form.Item label={t('ext.inspection-dispose.date')} required>
+              <Input type="date" value={dispositionDate} onChange={(e) => setDispositionDate(e.target.value)} />
+            </Form.Item>
+            {!failed && (
+              <Form.Item
+                label={t('ext.inspection-dispose.unitCost')}
+                extra={t('ext.inspection-dispose.unitCostExtra', { price: decimalText(standardPrice) })}
+              >
+                <Input
+                  className="num"
+                  inputMode="decimal"
+                  value={unitCost ?? ''}
+                  placeholder={decimalText(standardPrice)}
+                  status={costValid ? undefined : 'error'}
+                  onChange={(e) => setUnitCost(e.target.value)}
+                />
+              </Form.Item>
+            )}
+          </div>
+          {!failed && (
+            <div className="nx-inspection-total">
+              <span>{t('ext.inspection-dispose.amount')}</span>
+              <strong className="num">{decimalText(amount)}</strong>
+            </div>
+          )}
+          <Form.Item label={t('ext.remark')}>
+            <Input.TextArea maxLength={1000} rows={2} value={remark} onChange={(e) => setRemark(e.target.value)} />
+          </Form.Item>
+        </Form>
+      </div>
+      {missingRefs && <Alert type="warning" showIcon message={t('ext.inspection-dispose.missingRefs')} style={{ marginTop: 12 }} />}
+      {missingMaterial && <Alert type="error" showIcon message={t('ext.inspection-dispose.noMaterial')} style={{ marginTop: 12 }} />}
+      {missingWarehouse && <Alert type="error" showIcon message={t('ext.inspection-dispose.noWarehouse')} style={{ marginTop: 12 }} />}
+      {missingBatch && <Alert type="warning" showIcon message={t('ext.inspection-dispose.batchExtra')} style={{ marginTop: 12 }} />}
+      {dispose.error && (
+        <Alert type="error" showIcon style={{ marginTop: 12 }}
+          message={dispose.error instanceof ApiError ? dispose.error.message : t('ext.saveFailed')} />
+      )}
+      <div className="nx-modal-actions">
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="primary" icon={<SafetyCertificateOutlined />} loading={dispose.isPending} disabled={!valid} onClick={() => dispose.mutate()}>
+          {t('ext.inspection-dispose.confirm')}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
 export function ExtendedPage({ entity }: { entity: string }) {
   const { t } = useI18n();
   const config = buildConfigs(t)[entity];
@@ -1152,6 +1358,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const [completeRow, setCompleteRow] = useState<Record<string, unknown> | null>(null);
   const [disposeRow, setDisposeRow] = useState<Record<string, unknown> | null>(null);
   const [costRow, setCostRow] = useState<Record<string, unknown> | null>(null);
+  const [inspectionRow, setInspectionRow] = useState<Record<string, unknown> | null>(null);
   const [depOpen, setDepOpen] = useState(false);
   const objectType = EXTENDED_ENTITY_OBJECT_TYPE[config.entity];
   const customDefs = useCustomFieldDefs(objectType);
@@ -1257,7 +1464,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
                       ? 300
                       : config.entity === 'boms' || config.entity === 'assets'
                         ? 190
-                        : 130,
+                        : config.entity === 'inspections'
+                          ? 210
+                          : 130,
                 render: (_: unknown, record: Record<string, unknown>) => (
                   <Space size={0}>
                     {config.entity === 'boms' && (
@@ -1312,6 +1521,14 @@ export function ExtendedPage({ entity }: { entity: string }) {
                         {t('ext.dispose')}
                       </Button>
                     )}
+                    {config.entity === 'inspections' && Boolean(record.postedAt) && (
+                      <Tag style={{ margin: '0 6px', border: 'none', ...statusToneStyle.success }}>{t('ext.inspection-disposed')}</Tag>
+                    )}
+                    {config.entity === 'inspections' && !record.postedAt && record.result !== 'PENDING' && canManage && canStockManage && (
+                      <Button size="small" type="link" onClick={() => setInspectionRow(record)}>
+                        {t('ext.inspection-dispose')}
+                      </Button>
+                    )}
                     {canManage && (
                       <Button size="small" type="link" onClick={() => setEditing(record)}>
                         {t('common.edit')}
@@ -1361,6 +1578,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {costRow && config.entity === 'production-orders' && (
         <ProductionCostModal order={costRow} onClose={() => setCostRow(null)} />
+      )}
+      {inspectionRow && config.entity === 'inspections' && (
+        <InspectionDisposeModal inspection={inspectionRow} onClose={() => setInspectionRow(null)} />
       )}
     </div>
   );

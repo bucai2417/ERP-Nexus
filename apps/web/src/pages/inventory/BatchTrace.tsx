@@ -15,6 +15,7 @@ const BUSINESS_CODES = new Set([
   'OTHER',
   'PRODUCTION_ISSUE',
   'PRODUCTION_IN',
+  'QUALITY_IN',
 ]);
 
 const SOURCE_CODES = new Set([
@@ -27,6 +28,7 @@ const SOURCE_CODES = new Set([
   'OPENING',
   'PRODUCTION_ISSUE',
   'PRODUCTION_COMPLETE',
+  'QUALITY_INSPECTION',
 ]);
 
 const fmt = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');

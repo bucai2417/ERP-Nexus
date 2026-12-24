@@ -22064,7 +22064,8 @@
                       "OPENING",
                       "OTHER",
                       "PRODUCTION_ISSUE",
-                      "PRODUCTION_IN"
+                      "PRODUCTION_IN",
+                      "QUALITY_IN"
                     ]
                   },
                   "businessDate": {
@@ -34007,6 +34008,206 @@
                           {
                             "type": "string",
                             "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "remark": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 1000
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/inspections/{id}/dispose": {
+      "post": {
+        "operationId": "ExtendedController_disposeInspection",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "inspection": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "qualifiedQty": {
+                      "type": "string"
+                    },
+                    "rejectedQty": {
+                      "type": "string"
+                    },
+                    "stockInQty": {
+                      "type": "string"
+                    },
+                    "unitCost": {
+                      "type": "string"
+                    },
+                    "inventoryAmount": {
+                      "type": "string"
+                    },
+                    "transactionId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "inspection",
+                    "qualifiedQty",
+                    "rejectedQty",
+                    "stockInQty",
+                    "unitCost",
+                    "inventoryAmount",
+                    "transactionId",
+                    "entryId",
+                    "voucherNo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dispositionDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "unitCost": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
                           }
                         ]
                       },
