@@ -1,5 +1,7 @@
 import { useI18n } from '../../i18n';
-import { PlusOutlined } from '@ant-design/icons';
+import {
+  EditOutlined, PlusOutlined, SafetyCertificateOutlined, SafetyOutlined, SearchOutlined,
+} from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Checkbox, Form, Input, Modal, Popconfirm, Result, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
@@ -64,6 +66,7 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
     queryFn: () => identityApi.rolePermissions(role.id),
   });
   const [checked, setChecked] = useState<Set<string> | null>(null);
+  const [keyword, setKeyword] = useState('');
   useEffect(() => {
     if (rolePerms.data && checked === null) setChecked(new Set(rolePerms.data.permissionIds));
   }, [rolePerms.data, checked]);
@@ -105,26 +108,57 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
       return next;
     });
 
+  const kw = keyword.trim().toLowerCase();
+  const moduleLabel = (code: string) => (MODULE_CODES.has(code) ? t('roles.module.' + code) : code);
+  const visibleGroups = groups
+    .map(([code, items]) => {
+      if (!kw) return [code, items] as const;
+      const labelHit = moduleLabel(code).toLowerCase().includes(kw);
+      const filtered = labelHit
+        ? items
+        : items.filter(
+            (p) =>
+              p.permissionName.toLowerCase().includes(kw) ||
+              p.permissionCode.toLowerCase().includes(kw),
+          );
+      return [code, filtered] as const;
+    })
+    .filter(([, items]) => items.length > 0);
+
   return (
     <Modal
       open
       title={t('roles.permTitle', { name: role.roleName, code: role.roleCode })}
-      width={760}
-      okText={t('roles.savePerms')}
-      confirmLoading={save.isPending}
-      okButtonProps={{ disabled: checked === null }}
-      onOk={() => save.mutate()}
+      width={820}
+      footer={null}
       onCancel={onClose}
       destroyOnHidden
     >
       {permissions.isError || rolePerms.isError ? (
-        <Result status="error" title={t('roles.permLoadFailed')} />
+        <Result
+          status="error"
+          title={t('roles.permLoadFailed')}
+          extra={<Button onClick={onClose}>{t('common.close')}</Button>}
+        />
       ) : (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-            <Text type="secondary">
-              {t('roles.selected')} <b className="num">{checkedSet.size}</b> / {allIds.length} {t('roles.selectedUnit')}
-            </Text>
+          <div className="nx-modal-lead">
+            <span className="nx-modal-lead-icon"><SafetyCertificateOutlined /></span>
+            <div className="nx-modal-lead-body">
+              <div className="nx-modal-lead-title">
+                {t('roles.permSelected', { selected: checkedSet.size, total: allIds.length })}
+              </div>
+              {t('roles.leadPerm')}
+            </div>
+          </div>
+          <div className="nx-modal-toolbar">
+            <Input
+              allowClear
+              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+              placeholder={t('roles.searchPlaceholder')}
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+            />
             <div style={{ flex: 1 }} />
             <Button size="small" onClick={() => setChecked(new Set(allIds))} disabled={checked === null}>
               {t('roles.selectAll')}
@@ -133,41 +167,57 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
               {t('roles.clear')}
             </Button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '55vh', overflow: 'auto' }}>
-            {groups.map(([moduleCode, items]) => {
-              const ids = items.map((p) => p.id);
-              const selectedCount = ids.filter((id) => checkedSet.has(id)).length;
-              const allChecked = selectedCount === ids.length && ids.length > 0;
-              const someChecked = selectedCount > 0 && !allChecked;
-              return (
-                <div key={moduleCode} style={{ background: '#FAFBFD', border: '1px solid #EEF2F7', borderRadius: 10, padding: '10px 14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <Checkbox
-                      checked={allChecked}
-                      indeterminate={someChecked}
-                      onChange={(e) => toggle(ids, e.target.checked)}
-                    >
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{MODULE_CODES.has(moduleCode) ? t('roles.module.' + moduleCode) : moduleCode}</span>
-                    </Checkbox>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {moduleCode} · {selectedCount}/{ids.length}
-                    </Text>
-                  </div>
-                  <Space wrap size={[16, 8]}>
-                    {items.map((p) => (
+          <div className="nx-perm-groups">
+            {visibleGroups.length === 0 ? (
+              <div className="nx-perm-empty">{t('roles.noMatch')}</div>
+            ) : (
+              visibleGroups.map(([moduleCode, items]) => {
+                const ids = items.map((p) => p.id);
+                const selectedCount = ids.filter((id) => checkedSet.has(id)).length;
+                const allChecked = selectedCount === ids.length && ids.length > 0;
+                const someChecked = selectedCount > 0 && !allChecked;
+                return (
+                  <div key={moduleCode} className={`nx-perm-group${allChecked ? ' is-full' : ''}`}>
+                    <div className="nx-perm-group-head">
                       <Checkbox
-                        key={p.id}
-                        checked={checkedSet.has(p.id)}
-                        onChange={(e) => toggle([p.id], e.target.checked)}
+                        checked={allChecked}
+                        indeterminate={someChecked}
+                        onChange={(e) => toggle(ids, e.target.checked)}
                       >
-                        {p.permissionName}
-                        <Text type="secondary" style={{ fontSize: 11, marginLeft: 4 }}>{p.permissionCode}</Text>
+                        <span className="nx-perm-group-name">{moduleLabel(moduleCode)}</span>
                       </Checkbox>
-                    ))}
-                  </Space>
-                </div>
-              );
-            })}
+                      <span className="nx-perm-group-meta">
+                        {moduleCode} · {selectedCount}/{ids.length}
+                      </span>
+                    </div>
+                    <div className="nx-perm-items">
+                      {items.map((p) => (
+                        <Checkbox
+                          key={p.id}
+                          checked={checkedSet.has(p.id)}
+                          onChange={(e) => toggle([p.id], e.target.checked)}
+                        >
+                          {p.permissionName}
+                          <span className="nx-perm-item-code">{p.permissionCode}</span>
+                        </Checkbox>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <div className="nx-modal-actions">
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button
+              type="primary"
+              icon={<SafetyCertificateOutlined />}
+              loading={save.isPending}
+              disabled={checked === null}
+              onClick={() => save.mutate()}
+            >
+              {t('roles.savePerms')}
+            </Button>
           </div>
         </>
       )}
@@ -190,21 +240,42 @@ function CreateRoleModal({ onClose }: { onClose: () => void }) {
     onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.createFailed')),
   });
   return (
-    <Modal open title={t('roles.new')} okText={t('roles.create')} onOk={form.submit} confirmLoading={create.isPending} onCancel={onClose} destroyOnHidden>
+    <Modal open title={t('roles.new')} width={600} footer={null} onCancel={onClose} destroyOnHidden>
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><SafetyOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">{t('roles.leadCreateTitle')}</div>
+          {t('roles.leadCreate')}
+        </div>
+      </div>
       <Form form={form} layout="vertical" initialValues={{ scopeType: 'ALL' }} onFinish={(v) => create.mutate(v)}>
-        <Form.Item
-          name="roleCode"
-          label={t('roles.column.code')}
-          rules={[{ required: true, message: t('roles.required') }, { pattern: /^[A-Za-z0-9_-]+$/, message: t('roles.codePattern') }]}
-        >
-          <Input placeholder={t('roles.codePlaceholder')} maxLength={50} />
-        </Form.Item>
-        <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
-          <Input placeholder={t('roles.namePlaceholder')} maxLength={100} />
-        </Form.Item>
-        <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')}>
-          <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
-        </Form.Item>
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('roles.sectionBasic')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item
+              name="roleCode"
+              label={t('roles.column.code')}
+              rules={[{ required: true, message: t('roles.required') }, { pattern: /^[A-Za-z0-9_-]+$/, message: t('roles.codePattern') }]}
+            >
+              <Input placeholder={t('roles.codePlaceholder')} maxLength={50} />
+            </Form.Item>
+            <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
+              <Input placeholder={t('roles.namePlaceholder')} maxLength={100} />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('roles.sectionScope')}</div>
+          <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')} style={{ marginBottom: 0 }}>
+            <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
+          </Form.Item>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" icon={<PlusOutlined />} loading={create.isPending} onClick={() => form.submit()}>
+            {t('roles.create')}
+          </Button>
+        </div>
       </Form>
     </Modal>
   );
@@ -225,27 +296,38 @@ function EditRoleModal({ role, onClose }: { role: RoleItem; onClose: () => void 
     onError: (err) => message.error(err instanceof ApiError ? err.message : t('roles.updateFailed')),
   });
   return (
-    <Modal
-      open
-      title={t('roles.editTitle', { code: role.roleCode })}
-      okText={t('common.save')}
-      onOk={form.submit}
-      confirmLoading={update.isPending}
-      onCancel={onClose}
-      destroyOnHidden
-    >
+    <Modal open title={t('roles.editTitle', { code: role.roleCode })} width={600} footer={null} onCancel={onClose} destroyOnHidden>
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><EditOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">{t('roles.leadEditTitle', { code: role.roleCode })}</div>
+          {t('roles.leadEdit')}
+        </div>
+      </div>
       <Form
         form={form}
         layout="vertical"
         initialValues={{ roleName: role.roleName, scopeType: role.scopeType }}
         onFinish={(v) => update.mutate(v)}
       >
-        <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
-          <Input maxLength={100} />
-        </Form.Item>
-        <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')}>
-          <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
-        </Form.Item>
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('roles.sectionBasic')}</div>
+          <Form.Item name="roleName" label={t('roles.column.name')} rules={[{ required: true, whitespace: true, message: t('roles.required') }]}>
+            <Input maxLength={100} />
+          </Form.Item>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('roles.sectionScope')}</div>
+          <Form.Item name="scopeType" label={t('roles.column.scope')} extra={t('roles.scopeExtra')} style={{ marginBottom: 0 }}>
+            <Select options={ROLE_DATA_SCOPES.map((value) => ({ value, label: t('roles.scope.' + value) }))} />
+          </Form.Item>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={update.isPending} onClick={() => form.submit()}>
+            {t('common.save')}
+          </Button>
+        </div>
       </Form>
     </Modal>
   );
@@ -281,6 +363,7 @@ export function RolesTab() {
         )}
       </div>
       <Table<RoleItem>
+        className="nx-table"
         size="small"
         rowKey="id"
         loading={roles.isLoading}

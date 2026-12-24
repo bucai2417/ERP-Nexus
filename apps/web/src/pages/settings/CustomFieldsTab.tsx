@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import { PlusOutlined } from '@ant-design/icons';
+import { FormOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography,
@@ -31,10 +31,11 @@ function DefinitionModal({
 
   const save = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
-      const rawOptions = typeof values.options === 'string' ? values.options : '';
-      const options = rawOptions.split(/[\n,，]/).map((s) => s.trim()).filter(Boolean);
+      const options = Array.isArray(values.options)
+        ? values.options.map((s: unknown) => String(s).trim()).filter(Boolean)
+        : [];
       const body = {
-        fieldName: values.fieldName,
+        fieldName: String(values.fieldName ?? '').trim(),
         fieldType: values.fieldType,
         required: Boolean(values.required),
         sortOrder: values.sortOrder ?? 0,
@@ -57,13 +58,22 @@ function DefinitionModal({
     <Modal
       open
       title={row ? t('cf.modalEdit', { code: row.fieldCode }) : t('cf.modalNew', { object: CUSTOM_FIELD_OBJECT_LABEL[objectType] })}
-      width={560}
-      okText={t('cf.ok')}
-      confirmLoading={save.isPending}
-      onOk={form.submit}
+      width={640}
+      footer={null}
       onCancel={onClose}
       destroyOnHidden
     >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><FormOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">
+            {row
+              ? t('cf.leadEditTitle', { name: row.fieldName })
+              : t('cf.leadNewTitle', { object: CUSTOM_FIELD_OBJECT_LABEL[objectType] })}
+          </div>
+          {row ? t('cf.leadEdit') : t('cf.leadNew')}
+        </div>
+      </div>
       <Form
         form={form}
         layout="vertical"
@@ -74,55 +84,82 @@ function DefinitionModal({
                 fieldName: row.fieldName,
                 fieldType: row.fieldType,
                 required: row.required,
-                options: (row.options ?? []).join('\n'),
+                options: row.options ?? [],
                 sortOrder: row.sortOrder,
                 enabled: row.enabled,
               }
-            : { fieldType: 'TEXT', required: false, sortOrder: 0, enabled: true }
+            : { fieldType: 'TEXT', required: false, sortOrder: 0, enabled: true, options: [] }
         }
         onFinish={(values) => save.mutate(values)}
       >
-        <Space style={{ width: '100%' }} size={12} align="start">
-          <Form.Item
-            name="fieldCode"
-            label={t('cf.code')}
-            style={{ width: 200 }}
-            rules={[
-              { required: true, message: t('cf.required') },
-              { pattern: /^[A-Za-z][A-Za-z0-9_]{0,29}$/, message: t('cf.codePattern') },
-            ]}
-            extra={row ? t('cf.codeExtraEdit') : t('cf.codeExtraNew')}
-          >
-            <Input disabled={Boolean(row)} maxLength={30} placeholder={t('cf.codePlaceholder')} />
-          </Form.Item>
-          <Form.Item name="fieldName" label={t('cf.name')} style={{ flex: 1 }} rules={[{ required: true, whitespace: true, message: t('cf.required') }]}>
-            <Input maxLength={50} placeholder={t('cf.namePlaceholder')} />
-          </Form.Item>
-        </Space>
-        <Space style={{ width: '100%' }} size={12} align="start">
-          <Form.Item name="fieldType" label={t('cf.type')} style={{ width: 160 }}>
-            <Select options={FIELD_TYPES.map((t) => ({ value: t, label: CUSTOM_FIELD_TYPE_LABEL[t] }))} />
-          </Form.Item>
-          <Form.Item name="sortOrder" label={t('cf.sort')} style={{ width: 100 }}>
-            <InputNumber min={0} max={9999} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="required" label={t('cf.requiredLabel')} valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item name="enabled" label={t('cf.enabled')} valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Space>
-        {fieldType === 'SELECT' && (
-          <Form.Item
-            name="options"
-            label={t('cf.options')}
-            rules={[{ required: true, message: t('cf.optionsRequired') }]}
-            extra={t('cf.optionsExtra')}
-          >
-            <Input.TextArea rows={4} placeholder={'A\nB\nC'} />
-          </Form.Item>
-        )}
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('cf.sectionBasic')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item
+              name="fieldCode"
+              label={t('cf.code')}
+              rules={[
+                { required: true, message: t('cf.required') },
+                { pattern: /^[A-Za-z][A-Za-z0-9_]{0,29}$/, message: t('cf.codePattern') },
+              ]}
+              extra={row ? t('cf.codeExtraEdit') : t('cf.codeExtraNew')}
+            >
+              <Input disabled={Boolean(row)} maxLength={30} placeholder={t('cf.codePlaceholder')} />
+            </Form.Item>
+            <Form.Item name="fieldName" label={t('cf.name')} rules={[{ required: true, whitespace: true, message: t('cf.required') }]}>
+              <Input maxLength={50} placeholder={t('cf.namePlaceholder')} />
+            </Form.Item>
+            <Form.Item name="fieldType" label={t('cf.type')}>
+              <Select options={FIELD_TYPES.map((type) => ({ value: type, label: CUSTOM_FIELD_TYPE_LABEL[type] }))} />
+            </Form.Item>
+            <Form.Item name="sortOrder" label={t('cf.sort')}>
+              <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('cf.sectionBehavior')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item name="required" label={t('cf.requiredLabel')} valuePropName="checked">
+              <Switch />
+            </Form.Item>
+            <Form.Item name="enabled" label={t('cf.enabled')} valuePropName="checked">
+              <Switch />
+            </Form.Item>
+          </div>
+          {fieldType === 'SELECT' && (
+            <Form.Item
+              name="options"
+              label={t('cf.options')}
+              extra={t('cf.optionsExtra')}
+              rules={[
+                { required: true, message: t('cf.optionsRequired') },
+                {
+                  validator: (_, value: string[] | undefined) => {
+                    const list = (value ?? []).map((s) => String(s).trim()).filter(Boolean);
+                    if (list.length < 2) return Promise.reject(new Error(t('cf.optionsRequired')));
+                    if (new Set(list).size !== list.length) return Promise.reject(new Error(t('cf.optionsDuplicate')));
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <Select
+                mode="tags"
+                open={false}
+                tokenSeparators={[',', '，']}
+                placeholder={t('cf.optionsPlaceholder')}
+                notFoundContent={null}
+              />
+            </Form.Item>
+          )}
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
+            {t('cf.ok')}
+          </Button>
+        </div>
       </Form>
     </Modal>
   );
@@ -154,7 +191,7 @@ export function CustomFieldsTab() {
           style={{ width: 160 }}
           value={objectType}
           onChange={(v) => setObjectType(v)}
-          options={OBJECT_TYPES.map((t) => ({ value: t, label: CUSTOM_FIELD_OBJECT_LABEL[t] }))}
+          options={OBJECT_TYPES.map((type) => ({ value: type, label: CUSTOM_FIELD_OBJECT_LABEL[type] }))}
         />
         <Typography.Text type="secondary">
           {t('cf.hint')}
@@ -165,6 +202,7 @@ export function CustomFieldsTab() {
         </Button>
       </div>
       <Table<CustomFieldDefinition>
+        className="nx-table"
         size="small"
         rowKey="id"
         loading={defs.isLoading}

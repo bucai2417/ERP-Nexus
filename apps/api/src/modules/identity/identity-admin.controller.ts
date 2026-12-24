@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ERROR_CODES, PERMISSIONS, roleCreateSchema, rolePermissionsUpdateSchema, roleUpdateSchema, userCreateSchema, userUpdateSchema } from '@nexus/shared';
+import { ERROR_CODES, PERMISSIONS, roleCreateSchema, rolePermissionsUpdateSchema, roleUpdateSchema, userCreateSchema, userResetPasswordSchema, userUpdateSchema } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
@@ -37,6 +37,18 @@ export class IdentityAdminController {
       requestId: req.id,
       clientIp: req.ip,
     });
+  }
+
+  @Post('users/:id/reset-password')
+  @RequirePermissions(PERMISSIONS.IDENTITY_USER_MANAGE)
+  resetUserPassword(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.identityAdmin.resetUserPassword(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(userResetPasswordSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
   }
 
   @Get('roles')

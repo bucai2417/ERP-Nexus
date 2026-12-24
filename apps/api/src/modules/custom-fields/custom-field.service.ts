@@ -142,7 +142,7 @@ export class CustomFieldService {
       if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-custom-field-does-not-exist') });
       const fieldType = input.fieldType ?? existing.fieldType;
       const options = fieldType === 'SELECT' ? (input.options ?? existing.options ?? []) : null;
-      if (fieldType === 'SELECT' && options!.length < 2) invalid('下拉选项至少需要 2 项');
+      if (fieldType === 'SELECT' && options!.length < 2) invalid(t('err.customfield.optionsMin'));
       const [row] = await tx
         .update(customFieldDefinition)
         .set({

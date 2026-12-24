@@ -65,6 +65,9 @@ export const API_PATHS = {
   "/api/v1/identity/users/{id}": [
     "PATCH"
   ],
+  "/api/v1/identity/users/{id}/reset-password": [
+    "POST"
+  ],
   "/api/v1/identity/roles": [
     "GET",
     "POST"

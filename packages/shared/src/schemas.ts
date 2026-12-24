@@ -72,6 +72,12 @@ export const userUpdateSchema = z.object({
 
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
 
+export const userResetPasswordSchema = z.object({
+  newPassword: z.string().min(8, '新密码至少 8 位').max(128),
+});
+
+export type UserResetPasswordInput = z.infer<typeof userResetPasswordSchema>;
+
 export const legalEntityCreateSchema = z.object({
   entityCode: z.string().trim().min(1).max(50),
   entityName: z.string().trim().min(1).max(200),

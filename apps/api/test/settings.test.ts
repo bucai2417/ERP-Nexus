@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import * as argon2 from 'argon2';
 import { PGlite } from '@electric-sql/pglite';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -93,6 +94,27 @@ describe('系统设置：角色权限与审计查询', () => {
     await identity.updateUser(tenantAId, actorId, user.id, { roleIds: [] }, {});
     await identity.deleteRole(tenantAId, actorId, role.id, {});
     expect((await identity.listRoles(tenantAId)).some((r) => r.id === role.id)).toBe(false);
+  });
+
+  it('管理员重置用户密码：强制下次改密、清空失败计数、不能重置自己或使用演示默认密码', async () => {
+    const user = await identity.createUser(tenantAId, actorId, {
+      loginName: 'reset_user', displayName: '重置用户', password: 'OldPassw0rd!', roleIds: [],
+    }, {});
+    await db.update(schema.userAccount).set({ failedLoginAttempts: 5, lockedUntil: new Date(Date.now() + 60_000) }).where(eq(schema.userAccount.id, user.id));
+
+    await expect(identity.resetUserPassword(tenantAId, actorId, actorId, { newPassword: 'NewPassw0rd!' }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(identity.resetUserPassword(tenantAId, actorId, user.id, { newPassword: 'Admin@123456' }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(identity.resetUserPassword(tenantAId, actorId, randomUUID(), { newPassword: 'NewPassw0rd!' }, {})).rejects.toMatchObject({ status: 404 });
+
+    await identity.resetUserPassword(tenantAId, actorId, user.id, { newPassword: 'NewPassw0rd!' }, {});
+    const [account] = await db.select().from(schema.userAccount).where(eq(schema.userAccount.id, user.id));
+    expect(account.mustChangePassword).toBe(true);
+    expect(account.failedLoginAttempts).toBe(0);
+    expect(account.lockedUntil).toBeNull();
+    expect(await argon2.verify(account.passwordHash, 'NewPassw0rd!')).toBe(true);
+    expect(await argon2.verify(account.passwordHash, 'OldPassw0rd!')).toBe(false);
+    const events = await audit.listEvents(tenantAId, { page: 1, size: 20, keyword: 'password.reset' });
+    expect(events.items.some((e) => e.action === 'identity.user.password.reset' && e.resourceId === user.id)).toBe(true);
   });
 
   it('不能修改当前登录账号的角色；最后一名启用管理员不可停用或被撤销 ADMIN 角色', async () => {

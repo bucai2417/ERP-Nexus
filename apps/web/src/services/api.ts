@@ -183,6 +183,8 @@ export const identityApi = {
   }) => apiFetch<{ id: string }>('/identity/users', { method: 'POST', body: JSON.stringify(body) }),
   updateUser: (id: string, body: Record<string, unknown>) =>
     apiFetch<{ ok: true }>(`/identity/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  resetUserPassword: (id: string, newPassword: string) =>
+    apiFetch<{ ok: true }>(`/identity/users/${id}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }),
   roles: () => apiFetch<RoleItem[]>('/identity/roles'),
   permissions: () => apiFetch<PermissionItem[]>('/identity/permissions'),
   rolePermissions: (id: string) =>

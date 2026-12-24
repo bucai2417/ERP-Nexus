@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n';
-import { PlusOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, BankOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Form, Input, Modal, Select, Space, Table, Tag } from 'antd';
+import { App, Button, Form, Input, Modal, Select, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { ORG_TYPE_LABEL, ORG_TYPES, PERMISSIONS, type OrgType } from '@nexus/shared';
 import { authApi, orgApi, ApiError, type LegalEntityItem, type OrgUnitItem } from '../../services/api';
@@ -22,10 +22,257 @@ interface EntityForm {
   status?: 'ACTIVE' | 'DISABLED';
 }
 
-export function OrgTab() {
+function UnitModal({
+  unit,
+  parentOptions,
+  entityOptions,
+  onClose,
+}: {
+  unit: OrgUnitItem | null;
+  parentOptions: OrgUnitItem[];
+  entityOptions: LegalEntityItem[];
+  onClose: () => void;
+}) {
   const { message } = App.useApp();
   const { t } = useI18n();
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
+  const [form] = Form.useForm<UnitForm>();
+  const save = useMutation({
+    mutationFn: async (values: UnitForm) => {
+      if (unit) {
+        return orgApi.updateUnit(unit.id, {
+          orgName: values.orgName,
+          orgType: values.orgType,
+          parentId: values.parentId ?? null,
+          legalEntityId: values.legalEntityId ?? null,
+        });
+      }
+      return orgApi.createUnit({
+        orgCode: values.orgCode,
+        orgName: values.orgName,
+        orgType: values.orgType,
+        parentId: values.parentId ?? null,
+        legalEntityId: values.legalEntityId ?? null,
+      });
+    },
+    onSuccess: async () => {
+      message.success(t(unit ? 'org.updated' : 'org.created'));
+      await qc.invalidateQueries({ queryKey: ['org-units'] });
+      await qc.invalidateQueries({ queryKey: ['org', 'units'] });
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t(unit ? 'org.updateFailed' : 'org.createFailed')),
+  });
+
+  return (
+    <Modal
+      open
+      title={unit ? t('org.modalEdit') : t('org.modalNew')}
+      width={640}
+      footer={null}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><ApartmentOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">
+            {unit ? t('org.leadUnitEditTitle', { name: unit.orgName }) : t('org.leadUnitCreateTitle')}
+          </div>
+          {unit ? t('org.leadUnitEdit') : t('org.leadUnitCreate')}
+        </div>
+      </div>
+      <Form<UnitForm>
+        form={form}
+        layout="vertical"
+        initialValues={
+          unit
+            ? {
+                orgCode: unit.orgCode,
+                orgName: unit.orgName,
+                orgType: unit.orgType as OrgType,
+                parentId: unit.parentId,
+                legalEntityId: unit.legalEntityId,
+              }
+            : { orgType: ORG_TYPES.DEPARTMENT }
+        }
+        onFinish={(values) => save.mutate(values)}
+      >
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('org.sectionBasic')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item label={t('org.column.code')} name="orgCode" rules={[{ required: true, message: t('org.codeRequired') }]}>
+              <Input maxLength={50} disabled={Boolean(unit)} />
+            </Form.Item>
+            <Form.Item label={t('org.column.name')} name="orgName" rules={[{ required: true, message: t('org.nameRequired') }]}>
+              <Input maxLength={200} />
+            </Form.Item>
+            <Form.Item label={t('org.column.type')} name="orgType" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
+              <Select options={Object.values(ORG_TYPES).map((v) => ({ value: v, label: ORG_TYPE_LABEL[v] }))} />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('org.sectionRelation')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item label={t('org.parent')} name="parentId" style={{ marginBottom: 0 }}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t('org.parentNone')}
+                options={parentOptions
+                  .filter((u) => u.id !== unit?.id)
+                  .map((u) => ({ value: u.id, label: `${u.orgCode} ${u.orgName}` }))}
+              />
+            </Form.Item>
+            <Form.Item label={t('org.legalEntity')} name="legalEntityId" style={{ marginBottom: 0 }}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t('org.legalEntityShared')}
+                options={entityOptions.map((e) => ({
+                  value: e.id,
+                  label: `${e.entityCode} ${e.entityName}`,
+                }))}
+              />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
+            {t('common.save')}
+          </Button>
+        </div>
+      </Form>
+    </Modal>
+  );
+}
+
+function LegalEntityModal({ entity, onClose }: { entity: LegalEntityItem | null; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [form] = Form.useForm<EntityForm>();
+  const save = useMutation({
+    mutationFn: async (values: EntityForm) => {
+      if (entity) {
+        return orgApi.updateLegalEntity(entity.id, {
+          entityName: values.entityName,
+          baseCurrency: values.baseCurrency,
+          countryCode: values.countryCode,
+          status: values.status,
+        });
+      }
+      return orgApi.createLegalEntity({
+        entityCode: values.entityCode,
+        entityName: values.entityName,
+        baseCurrency: values.baseCurrency,
+        countryCode: values.countryCode,
+      });
+    },
+    onSuccess: async () => {
+      message.success(t(entity ? 'org.updated' : 'org.entityCreated'));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['legal-entities'] }),
+        qc.invalidateQueries({ queryKey: ['org', 'accessible-legal-entities'] }),
+        qc.invalidateQueries({ queryKey: ['me'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t(entity ? 'org.updateFailed' : 'org.createFailed')),
+  });
+
+  return (
+    <Modal
+      open
+      title={entity ? t('org.entityEdit') : t('org.entityNew')}
+      width={640}
+      footer={null}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><BankOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">
+            {entity ? t('org.leadEntityEditTitle', { name: entity.entityName }) : t('org.leadEntityCreateTitle')}
+          </div>
+          {entity ? t('org.leadEntityEdit') : t('org.leadEntityCreate')}
+        </div>
+      </div>
+      <Form<EntityForm>
+        form={form}
+        layout="vertical"
+        initialValues={
+          entity
+            ? {
+                entityCode: entity.entityCode,
+                entityName: entity.entityName,
+                baseCurrency: entity.baseCurrency,
+                countryCode: entity.countryCode ?? 'CN',
+                status: entity.status as 'ACTIVE' | 'DISABLED',
+              }
+            : { baseCurrency: 'CNY', countryCode: 'CN', status: 'ACTIVE' }
+        }
+        onFinish={(values) => save.mutate(values)}
+      >
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('org.sectionBasic')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item label={t('org.entity.code')} name="entityCode" rules={[{ required: true, message: t('org.codeRequired') }]}>
+              <Input maxLength={50} disabled={Boolean(entity)} />
+            </Form.Item>
+            <Form.Item label={t('org.entity.name')} name="entityName" rules={[{ required: true, message: t('org.nameRequired') }]}>
+              <Input maxLength={200} />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('org.sectionFinance')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item
+              label={t('org.entity.baseCurrency')}
+              name="baseCurrency"
+              rules={[{ required: true, pattern: /^[A-Z]{3}$/, message: t('org.currencyRule') }]}
+              extra={entity ? t('org.currencyLockHint') : undefined}
+            >
+              <Input maxLength={3} style={{ textTransform: 'uppercase' }} />
+            </Form.Item>
+            <Form.Item
+              label={t('org.entity.countryCode')}
+              name="countryCode"
+              rules={[{ required: true, pattern: /^[A-Z]{2}$/, message: t('org.countryRule') }]}
+            >
+              <Input maxLength={2} style={{ textTransform: 'uppercase' }} />
+            </Form.Item>
+            {entity && (
+              <Form.Item label={t('org.column.status')} name="status" rules={[{ required: true }]} style={{ marginBottom: 0 }}>
+                <Select
+                  options={[
+                    { value: 'ACTIVE', label: t('org.statusActive') },
+                    { value: 'DISABLED', label: t('org.statusDisabled') },
+                  ]}
+                />
+              </Form.Item>
+            )}
+          </div>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
+            {t('common.save')}
+          </Button>
+        </div>
+      </Form>
+    </Modal>
+  );
+}
+
+export function OrgTab() {
+  const { t } = useI18n();
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me });
   const permissions = new Set(me?.user.permissions ?? []);
   const canViewOrg = permissions.has(PERMISSIONS.PLATFORM_ORG_VIEW);
@@ -34,13 +281,8 @@ export function OrgTab() {
 
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<OrgUnitItem | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [form] = Form.useForm<UnitForm>();
-
-  const [entityEditing, setEntityEditing] = useState<LegalEntityItem | null>(null);
-  const [entityModalOpen, setEntityModalOpen] = useState(false);
-  const [entityForm] = Form.useForm<EntityForm>();
+  const [unitEditor, setUnitEditor] = useState<OrgUnitItem | null | undefined>(undefined);
+  const [entityEditor, setEntityEditor] = useState<LegalEntityItem | null | undefined>(undefined);
 
   const legalEntities = useQuery({
     queryKey: ['legal-entities'],
@@ -52,138 +294,12 @@ export function OrgTab() {
     queryFn: () => orgApi.units({ page, size: 20, keyword }),
     enabled: canViewOrg,
   });
-
-  const invalidateBooks = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['legal-entities'] }),
-      queryClient.invalidateQueries({ queryKey: ['org', 'accessible-legal-entities'] }),
-      queryClient.invalidateQueries({ queryKey: ['me'] }),
-    ]);
-  };
-
-  const createMutation = useMutation({
-    mutationFn: orgApi.createUnit,
-    onSuccess: async () => {
-      message.success(t('org.created'));
-      setModalOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['org-units'] });
-    },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.createFailed')),
+  // 上级组织下拉需要跨页可选，独立于分页列表
+  const allUnits = useQuery({
+    queryKey: ['org', 'units', 'all'],
+    queryFn: () => orgApi.units({ page: 1, size: 200 }),
+    enabled: canViewOrg && canManageOrg,
   });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) =>
-      orgApi.updateUnit(id, body),
-    onSuccess: async () => {
-      message.success(t('org.updated'));
-      setModalOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['org-units'] });
-    },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.updateFailed')),
-  });
-
-  const createEntityMutation = useMutation({
-    mutationFn: orgApi.createLegalEntity,
-    onSuccess: async () => {
-      message.success(t('org.entityCreated'));
-      setEntityModalOpen(false);
-      await invalidateBooks();
-    },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.createFailed')),
-  });
-
-  const updateEntityMutation = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Parameters<typeof orgApi.updateLegalEntity>[1] }) =>
-      orgApi.updateLegalEntity(id, body),
-    onSuccess: async () => {
-      message.success(t('org.updated'));
-      setEntityModalOpen(false);
-      await invalidateBooks();
-    },
-    onError: (err) => message.error(err instanceof ApiError ? err.message : t('org.updateFailed')),
-  });
-
-  const openCreate = () => {
-    setEditing(null);
-    form.resetFields();
-    setModalOpen(true);
-  };
-
-  const openEdit = (record: OrgUnitItem) => {
-    setEditing(record);
-    form.setFieldsValue({
-      orgCode: record.orgCode,
-      orgName: record.orgName,
-      orgType: record.orgType as OrgType,
-      parentId: record.parentId,
-      legalEntityId: record.legalEntityId,
-    });
-    setModalOpen(true);
-  };
-
-  const submit = async () => {
-    const values = await form.validateFields();
-    if (editing) {
-      updateMutation.mutate({
-        id: editing.id,
-        body: {
-          orgName: values.orgName,
-          orgType: values.orgType,
-          parentId: values.parentId ?? null,
-          legalEntityId: values.legalEntityId ?? null,
-        },
-      });
-    } else {
-      createMutation.mutate({
-        orgCode: values.orgCode,
-        orgName: values.orgName,
-        orgType: values.orgType,
-        parentId: values.parentId ?? null,
-        legalEntityId: values.legalEntityId ?? null,
-      });
-    }
-  };
-
-  const openEntityCreate = () => {
-    setEntityEditing(null);
-    entityForm.resetFields();
-    entityForm.setFieldsValue({ baseCurrency: 'CNY', countryCode: 'CN' });
-    setEntityModalOpen(true);
-  };
-
-  const openEntityEdit = (record: LegalEntityItem) => {
-    setEntityEditing(record);
-    entityForm.setFieldsValue({
-      entityCode: record.entityCode,
-      entityName: record.entityName,
-      baseCurrency: record.baseCurrency,
-      countryCode: record.countryCode ?? 'CN',
-      status: record.status as 'ACTIVE' | 'DISABLED',
-    });
-    setEntityModalOpen(true);
-  };
-
-  const submitEntity = async () => {
-    const values = await entityForm.validateFields();
-    if (entityEditing) {
-      updateEntityMutation.mutate({
-        id: entityEditing.id,
-        body: {
-          entityName: values.entityName,
-          baseCurrency: values.baseCurrency,
-          countryCode: values.countryCode,
-          status: values.status,
-        },
-      });
-    } else {
-      createEntityMutation.mutate({
-        entityCode: values.entityCode,
-        entityName: values.entityName,
-        baseCurrency: values.baseCurrency,
-        countryCode: values.countryCode,
-      });
-    }
-  };
 
   const entityNameById = new Map((legalEntities.data ?? []).map((e) => [e.id, e.entityName]));
 
@@ -203,13 +319,14 @@ export function OrgTab() {
             />
             <div style={{ flex: 1 }} />
             {canManageOrg && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setUnitEditor(null)}>
                 {t('org.new')}
               </Button>
             )}
           </div>
 
           <Table<OrgUnitItem>
+            className="nx-table"
             size="small"
             rowKey="id"
             loading={units.isLoading}
@@ -246,7 +363,7 @@ export function OrgTab() {
                 title: t('common.actions'),
                 width: 90,
                 render: (_: unknown, record: OrgUnitItem) => (
-                  <Button type="link" size="small" onClick={() => openEdit(record)}>
+                  <Button type="link" size="small" onClick={() => setUnitEditor(record)}>
                     {t('org.edit')}
                   </Button>
                 ),
@@ -258,6 +375,7 @@ export function OrgTab() {
 
       <div style={{ marginTop: canViewOrg ? 24 : 0 }}>
         <Table<LegalEntityItem>
+          className="nx-table"
           size="small"
           rowKey="id"
           title={() => (
@@ -268,7 +386,7 @@ export function OrgTab() {
               </div>
               <div style={{ flex: 1 }} />
               {canManageEntity && (
-                <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openEntityCreate}>
+                <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setEntityEditor(null)}>
                   {t('org.entityNew')}
                 </Button>
               )}
@@ -292,7 +410,7 @@ export function OrgTab() {
               title: t('common.actions'),
               width: 90,
               render: (_: unknown, record: LegalEntityItem) => (
-                <Button type="link" size="small" onClick={() => openEntityEdit(record)}>
+                <Button type="link" size="small" onClick={() => setEntityEditor(record)}>
                   {t('org.edit')}
                 </Button>
               ),
@@ -301,82 +419,17 @@ export function OrgTab() {
         />
       </div>
 
-      <Modal
-        title={editing ? t('org.modalEdit') : t('org.modalNew')}
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={submit}
-        confirmLoading={createMutation.isPending || updateMutation.isPending}
-        destroyOnHidden
-      >
-        <Form<UnitForm> form={form} layout="vertical" initialValues={{ orgType: ORG_TYPES.DEPARTMENT }}>
-          <Form.Item label={t('org.column.code')} name="orgCode" rules={[{ required: true, message: t('org.codeRequired') }]}>
-            <Input maxLength={50} disabled={!!editing} />
-          </Form.Item>
-          <Form.Item label={t('org.column.name')} name="orgName" rules={[{ required: true, message: t('org.nameRequired') }]}>
-            <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item label={t('org.column.type')} name="orgType" rules={[{ required: true }]}>
-            <Select
-              options={Object.values(ORG_TYPES).map((v) => ({ value: v, label: ORG_TYPE_LABEL[v] }))}
-            />
-          </Form.Item>
-          <Form.Item label={t('org.parent')} name="parentId">
-            <Select
-              allowClear
-              placeholder={t('org.parentNone')}
-              options={(units.data?.items ?? [])
-                .filter((u) => u.id !== editing?.id)
-                .map((u) => ({ value: u.id, label: `${u.orgCode} ${u.orgName}` }))}
-            />
-          </Form.Item>
-          <Form.Item label={t('org.legalEntity')} name="legalEntityId">
-            <Select
-              allowClear
-              placeholder={t('org.legalEntityShared')}
-              options={(legalEntities.data ?? []).map((e) => ({
-                value: e.id,
-                label: `${e.entityCode} ${e.entityName}`,
-              }))}
-            />
-          </Form.Item>
-        </Form>
-        <Space />
-      </Modal>
-
-      <Modal
-        title={entityEditing ? t('org.entityEdit') : t('org.entityNew')}
-        open={entityModalOpen}
-        onCancel={() => setEntityModalOpen(false)}
-        onOk={submitEntity}
-        confirmLoading={createEntityMutation.isPending || updateEntityMutation.isPending}
-        destroyOnHidden
-      >
-        <Form<EntityForm> form={entityForm} layout="vertical" initialValues={{ baseCurrency: 'CNY', countryCode: 'CN', status: 'ACTIVE' }}>
-          <Form.Item label={t('org.entity.code')} name="entityCode" rules={[{ required: true, message: t('org.codeRequired') }]}>
-            <Input maxLength={50} disabled={!!entityEditing} />
-          </Form.Item>
-          <Form.Item label={t('org.entity.name')} name="entityName" rules={[{ required: true, message: t('org.nameRequired') }]}>
-            <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item label={t('org.entity.baseCurrency')} name="baseCurrency" rules={[{ required: true, pattern: /^[A-Z]{3}$/, message: t('org.currencyRule') }]} extra={entityEditing ? t('org.currencyLockHint') : undefined}>
-            <Input maxLength={3} style={{ textTransform: 'uppercase' }} />
-          </Form.Item>
-          <Form.Item label={t('org.entity.countryCode')} name="countryCode" rules={[{ required: true, pattern: /^[A-Z]{2}$/, message: t('org.countryRule') }]}>
-            <Input maxLength={2} style={{ textTransform: 'uppercase' }} />
-          </Form.Item>
-          {entityEditing && (
-            <Form.Item label={t('org.column.status')} name="status" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'ACTIVE', label: t('org.statusActive') },
-                  { value: 'DISABLED', label: t('org.statusDisabled') },
-                ]}
-              />
-            </Form.Item>
-          )}
-        </Form>
-      </Modal>
+      {unitEditor !== undefined && (
+        <UnitModal
+          unit={unitEditor}
+          parentOptions={allUnits.data?.items ?? units.data?.items ?? []}
+          entityOptions={legalEntities.data ?? []}
+          onClose={() => setUnitEditor(undefined)}
+        />
+      )}
+      {entityEditor !== undefined && (
+        <LegalEntityModal entity={entityEditor} onClose={() => setEntityEditor(undefined)} />
+      )}
     </div>
   );
 }

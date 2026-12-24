@@ -2509,3 +2509,136 @@ body {
 .ant-modal-root:not(.nx-palette-modal) .ant-modal:not(.ant-modal-confirm) .ant-modal-body {
   background: linear-gradient(180deg, #ffffff 0%, #fdfdff 100%);
 }
+
+/* ================= 配置类对话框：工具条 / 权限分组 / 设计器行 ================= */
+.nx-modal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 10px;
+}
+.nx-modal-toolbar .ant-input-affix-wrapper {
+  flex: 0 1 280px;
+  min-width: 180px;
+}
+.nx-perm-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 50vh;
+  overflow: auto;
+  padding-right: 2px;
+}
+.nx-perm-group {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #eef2f7;
+  background: #fafbfd;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.nx-perm-group.is-full {
+  border-color: rgba(79, 70, 229, 0.3);
+  background: linear-gradient(135deg, #f7f7ff 0%, #f2fbff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.nx-perm-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.nx-perm-group-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: #0f172a;
+}
+.nx-perm-group-meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.nx-perm-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.nx-perm-item-code {
+  margin-left: 4px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.nx-perm-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #94a3b8;
+  border: 1px dashed #dbe3ee;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.nx-design-row {
+  padding: 10px 12px 2px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  border: 1px solid #eef2f7;
+  background: #fafbfd;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.nx-design-row:hover {
+  border-color: rgba(79, 70, 229, 0.24);
+  background: #f8f9ff;
+}
+.nx-design-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.nx-design-row-index {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nx-design-row-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+}
+.nx-design-row-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+.nx-design-row .ant-form-item {
+  margin-bottom: 8px;
+}
+.nx-design-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #94a3b8;
+  border: 1px dashed #dbe3ee;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.nx-design-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #94a3b8;
+}

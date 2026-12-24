@@ -6,11 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import type { RoleCreateInput, RolePermissionsUpdateInput, RoleUpdateInput, UserCreateInput, UserUpdateInput } from '@nexus/shared';
+import type { RoleCreateInput, RolePermissionsUpdateInput, RoleUpdateInput, UserCreateInput, UserResetPasswordInput, UserUpdateInput } from '@nexus/shared';
 import { ERROR_CODES } from '@nexus/shared';
 import * as argon2 from 'argon2';
 import { v7 as uuidv7 } from 'uuid';
 import type { PageQuery, Paged } from '../../common/pagination';
+import { DEFAULT_ADMIN_PASSWORD } from '../../common/default-admin';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
 import { legalEntity, orgUnit, permission, role, rolePermission, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
@@ -285,6 +286,46 @@ export class IdentityAdminService {
         resourceType: 'user_account',
         resourceId: targetId,
         payload: { ...input },
+        ...meta,
+      });
+    });
+    return { ok: true };
+  }
+
+  async resetUserPassword(
+    tenantId: string,
+    actorId: string,
+    targetId: string,
+    input: UserResetPasswordInput,
+    meta: RequestMeta,
+  ): Promise<{ ok: true }> {
+    if (targetId === actorId) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.resetOwnPasswordNotAllowed') });
+    }
+    if (input.newPassword === DEFAULT_ADMIN_PASSWORD) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.resetPasswordDefaultForbidden') });
+    }
+    await this.assertUserInTenant(tenantId, targetId);
+    const passwordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
+    await withTenant(this.database, tenantId, async (tx) => {
+      const [account] = await tx
+        .update(userAccount)
+        .set({
+          passwordHash,
+          mustChangePassword: true,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(userAccount.id, targetId))
+        .returning({ loginName: userAccount.loginName });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.user.password.reset',
+        resourceType: 'user_account',
+        resourceId: targetId,
+        payload: { loginName: account?.loginName ?? null, mustChangePassword: true, existingSessionsInvalidated: true },
         ...meta,
       });
     });

@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import { PlusOutlined } from '@ant-design/icons';
+import { BellOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
@@ -24,9 +24,11 @@ function timeText(v: string | null, locale: string, t: Translate) {
 
 function SubscriptionModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
+  const interval = (Form.useWatch('intervalMinutes', form) as number | undefined) ?? 1440;
+  const presets = [15, 60, 360, 1440, 10080];
   const create = useMutation({
     mutationFn: (values: { name: string; reportType: string; intervalMinutes: number }) =>
       subscriptionApi.create({ ...values, enabled: true }),
@@ -41,32 +43,68 @@ function SubscriptionModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       title={t('sub.newTitle')}
-      okText={t('sub.create')}
-      onOk={form.submit}
-      confirmLoading={create.isPending}
+      width={600}
+      footer={null}
       onCancel={onClose}
       destroyOnHidden
     >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><BellOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">{t('sub.leadTitle')}</div>
+          {t('sub.leadDesc')}
+        </div>
+      </div>
       <Form
         form={form}
         layout="vertical"
         initialValues={{ reportType: 'SALES_SUMMARY', intervalMinutes: 1440 }}
         onFinish={(v) => create.mutate(v)}
       >
-        <Form.Item name="name" label={t('sub.name')} rules={[{ required: true, whitespace: true, message: t('sub.required') }]}>
-          <Input maxLength={100} placeholder={t('sub.namePlaceholder')} />
-        </Form.Item>
-        <Form.Item name="reportType" label={t('sub.reportType')} rules={[{ required: true }]}>
-          <Select options={TYPES.map((code) => ({ value: code, label: t('subType.' + code) }))} />
-        </Form.Item>
-        <Form.Item
-          name="intervalMinutes"
-          label={t('sub.interval')}
-          rules={[{ required: true }]}
-          extra={t('sub.intervalExtra')}
-        >
-          <InputNumber min={5} max={10080} style={{ width: '100%' }} />
-        </Form.Item>
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">{t('sub.sectionBasic')}</div>
+          <div className="nx-modal-grid">
+            <Form.Item name="name" label={t('sub.name')} rules={[{ required: true, whitespace: true, message: t('sub.required') }]}>
+              <Input maxLength={100} placeholder={t('sub.namePlaceholder')} />
+            </Form.Item>
+            <Form.Item name="reportType" label={t('sub.reportType')} rules={[{ required: true }]}>
+              <Select options={TYPES.map((code) => ({ value: code, label: t('subType.' + code) }))} />
+            </Form.Item>
+          </div>
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">
+            {t('sub.sectionSchedule')}
+            <span className="nx-modal-section-extra">{t('sub.intervalPreview', { text: intervalText(interval, t) })}</span>
+          </div>
+          <Form.Item
+            name="intervalMinutes"
+            label={t('sub.interval')}
+            rules={[{ required: true }]}
+            extra={t('sub.intervalExtra')}
+          >
+            <InputNumber min={5} max={10080} style={{ width: '100%' }} />
+          </Form.Item>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: '#94A3B8' }}>{t('sub.presetsLabel')}</span>
+            {presets.map((minutes) => (
+              <Button
+                key={minutes}
+                size="small"
+                type={interval === minutes ? 'primary' : 'default'}
+                onClick={() => form.setFieldValue('intervalMinutes', minutes)}
+              >
+                {intervalText(minutes, t)}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" icon={<PlusOutlined />} loading={create.isPending} onClick={() => form.submit()}>
+            {t('sub.create')}
+          </Button>
+        </div>
       </Form>
     </Modal>
   );
@@ -117,6 +155,7 @@ export function SubscriptionCard() {
       }
     >
       <Table<ReportSubscriptionItem>
+        className="nx-table"
         size="small"
         rowKey="id"
         loading={subs.isLoading}

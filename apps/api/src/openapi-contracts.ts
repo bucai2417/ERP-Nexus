@@ -52,6 +52,7 @@ register('get identity/users', page(z.object({ id, loginName: str, displayName: 
 register('get identity/roles', z.array(z.object({ id, roleName: str, roleCode: str, scopeType: str, permissionCount: num, userCount: num, isSystem: z.boolean() })));
 register('post identity/users', z.object({ id, loginName: str }), shared.userCreateSchema);
 register('patch identity/users/{id}', ok, shared.userUpdateSchema);
+register('post identity/users/{id}/reset-password', ok, shared.userResetPasswordSchema);
 const contact = { contactName: nullable, contactPhone: nullable, email: nullable, address: nullable, taxNo: nullable };
 for (const [kind, item, create, update] of [
   ['customers', z.object({ ...common, ...contact, tenantId: id, customerCode: str, customerName: str, customerType: str, creditLimit: str, currency: str, customValues: z.record(z.unknown()).optional() }), shared.customerCreateSchema, shared.customerUpdateSchema],

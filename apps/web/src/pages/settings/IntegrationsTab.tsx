@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import { ApiOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Input, Modal, Popconfirm, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
@@ -39,41 +40,64 @@ function ConfigModal({ item, onClose }: { item: IntegrationItem; onClose: () => 
     <Modal
       open
       title={t('int.modalTitle', { name: item.name })}
-      width={560}
-      okText={t('int.ok')}
-      onOk={form.submit}
-      confirmLoading={save.isPending}
+      width={620}
+      footer={null}
       onCancel={onClose}
       destroyOnHidden
     >
+      <div className="nx-modal-lead">
+        <span className="nx-modal-lead-icon"><ApiOutlined /></span>
+        <div className="nx-modal-lead-body">
+          <div className="nx-modal-lead-title">{t('int.leadTitle', { name: item.name })}</div>
+          {t('int.leadDesc')}
+        </div>
+      </div>
       <Form form={form} layout="vertical" initialValues={initial} onFinish={(v) => save.mutate(v)}>
-        {item.fields.map((f) => (
-          <Form.Item
-            key={f.key}
-            name={f.key}
-            label={f.label}
-            extra={
-              f.secret
-                ? item.configuredSecrets.includes(f.key)
-                  ? t('int.secretSaved')
-                  : t('int.secretMissing')
-                : undefined
-            }
-          >
-            {f.secret ? (
-              <Input.Password
-                placeholder={item.configuredSecrets.includes(f.key) ? t('int.secretPlaceholderSaved') : t('int.secretPlaceholderMissing')}
-                autoComplete="new-password"
-                maxLength={500}
-              />
-            ) : (
-              <Input placeholder={f.placeholder ?? ''} maxLength={500} />
-            )}
-          </Form.Item>
-        ))}
-        <Form.Item name="enabled" label={t('int.enabled')} valuePropName="checked">
-          <Switch />
-        </Form.Item>
+        <div className="nx-modal-section" style={{ marginTop: 14 }}>
+          <div className="nx-modal-section-title">
+            {t('int.sectionConnection')}
+            <span className="nx-modal-section-extra">{item.provider}</span>
+          </div>
+          {item.fields.map((f) => (
+            <Form.Item
+              key={f.key}
+              name={f.key}
+              label={f.label}
+              extra={
+                f.secret
+                  ? item.configuredSecrets.includes(f.key)
+                    ? t('int.secretSaved')
+                    : t('int.secretMissing')
+                  : undefined
+              }
+            >
+              {f.secret ? (
+                <Input.Password
+                  placeholder={item.configuredSecrets.includes(f.key) ? t('int.secretPlaceholderSaved') : t('int.secretPlaceholderMissing')}
+                  autoComplete="new-password"
+                  maxLength={500}
+                />
+              ) : (
+                <Input placeholder={f.placeholder ?? ''} maxLength={500} />
+              )}
+            </Form.Item>
+          ))}
+        </div>
+        <div className="nx-modal-section">
+          <div className="nx-modal-section-title">{t('int.sectionStatus')}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Form.Item name="enabled" valuePropName="checked" noStyle>
+              <Switch />
+            </Form.Item>
+            <span style={{ fontSize: 12.5, color: '#64748B' }}>{t('int.enabledHint')}</span>
+          </div>
+        </div>
+        <div className="nx-modal-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
+            {t('int.ok')}
+          </Button>
+        </div>
       </Form>
     </Modal>
   );
@@ -110,6 +134,7 @@ export function IntegrationsTab() {
         {t('int.hint')}
       </div>
       <Table<IntegrationItem>
+        className="nx-table"
         size="small"
         rowKey="provider"
         loading={list.isLoading}
