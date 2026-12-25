@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { PERMISSIONS as P, type AgentCapabilities, type AgentDraft, type AgentMetric, type AgentQuestion, type AgentTool, type AgentTurn, type AgentProposal, salesOrderCreateSchema, purchaseOrderCreateSchema } from '@nexus/shared';
 import type { Database } from '../../db/client';
-import { aiConversation, aiProposal, aiQueryLog } from '../../db/schema';
+import { aiConversation, aiProposal, aiQueryLog, aiRunCheckpoint, aiToolCall, type AgentTraceEntry, type AgentUsage } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { isSessionLegalEntityAllowed, resolveAccessibleLegalEntities, resolvePermissions } from '../identity/access';
 import { AuditService } from '../platform/audit.service';
@@ -14,10 +14,19 @@ import { AgentModel, localPlan, scrub, type ReadTool } from './agent-model';
 import { draftRights, has, queryMetric, reader, toolRights, type Principal } from './metrics';
 import { parseDraft, preview, validateSnapshot } from './draft';
 import { t } from '../../common/i18n';
+import { config } from '../../config';
+import { AiConfigService } from './config.service';
+import { AiToolCatalog } from './ai-tool-catalog';
+import { runReactAgent, mergeResumeMessages, type RunEvent } from './react-runner';
+import type { BaseMessage } from '@langchain/core/messages';
+import type { AiRunResume } from '@nexus/shared';
 
-interface Meta { requestId?: string; clientIp?: string }
+import { aiRunEvent } from '../../db/schema';
+import { randomUUID } from 'node:crypto';
+
+interface Meta { requestId?: string; clientIp?: string; cookie?: string; locale?: string; abortSignal?: AbortSignal }
 const missing = () => new NotFoundException(t('ai.answer.notFound'));
-const owns = (table: typeof aiConversation | typeof aiProposal | typeof aiQueryLog, actor: Principal) =>
+const owns = (table: typeof aiConversation | typeof aiProposal | typeof aiQueryLog | typeof aiToolCall | typeof aiRunCheckpoint, actor: Principal) =>
   and(eq(table.tenantId, actor.tenantId), eq(table.userId, actor.userId));
 function assertAccess(actor: Principal, codes: string[]) {
   if (!has(actor, [P.AI_ASSISTANT_USE, ...codes])) throw new ForbiddenException(t('ai.answer.noToolPermission'));
@@ -26,8 +35,8 @@ function publicProposal(p: typeof aiProposal.$inferSelect): AgentProposal {
   const status = p.status === 'PENDING' && p.expiresAt.getTime() <= Date.now() ? 'EXPIRED' : p.status;
   return { id: p.id, status: status as AgentProposal['status'], draft: p.draft, expiresAt: p.expiresAt.toISOString(), documentNo: p.documentNo };
 }
-function publicTurn(q: typeof aiQueryLog.$inferSelect, p?: typeof aiProposal.$inferSelect): AgentTurn {
-  return { id: q.id, conversationId: q.conversationId, question: q.question, answer: q.answer, createdAt: q.createdAt.toISOString(), mode: q.mode, metrics: q.metrics, proposal: p ? publicProposal(p) : null };
+function publicTurn(q: typeof aiQueryLog.$inferSelect, p?: typeof aiProposal.$inferSelect): AgentTurn & { trace: AgentTraceEntry[]; usage: AgentUsage } {
+  return { id: q.id, conversationId: q.conversationId, question: q.question, answer: q.answer, createdAt: q.createdAt.toISOString(), mode: q.mode, metrics: q.metrics, proposal: p ? publicProposal(p) : null, trace: q.trace ?? [], usage: q.usage ?? { inputTokens: 0, outputTokens: 0 } };
 }
 
 @Injectable()
@@ -38,12 +47,18 @@ export class AgentService {
     private readonly model: AgentModel,
     private readonly sales: SalesOrderService,
     private readonly purchase: PurchaseOrderService,
+    private readonly aiConfig: AiConfigService,
+    private readonly catalog: AiToolCatalog,
   ) {}
 
   capabilities(actor: Principal): AgentCapabilities {
     const tools: AgentTool[] = this.readers(actor);
     if (has(actor, draftRights('sales')) || has(actor, draftRights('purchase'))) tools.push('draft');
-    return { modelAvailable: this.model.available(actor.tenantId), tools, canConfirm: has(actor, [P.AI_PROPOSAL_CONFIRM]) };
+    return { modelAvailable: this.model.available(actor.tenantId) || config.ai.tenants.includes(actor.tenantId), tools, canConfirm: has(actor, [P.AI_PROPOSAL_CONFIRM]) };
+  }
+
+  toolCatalog(actor: Principal) {
+    return this.catalog.catalog(actor);
   }
 
   private readers(actor: Principal) {
@@ -61,6 +76,47 @@ export class AgentService {
         throw new ForbiddenException(t('ai.answer.authChanged'));
       }
       return fn(tx);
+    });
+  }
+
+  renameConversation(actor: Principal, id: string, title: string) {
+    return this.scoped(actor, async tx => {
+      const [updated] = await tx.update(aiConversation).set({ title: title.trim().slice(0, 100), updatedAt: new Date() })
+        .where(and(owns(aiConversation, actor), eq(aiConversation.id, id))).returning();
+      if (!updated) throw missing();
+      return { id: updated.id, title: updated.title, updatedAt: updated.updatedAt.toISOString() };
+    });
+  }
+
+  deleteConversation(actor: Principal, id: string) {
+    return this.scoped(actor, async tx => {
+      const turns = await tx.select({ id: aiQueryLog.id }).from(aiQueryLog)
+        .where(and(owns(aiQueryLog, actor), eq(aiQueryLog.conversationId, id)));
+      const ids = turns.map(t => t.id);
+      if (ids.length) {
+        await tx.delete(aiProposal).where(and(owns(aiProposal, actor), inArray(aiProposal.queryId, ids)));
+        await tx.delete(aiToolCall).where(and(owns(aiToolCall, actor), eq(aiToolCall.conversationId, id)));
+        await tx.delete(aiQueryLog).where(and(owns(aiQueryLog, actor), eq(aiQueryLog.conversationId, id)));
+      }
+      await tx.delete(aiRunCheckpoint).where(and(owns(aiRunCheckpoint, actor), eq(aiRunCheckpoint.conversationId, id)));
+      const [deleted] = await tx.delete(aiConversation)
+        .where(and(owns(aiConversation, actor), eq(aiConversation.id, id))).returning();
+      if (!deleted) throw missing();
+      await this.audit.record(tx, {
+        tenantId: actor.tenantId, userId: actor.userId, action: 'ai.conversation.delete',
+        resourceType: 'ai_conversation', resourceId: id, payload: { deletedTurns: ids.length },
+      });
+      return { ok: true };
+    });
+  }
+
+  async runEvents(actor: Principal, runId: string, afterSeq = 0) {
+    return this.scoped(actor, async tx => {
+      const items = await tx.select().from(aiRunEvent).where(and(
+        eq(aiRunEvent.tenantId, actor.tenantId), eq(aiRunEvent.userId, actor.userId),
+        eq(aiRunEvent.runId, runId), sql`${aiRunEvent.seq} > ${afterSeq}`,
+      )).orderBy(aiRunEvent.seq).limit(200);
+      return { runId, items: items.map(e => ({ seq: e.seq, event: e.event, data: e.data })) };
     });
   }
 
@@ -164,6 +220,129 @@ export class AgentService {
         payload: { mode, identity: reader, tools: metrics.map(m => m.tool), proposalId: proposal?.id, durationMs: turn.durationMs } });
       return publicTurn(turn, proposal);
     });
+  }
+
+  private async persistTurn(
+    actor: Principal, request: AgentQuestion, question: string, answer: string, mode: string,
+    metrics: AgentMetric[], rights: Set<string>, trace: AgentTraceEntry[], usage: AgentUsage, started: number,
+    conversationId?: string, meta: Meta = {},
+  ) {
+    return this.scoped(actor, async tx => {
+      assertAccess(actor, [...rights]);
+      const title = metrics.map(m => m.label).join(' · ').slice(0, 96) || t('ai.answer.consultTitle');
+      let cid = conversationId;
+      if (!cid) {
+        const [conversation] = await tx.insert(aiConversation).values({ tenantId: actor.tenantId, userId: actor.userId, title }).returning();
+        cid = conversation.id;
+      } else {
+        const [updated] = await tx.update(aiConversation).set({ updatedAt: new Date() })
+          .where(and(owns(aiConversation, actor), eq(aiConversation.id, cid))).returning();
+        if (!updated) throw missing();
+      }
+      const [turn] = await tx.insert(aiQueryLog).values({
+        tenantId: actor.tenantId, userId: actor.userId, conversationId: cid, question, answer, mode,
+        metrics, permissions: [...rights], trace, usage, durationMs: Date.now() - started,
+      }).returning();
+      await this.audit.record(tx, {
+        tenantId: actor.tenantId, userId: actor.userId, ...meta,
+        action: 'ai.query', resourceType: 'ai_query_log', resourceId: turn.id,
+        payload: { mode, identity: reader, tools: trace.map(x => x.tool), durationMs: turn.durationMs, usage },
+      });
+      return publicTurn(turn);
+    });
+  }
+
+  private async lastRunSeq(actor: Principal, runId: string) {
+    return this.scoped(actor, async tx => {
+      const [row] = await tx.select({ seq: sql<number>`coalesce(max(${aiRunEvent.seq}), 0)::int` })
+        .from(aiRunEvent)
+        .where(and(eq(aiRunEvent.tenantId, actor.tenantId), eq(aiRunEvent.userId, actor.userId), eq(aiRunEvent.runId, runId)));
+      return row?.seq ?? 0;
+    });
+  }
+
+  private async persistEvent(actor: Principal, runId: string, seq: number, event: string, data: Record<string, unknown>) {
+    await this.scoped(actor, tx => tx.insert(aiRunEvent).values({
+      tenantId: actor.tenantId, userId: actor.userId, runId, seq, event, data,
+    }).onConflictDoNothing());
+  }
+
+  private async emitRun(actor: Principal, runId: string, counter: { seq: number },
+    onEvent: (event: RunEvent) => void, event: string, data: Record<string, unknown>) {
+    counter.seq += 1;
+    const payload = { ...data, runId, seq: counter.seq };
+    await this.persistEvent(actor, runId, counter.seq, event, payload);
+    onEvent({ event, data: payload });
+  }
+
+  async askStream(actor: Principal, request: AgentQuestion, meta: Meta, onEvent: (event: RunEvent) => void, runId = randomUUID()) {
+    const started = Date.now();
+    const counter = { seq: 0 };
+    let emitChain: Promise<void> = Promise.resolve();
+    const emit = (event: string, data: Record<string, unknown>) => {
+      emitChain = emitChain.then(() => this.emitRun(actor, runId, counter, onEvent, event, data));
+      return emitChain;
+    };
+    const question = scrub(request.question);
+    if (/付款|转账|打款|发薪|调薪|过账|批量改价|库存调整|直接出库|直接入库|授权|提权|自动审批|payment|transfer|payroll|posting|reprice|stock adjustment|grant|authorize|auto.?approve|执行\s*SQL/i.test(question)) {
+      const turn = await this.persistTurn(actor, request, question, t('ai.answer.refuse'), 'REVIEW', [], new Set(), [], { inputTokens: 0, outputTokens: 0 }, started, request.conversationId);
+      await emit('content', { answer: turn.answer });
+      await emit('end', { status: 'COMPLETED', turn });
+      return turn;
+    }
+    const effective = await this.aiConfig.effective(actor.tenantId, actor.userId, actor.permissions);
+    const result = await runReactAgent({
+      db: this.db, audit: this.audit, catalog: this.catalog, actor, question,
+      effective, cookie: meta.cookie, locale: meta.locale, meta, abortSignal: meta.abortSignal,
+      onEvent: (ev) => { void emit(ev.event, ev.data); },
+    });
+    if (result.status === 'SUSPENDED') {
+      await this.scoped(actor, async tx => {
+        await tx.insert(aiRunCheckpoint).values({
+          id: runId, tenantId: actor.tenantId, userId: actor.userId, conversationId: request.conversationId ?? null,
+          status: 'SUSPENDED', messages: result.messages, pendingConfirm: result.pendingConfirm,
+          usage: result.usage, expiresAt: new Date(Date.now() + 900000),
+        });
+      });
+      await emit('suspended', { runId, pendingConfirm: result.pendingConfirm, answer: result.answer });
+      return { status: 'SUSPENDED', runId, pendingConfirm: result.pendingConfirm, answer: result.answer };
+    }
+    const turn = await this.persistTurn(actor, request, question, result.answer, 'AGENT', [],
+      new Set(actor.permissions), result.trace, result.usage, started, request.conversationId, meta);
+    await emit('end', { status: 'COMPLETED', turn });
+    return { status: 'COMPLETED', runId, turn };
+  }
+
+  async resumeRun(actor: Principal, runId: string, input: AiRunResume, meta: Meta) {
+    const checkpoint = await this.scoped(actor, async tx => {
+      const [row] = await tx.select().from(aiRunCheckpoint)
+        .where(and(eq(aiRunCheckpoint.tenantId, actor.tenantId), eq(aiRunCheckpoint.userId, actor.userId), eq(aiRunCheckpoint.id, runId)))
+        .limit(1);
+      if (!row || row.expiresAt.getTime() <= Date.now()) throw missing();
+      if (row.status !== 'SUSPENDED') throw new ConflictException(t('ai.answer.proposalExpired'));
+      if (!row.pendingConfirm || row.pendingConfirm.confirmKey !== input.confirmKey) throw new ConflictException(t('ai.answer.proposalExpired'));
+      const [claimed] = await tx.update(aiRunCheckpoint)
+        .set({ status: input.decision === 'approve' ? 'APPROVED' : 'REJECTED' })
+        .where(and(eq(aiRunCheckpoint.id, runId), eq(aiRunCheckpoint.status, 'SUSPENDED')))
+        .returning();
+      if (!claimed) throw new ConflictException(t('ai.answer.proposalExpired'));
+      return row;
+    });
+    const effective = await this.aiConfig.effective(actor.tenantId, actor.userId, actor.permissions);
+    const confirmedKeys = new Set<string>(input.decision === 'approve' ? [input.confirmKey] : []);
+    const messages = mergeResumeMessages(checkpoint.messages as BaseMessage[], input.decision, input.confirmKey);
+    const result = await runReactAgent({
+      db: this.db, audit: this.audit, catalog: this.catalog, actor,
+      question: t('ai.answer.resumeQuestion'), effective, confirmedKeys,
+      priorMessages: messages, cookie: meta.cookie, locale: meta.locale, meta,
+    });
+    const turn = await this.persistTurn(actor, { question: t('ai.answer.resumeQuestion'), useModel: true },
+      t('ai.answer.resumeQuestion'), result.answer, 'AGENT', [], new Set(actor.permissions),
+      result.trace, result.usage, Date.now(), checkpoint.conversationId ?? undefined, meta);
+    const counter = { seq: await this.lastRunSeq(actor, runId) };
+    await this.emitRun(actor, runId, counter, () => {}, 'content', { answer: result.answer });
+    await this.emitRun(actor, runId, counter, () => {}, 'end', { status: result.status, turn });
+    return { status: result.status, runId, turn, pendingConfirm: result.pendingConfirm };
   }
 
   decide(actor: Principal, id: string, action: 'confirm' | 'cancel', meta: Meta) {

@@ -11,12 +11,13 @@ export class LoginRateLimiter {
     private readonly limit: number,
     private readonly windowSeconds: number,
     redisUrl?: string,
+    private readonly keyPrefix = 'auth:ip',
   ) {
     if (redisUrl) this.redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   }
 
   async consume(ip: string): Promise<void> {
-    const key = `auth:ip:${createHash('sha256').update(ip).digest('hex')}`;
+    const key = `${this.keyPrefix}:${createHash('sha256').update(ip).digest('hex')}`;
     let count: number;
     let remaining: number;
     if (this.redis) {

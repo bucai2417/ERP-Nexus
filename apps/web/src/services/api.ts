@@ -981,12 +981,105 @@ export const aiApi = {
   },
   conversations: (params: { page?: number; size?: number }) =>
     apiFetch<PagedResult<AgentConversation>>(`/ai/conversations${qs(params)}`),
+  renameConversation: (id: string, title: string) =>
+    apiFetch<AgentConversation>(`/ai/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  deleteConversation: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/conversations/${id}/delete`, { method: 'POST', body: '{}' }),
+  runEvents: (runId: string, afterSeq = 0) =>
+    apiFetch<{ runId: string; items: { seq: number; event: string; data: Record<string, unknown> }[] }>(`/ai/runs/${runId}/events${qs({ afterSeq })}`),
   history: (id: string, params: { page?: number; size?: number }) =>
     apiFetch<PagedResult<AgentTurn>>(`/ai/conversations/${id}${qs(params)}`),
   ask: (body: AgentQuestion) => apiFetch<AgentTurn>('/ai/questions', { method: 'POST', body: JSON.stringify(body) }),
   confirm: (id: string) => apiFetch<AgentProposal>(`/ai/proposals/${id}/confirm`, { method: 'POST', body: '{}' }),
   cancel: (id: string) => apiFetch<AgentProposal>(`/ai/proposals/${id}/cancel`, { method: 'POST', body: '{}' }),
+  tools: () => apiFetch<{ modelAvailable: boolean; tenantWhitelisted: boolean; tools: AgentCatalogTool[] }>('/ai/tools'),
+  config: () => apiFetch<AiConfigView>('/ai/config'),
+  updateProvider: (body: Record<string, unknown>) =>
+    apiFetch<{ ok: boolean; hasSecrets: boolean; configuredSecrets: string[] }>('/ai/config/provider', { method: 'PATCH', body: JSON.stringify(body) }),
+  updateAgent: (body: Record<string, unknown>) =>
+    apiFetch<{ ok: boolean }>('/ai/config/agent', { method: 'PATCH', body: JSON.stringify(body) }),
+  updatePolicy: (body: Record<string, unknown>) =>
+    apiFetch<{ ok: boolean }>('/ai/config/policies', { method: 'PATCH', body: JSON.stringify(body) }),
+  testProvider: () => apiFetch<{ ok: boolean; status: string }>('/ai/config/test', { method: 'POST', body: '{}' }),
+  preferences: () => apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean }>('/ai/preferences'),
+  updatePreferences: (body: Record<string, unknown>) =>
+    apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean }>('/ai/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
+  resumeRun: (runId: string, body: { decision: 'approve' | 'reject'; confirmKey: string }) =>
+    apiFetch<{ status: string; runId: string; turn?: AgentTurn; pendingConfirm?: unknown }>(`/ai/runs/${runId}/resume`, { method: 'POST', body: JSON.stringify(body) }),
+  knowledgeDocs: (params: { page?: number; size?: number } = {}) =>
+    apiFetch<PagedResult<{ id: string; title: string; category: string; enabled: boolean; updatedAt: string; chunks: number }>>(`/ai/knowledge${qs(params)}`),
+  createKnowledgeDoc: (body: { title: string; category: string; content: string; enabled?: boolean }) =>
+    apiFetch<{ id: string; chunks: number }>('/ai/knowledge', { method: 'POST', body: JSON.stringify(body) }),
+  updateKnowledgeDoc: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ id: string; chunks: number | null }>(`/ai/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteKnowledgeDoc: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/knowledge/${id}`, { method: 'DELETE' }),
+  searchKnowledge: (q: string, limit = 5) =>
+    apiFetch<{ docId: string; title: string; category: string; chunkIndex: number; content: string; score: number }[]>(`/ai/knowledge/search${qs({ q, limit })}`),
+  streamAsk: async (
+    body: AgentQuestion,
+    onEvent: (event: string, data: Record<string, unknown>) => void,
+    signal?: AbortSignal,
+    lastEventId?: number,
+  ): Promise<void> => {
+    const response = await fetch('/api/v1/ai/stream', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'content-type': 'application/json',
+        'x-nexus-csrf': '1',
+        ...(lastEventId ? { 'last-event-id': String(lastEventId) } : {}),
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok || !response.body) throw new ApiError(response.status, `请求失败（HTTP ${response.status}）`);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index: number;
+      while ((index = buffer.indexOf('\n\n')) >= 0) {
+        const chunk = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+        const eventLine = chunk.split('\n').find(l => l.startsWith('event: '));
+        const dataLine = chunk.split('\n').find(l => l.startsWith('data: '));
+        if (eventLine && dataLine) {
+          try { onEvent(eventLine.slice(7), JSON.parse(dataLine.slice(6))); } catch { /* 忽略非法分片 */ }
+        }
+      }
+    }
+  },
 };
+
+export interface AgentCatalogTool {
+  name: string;
+  title: string;
+  description: string;
+  source: 'explicit' | 'openapi';
+  risk: 'safe' | 'write' | 'danger';
+  tags: string[];
+  requiredPermissions: string[];
+  needsConfirm: boolean;
+  enabled: boolean;
+  requireConfirm: boolean;
+}
+
+export interface AiConfigView {
+  provider: {
+    baseUrl: string; model: string; temperature: string; maxTokens: number; enabled: boolean;
+    configuredSecrets: string[]; hasSecrets: boolean; lastTestAt: string | null;
+    lastTestStatus: string | null; envFallback: boolean;
+  };
+  agent: { systemPrompt: string | null; maxSteps: number; dailyTokenLimit: number; autoApproveDanger: boolean };
+  policies: { toolName: string; enabled: boolean; requireConfirm: boolean }[];
+  tenantWhitelisted: boolean;
+  modelReady: boolean;
+  blockers: string[];
+}
 
 export interface OrderMetricData {
   count: number;
@@ -2438,6 +2531,42 @@ export const integrationApi = {
       body: '{}',
     }),
   reset: (provider: string) => apiFetch<{ ok: true }>(`/integrations/${provider}`, { method: 'DELETE' }),
+};
+
+// ------------------------------------------------------------------ Outbox Webhook 订阅
+
+export interface OutboxSubscriptionItem {
+  id: string;
+  name: string;
+  eventPattern: string;
+  targetUrl: string;
+  enabled: boolean;
+  hasSecret: boolean;
+  createdAt: string;
+}
+
+export interface OutboxDeliveryItem {
+  id: string;
+  eventId: string;
+  subscriptionId: string;
+  status: string;
+  attempts: number;
+  lastError: string | null;
+  lastStatus: number | null;
+  nextAttemptAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+}
+
+export const outboxApi = {
+  subscriptions: () => apiFetch<{ items: OutboxSubscriptionItem[]; total: number }>('/platform/outbox/subscriptions?page=1&size=50'),
+  createSubscription: (body: { name: string; eventPattern: string; targetUrl: string; secret?: string; enabled: boolean }) =>
+    apiFetch<{ id: string }>('/platform/outbox/subscriptions', { method: 'POST', body: JSON.stringify(body) }),
+  updateSubscription: (id: string, body: { enabled?: boolean; name?: string; eventPattern?: string; targetUrl?: string; secret?: string }) =>
+    apiFetch<{ ok: true }>(`/platform/outbox/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteSubscription: (id: string) =>
+    apiFetch<{ ok: true }>(`/platform/outbox/subscriptions/${id}`, { method: 'DELETE' }),
+  deliveries: () => apiFetch<{ items: OutboxDeliveryItem[]; total: number }>('/platform/outbox/deliveries?page=1&size=50'),
 };
 
 // ------------------------------------------------------------------ 业务自动化

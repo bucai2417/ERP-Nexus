@@ -5,7 +5,7 @@ import { ERROR_CODES } from '@nexus/shared';
 import { nextDocumentNo } from '../../common/document-number';
 import { journalSequenceScope, legalEntityCond } from '../../common/books';
 import type { Database } from '../../db/client';
-import { journalEntry, journalLine, ledgerAccount } from '../../db/schema';
+import { journalEntry, journalLine, ledgerAccount, tenant } from '../../db/schema';
 import { assertOpenPeriod } from './accounting-period.service';
 import { t } from '../../common/i18n';
 
@@ -14,6 +14,7 @@ const Money = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = {
   '1002': { name: '银行存款', type: 'ASSET' },
   '1122': { name: '应收账款', type: 'ASSET' },
+  '1221': { name: '坏账准备', type: 'ASSET' },
   '1405': { name: '库存商品', type: 'ASSET' },
   '1403': { name: '原材料', type: 'ASSET' },
   '1602': { name: '累计折旧', type: 'ASSET' },
@@ -25,13 +26,19 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '2202': { name: '应付账款', type: 'LIABILITY' },
   '2211': { name: '应付职工薪酬', type: 'LIABILITY' },
   '2221': { name: '应交税费', type: 'LIABILITY' },
+  '2222': { name: '应交所得税', type: 'LIABILITY' },
   '2241': { name: '其他应付款', type: 'LIABILITY' },
+  '4002': { name: '其他综合收益', type: 'EQUITY' },
   '4103': { name: '本年利润', type: 'EQUITY' },
   '4104': { name: '未分配利润', type: 'EQUITY' },
   '6001': { name: '主营业务收入', type: 'REVENUE' },
   '6301': { name: '营业外收入', type: 'REVENUE' },
+  '6403': { name: '税金及附加', type: 'EXPENSE' },
+  '6801': { name: '所得税费用', type: 'EXPENSE' },
   '6602': { name: '管理费用', type: 'EXPENSE' },
+  '6603': { name: '财务费用—汇兑损益', type: 'EXPENSE' },
   '6701': { name: '资产减值损失', type: 'EXPENSE' },
+  '6702': { name: '信用减值损失', type: 'EXPENSE' },
   '6711': { name: '营业外支出', type: 'EXPENSE' },
 };
 
@@ -60,6 +67,18 @@ export const ASSET_IMPAIRMENT_LOSS_CODE = '6701';
 export const ASSET_IMPAIRMENT_PROVISION_CODE = '1604';
 export const MANUFACTURING_OVERHEAD_CODE = '5101';
 export const ASSET_IMPAIRMENT_SOURCE = 'ASSET_IMPAIRMENT';
+export const FX_REVALUATION_CODE = '6603';
+export const FX_REVALUATION_SOURCE = 'FX_REVALUATION';
+export const BAD_DEBT_PROVISION_CODE = '1221';
+export const BAD_DEBT_EXPENSE_CODE = '6702';
+export const BAD_DEBT_PROVISION_SOURCE = 'BAD_DEBT_PROVISION';
+export const INCOME_TAX_CODE = '2222';
+export const INCOME_TAX_EXPENSE_CODE = '6801';
+export const INCOME_TAX_SOURCE = 'INCOME_TAX_SETTLEMENT';
+export const SURCHARGE_EXPENSE_CODE = '6403';
+export const SURCHARGE_SOURCE = 'TAX_SURCHARGE';
+export const INPUT_TAX_TRANSFER_CODE = '2221';
+export const INPUT_TAX_TRANSFER_SOURCE = 'INPUT_TAX_TRANSFER';
 
 export async function ensureDefaultAccounts(tx: Database, tenantId: string, legalEntityId: string | null = null) {
   const bookId = legalEntityId ?? null;
@@ -91,6 +110,9 @@ export interface AutoJournalLine {
   summary?: string;
   debit?: string;
   credit?: string;
+  currency?: string;
+  originalDebit?: string;
+  originalCredit?: string;
 }
 
 export async function postAutoJournal(
@@ -128,12 +150,20 @@ export async function postAutoJournal(
     }
     totalDebit = totalDebit.plus(debit);
     totalCredit = totalCredit.plus(credit);
-    return { lineNo: idx + 1, accountId, summary: l.summary ?? null, debit: debit.toFixed(6), credit: credit.toFixed(6) };
+    return {
+      lineNo: idx + 1, accountId, summary: l.summary ?? null,
+      debit: debit.toFixed(6), credit: credit.toFixed(6),
+      ...(l.currency ? { currency: l.currency } : {}),
+      ...(l.originalDebit ? { originalDebit: new Money(l.originalDebit).toFixed(6) } : {}),
+      ...(l.originalCredit ? { originalCredit: new Money(l.originalCredit).toFixed(6) } : {}),
+    };
   });
   if (!totalDebit.eq(totalCredit) || totalDebit.lte(0)) {
     throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-journal-entry-is-not-balanced') });
   }
   const voucherNo = await nextDocumentNo(tx, tenantId, journalSequenceScope(bookId), 'JE');
+  const [tenantRow] = await tx.select({ voucherReviewMode: tenant.voucherReviewMode }).from(tenant).where(eq(tenant.id, tenantId)).limit(1);
+  const reviewRequired = tenantRow?.voucherReviewMode === 'REVIEW';
   const [entry] = await tx
     .insert(journalEntry)
     .values({
@@ -145,7 +175,7 @@ export async function postAutoJournal(
       sourceType: input.sourceType,
       sourceId: input.sourceId ?? null,
       sourceNo: input.sourceNo ?? null,
-      status: 'POSTED',
+      status: reviewRequired ? 'DRAFT' : 'POSTED',
       totalDebit: totalDebit.toFixed(6),
       totalCredit: totalCredit.toFixed(6),
       createdBy: input.createdBy ?? null,

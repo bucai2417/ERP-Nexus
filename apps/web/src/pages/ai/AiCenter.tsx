@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n';
-import { MessageOutlined, PlusOutlined, RobotOutlined, SendOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined, RobotOutlined, SendOutlined, SettingOutlined, StopOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Avatar, Button, Card, Empty, Input, Result, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { App, Avatar, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Result, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PERMISSIONS, type AgentMetric, type AgentProposal, type AgentTurn } from '@nexus/shared';
@@ -134,7 +134,65 @@ function ProposalCard({ proposal, canConfirm }: { proposal: AgentProposal; canCo
   );
 }
 
-function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }) {
+interface TraceItem {
+  tool: string;
+  source: string;
+  status: string;
+  durationMs: number;
+  permissions?: string[];
+  summary?: string;
+  confirmKey?: string;
+}
+
+interface PendingConfirm {
+  runId: string;
+  tool: string;
+  confirmKey: string;
+  description: string;
+}
+
+function TracePanel({ trace }: { trace: TraceItem[] }) {
+  const { t } = useI18n();
+  if (!trace.length) return null;
+  return (
+    <details style={{ fontSize: 12, color: '#64748B', background: '#FFFFFF', border: '1px solid #EEF0F3', borderRadius: 6, padding: '6px 10px' }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('ai.trace')} ({trace.length})</summary>
+      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {trace.map((item, i) => (
+          <div key={i} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Tag bordered={false} color={item.status === 'ok' ? 'green' : item.status === 'confirm_required' ? 'orange' : 'red'} style={{ margin: 0 }}>
+              {item.status}
+            </Tag>
+            <span style={{ fontWeight: 600, color: '#0F172A' }}>{item.tool}</span>
+            <span>{item.source}</span>
+            <span className="num">{item.durationMs}ms</span>
+            {item.permissions?.length ? <span>{item.permissions.join(', ')}</span> : null}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function ConfirmCard({ pending, onDecide, busy }: { pending: PendingConfirm; onDecide: (decision: 'approve' | 'reject') => void; busy: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Card size="small" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontWeight: 600, color: '#92400E' }}>{t('ai.confirmRequired')}: {pending.description}</div>
+          <div style={{ fontSize: 12, color: '#B45309', marginTop: 2 }}>{pending.tool}</div>
+        </div>
+        <Space>
+          <Button type="primary" size="small" loading={busy} onClick={() => onDecide('approve')}>{t('ai.confirmApprove')}</Button>
+          <Button size="small" disabled={busy} onClick={() => onDecide('reject')}>{t('ai.confirmReject')}</Button>
+        </Space>
+      </div>
+    </Card>
+  );
+}
+
+function TurnView({ turn, canConfirm }: { turn: AgentTurn & { trace?: TraceItem[] }; canConfirm: boolean }) {
   const { t } = useI18n();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -181,7 +239,7 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
           >
             {turn.answer}
             {turn.mode !== 'LOCAL' && (
-              <Tag bordered={false} style={{ marginLeft: 8 }} color={turn.mode === 'MODEL' ? 'geekblue' : 'default'}>
+              <Tag bordered={false} style={{ marginLeft: 8 }} color={turn.mode === 'AGENT' || turn.mode === 'MODEL' ? 'geekblue' : 'default'}>
                 {t('ai.mode.' + turn.mode)}
               </Tag>
             )}
@@ -189,6 +247,7 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
           {turn.metrics.map((m, i) => (
             <MetricCard key={`${m.tool}-${i}`} metric={m} />
           ))}
+          {Boolean(turn.trace?.length) && <TracePanel trace={turn.trace!} />}
           {turn.proposal && <ProposalCard proposal={turn.proposal} canConfirm={canConfirm} />}
         </div>
       </div>
@@ -214,10 +273,119 @@ export function AiCenter() {
 
   const caps = useQuery({ queryKey: ['ai', 'capabilities'], queryFn: aiApi.capabilities, enabled: allowed });
   const convs = useQuery({ queryKey: ['ai', 'conversations'], queryFn: () => aiApi.conversations({ page: 1, size: 50 }), enabled: allowed });
+  const toolsQuery = useQuery({ queryKey: ['ai', 'tools'], queryFn: aiApi.tools, enabled: allowed });
+  const prefsQuery = useQuery({ queryKey: ['ai', 'preferences'], queryFn: aiApi.preferences, enabled: allowed });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [useModel, setUseModel] = useState(false);
+  const [streamText, setStreamText] = useState('');
+  const [streamTrace, setStreamTrace] = useState<TraceItem[]>([]);
+  const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [prefForm] = Form.useForm();
   const endRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const runRef = useRef<{ runId: string; lastSeq: number; lastEvent: string; data: Record<string, unknown> } | null>(null);
+
+  useEffect(() => {
+    if (prefsQuery.data) prefForm.setFieldsValue(prefsQuery.data);
+  }, [prefsQuery.data, prefForm]);
+
+  const savePrefs = useMutation({
+    mutationFn: (values: Record<string, unknown>) => aiApi.updatePreferences(values),
+    onSuccess: async () => {
+      message.success(t('ai.config.saved'));
+      setPrefsOpen(false);
+      await qc.invalidateQueries({ queryKey: ['ai', 'preferences'] });
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.config.failed')),
+  });
+
+  const resume = useMutation({
+    mutationFn: (decision: 'approve' | 'reject') =>
+      aiApi.resumeRun(pending!.runId, { decision, confirmKey: pending!.confirmKey }),
+    onSuccess: async () => {
+      setPending(null);
+      setStreamText('');
+      await qc.invalidateQueries({ queryKey: ['ai'] });
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.requestFailed')),
+  });
+
+  const handleStreamEvent = (event: string, data: Record<string, unknown>) => {
+    if (typeof data.seq === 'number' && typeof data.runId === 'string') {
+      runRef.current = { runId: data.runId, lastSeq: data.seq, lastEvent: event, data };
+    }
+    if (event === 'content' && typeof data.answer === 'string') setStreamText(data.answer);
+    if (event === 'tool_call') setStreamTrace(prev => [...prev, {
+      tool: String(data.tool ?? ''), source: String(data.source ?? ''), status: 'calling', durationMs: 0,
+    }]);
+    if (event === 'tool_result') setStreamTrace(prev => prev.map((x, i) => i === prev.length - 1
+      ? { ...x, status: 'ok', durationMs: Number(data.durationMs ?? 0) } : x));
+    if ((event === 'confirm' || event === 'suspended') && data.confirmKey && data.runId) {
+      setPending({ runId: String(data.runId), tool: String(data.tool ?? ''),
+        confirmKey: String(data.confirmKey), description: String(data.description ?? '') });
+    }
+    if (event === 'error') message.error(String(data.message ?? t('ai.requestFailed')));
+    if (event === 'end' && data.turn) {
+      runRef.current = null;
+      setInput('');
+      setStreamText('');
+      setStreamTrace([]);
+      setPending(null);
+      setActiveId((data.turn as AgentTurn).conversationId);
+      void qc.invalidateQueries({ queryKey: ['ai'] });
+    }
+  };
+
+  const replayStream = async (runId: string, afterSeq: number) => {
+    const replay = await aiApi.runEvents(runId, afterSeq);
+    for (const item of replay.items) handleStreamEvent(item.event, item.data);
+  };
+
+  const streamAsk = async (question: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    runRef.current = null;
+    setStreaming(true);
+    setStreamText('');
+    setStreamTrace([]);
+    setPending(null);
+    try {
+      await aiApi.streamAsk({
+        question,
+        conversationId: activeId ?? undefined,
+        useModel: useModel && Boolean(caps.data?.modelAvailable),
+      }, handleStreamEvent, controller.signal);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        message.info(t('ai.streamCancelled'));
+      } else {
+        const last = runRef.current as unknown as { runId: string; lastSeq: number } | null;
+        if (last && last.lastSeq < 10000) {
+          try {
+            await aiApi.streamAsk({
+              question, conversationId: activeId ?? undefined,
+              useModel: useModel && Boolean(caps.data?.modelAvailable), runId: last.runId,
+            }, handleStreamEvent, controller.signal, last.lastSeq);
+          } catch {
+            try {
+              await replayStream(last.runId, last.lastSeq);
+            } catch {
+              message.error(err instanceof ApiError ? err.message : t('ai.requestFailed'));
+            }
+          }
+        } else {
+          message.error(err instanceof ApiError ? err.message : t('ai.requestFailed'));
+        }
+      }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setStreaming(false);
+    }
+  };
 
   const history = useQuery({
     queryKey: ['ai', 'history', activeId],
@@ -252,14 +420,45 @@ export function AiCenter() {
 
   const send = () => {
     const q = input.trim();
-    if (!q || ask.isPending) return;
-    ask.mutate(q);
+    if (!q || ask.isPending || streaming || pending) return;
+    if (useModel && modelAvailable && prefsQuery.data?.streaming !== false) {
+      void streamAsk(q);
+    } else {
+      ask.mutate(q);
+    }
+  };
+
+  const cancelStream = () => {
+    abortRef.current?.abort();
   };
 
   const startNew = () => {
+    abortRef.current?.abort();
     setActiveId(null);
     setInput('');
+    setStreamText('');
+    setStreamTrace([]);
+    setPending(null);
   };
+
+  const renameChat = useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) => aiApi.renameConversation(id, title),
+    onSuccess: async () => {
+      message.success(t('ai.chatRenamed'));
+      await qc.invalidateQueries({ queryKey: ['ai', 'conversations'] });
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.requestFailed')),
+  });
+
+  const removeChat = useMutation({
+    mutationFn: (id: string) => aiApi.deleteConversation(id),
+    onSuccess: async (_, id) => {
+      if (activeId === id) startNew();
+      message.success(t('ai.chatDeleted'));
+      await qc.invalidateQueries({ queryKey: ['ai'] });
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ai.requestFailed')),
+  });
 
   return (
     <div className="nx-ai-shell">
@@ -312,6 +511,35 @@ export function AiCenter() {
                       {new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false })}
                     </div>
                   </div>
+                  <Space size={0} onClick={(e) => e.stopPropagation()}>
+                    <Tooltip title={t('ai.chatRename')}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<EditOutlined />}
+                        onClick={() => Modal.confirm({
+                          title: t('ai.chatRename'),
+                          content: <Input defaultValue={c.title} id="nx-ai-rename-input" maxLength={100} />,
+                          okText: t('common.save'),
+                          cancelText: t('common.cancel'),
+                          onOk: () => {
+                            const value = (document.getElementById('nx-ai-rename-input') as HTMLInputElement | null)?.value.trim();
+                            if (value) renameChat.mutate({ id: c.id, title: value });
+                          },
+                        })}
+                      />
+                    </Tooltip>
+                    <Popconfirm
+                      title={t('ai.chatDeleteConfirm')}
+                      okText={t('common.confirm')}
+                      cancelText={t('common.cancel')}
+                      onConfirm={() => removeChat.mutate(c.id)}
+                    >
+                      <Tooltip title={t('ai.chatDelete')}>
+                        <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+                      </Tooltip>
+                    </Popconfirm>
+                  </Space>
                 </div>
               );
             })
@@ -343,6 +571,9 @@ export function AiCenter() {
             </div>
           </div>
           <Space size={12} wrap>
+            <Tag bordered={false} color="blue" style={{ margin: 0, borderRadius: 4 }}>
+              {t('ai.toolCount')}: {toolsQuery.data?.tools.length ?? 0}
+            </Tag>
             <Tag bordered={false} color={modelAvailable ? 'geekblue' : 'default'} style={{ margin: 0, borderRadius: 4 }}>
               {t(modelAvailable ? 'ai.modelOn' : 'ai.modelOff')}
             </Tag>
@@ -352,6 +583,7 @@ export function AiCenter() {
                 <span style={{ fontSize: 12.5, color: '#475569' }}>{t('ai.modelSwitch')}</span>
               </Space>
             </Tooltip>
+            <Button size="small" icon={<SettingOutlined />} onClick={() => setPrefsOpen(true)}>{t('ai.preferences')}</Button>
           </Space>
         </div>
 
@@ -390,9 +622,14 @@ export function AiCenter() {
               {turns.map((turn) => (
                 <TurnView key={turn.id} turn={turn} canConfirm={canConfirm} />
               ))}
-              {ask.isPending && (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: '#64748B', fontSize: 13 }}>
-                  <Spin size="small" /> {t('ai.thinking')}
+              {(ask.isPending || streaming || streamText || streamTrace.length > 0 || pending) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ background: '#F8F9FA', border: '1px solid #EEF0F3', borderRadius: 8, padding: '10px 14px', fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
+                    {streamText || <Space><Spin size="small" /> {t('ai.thinking')}</Space>}
+                    {streaming && <Button type="text" size="small" icon={<StopOutlined />} onClick={cancelStream} style={{ float: 'right' }}>{t('ai.streamCancel')}</Button>}
+                  </div>
+                  {Boolean(streamTrace.length) && <TracePanel trace={streamTrace} />}
+                  {pending && <ConfirmCard pending={pending} busy={resume.isPending} onDecide={(d) => resume.mutate(d)} />}
                 </div>
               )}
               <div ref={endRef} />
@@ -428,6 +665,16 @@ export function AiCenter() {
           </div>
         </div>
       </section>
+
+      <Modal open={prefsOpen} title={t('ai.preferences')} onCancel={() => setPrefsOpen(false)} footer={null} destroyOnHidden>
+        <div style={{ fontSize: 12.5, color: '#64748B', marginBottom: 14 }}>{t('ai.preferencesDesc')}</div>
+        <Form form={prefForm} layout="vertical" onFinish={(v) => savePrefs.mutate(v)}>
+          <Form.Item label={t('ai.preferencesModel')} name="model"><Input placeholder="gpt-4o-mini" /></Form.Item>
+          <Form.Item label={t('ai.preferencesSteps')} name="maxSteps"><InputNumber min={1} max={12} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item label={t('ai.preferencesStream')} name="streaming" valuePropName="checked"><Switch /></Form.Item>
+          <Button type="primary" htmlType="submit" loading={savePrefs.isPending}>{t('common.save')}</Button>
+        </Form>
+      </Modal>
     </div>
   );
 }

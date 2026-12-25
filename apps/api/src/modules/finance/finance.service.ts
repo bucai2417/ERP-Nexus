@@ -7,7 +7,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import { emitAutomationEvent } from '../../common/automation-bus';
 import type { PageQuery } from '../../common/pagination';
 import type { Database } from '../../db/client';
-import { bankAccount, customer, financePayment, invoice, purchaseOrder, salesOrder, supplier } from '../../db/schema';
+import { bankAccount, customer, financePayment, financeSettlement, financeSettlementLine, invoice, purchaseOrder, salesOrder, supplier } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -270,6 +270,10 @@ export class FinanceService {
     const paymentType = kind === 'sales' ? 'SALES_ORDER' : 'PURCHASE_ORDER';
     const paidSubquery = sql<string>`coalesce((select sum(p.amount) from finance_payment p
       where p.tenant_id = ${table.tenantId} and p.source_type = ${paymentType} and p.source_id = ${table.id} and p.status = 'APPROVED'), 0)::text`;
+    const settledSubquery = sql<string>`coalesce((select sum(sl.amount) from finance_settlement_line sl
+      join finance_settlement s on s.id = sl.settlement_id
+      where sl.tenant_id = ${table.tenantId} and sl.source_type = ${paymentType} and sl.source_id = ${table.id}
+        and s.status = 'POSTED'), 0)::text`;
 
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [
@@ -295,6 +299,7 @@ export class FinanceService {
           status: table.status,
           totalAmount: table.totalAmount,
           paidAmount: paidSubquery,
+          settledAmount: settledSubquery,
         })
         .from(table)
         .leftJoin(party, partyJoin)
@@ -306,11 +311,12 @@ export class FinanceService {
       const items = rows.map((r) => {
         const total = new Dec(r.totalAmount);
         const paid = new Dec(r.paidAmount);
-        const outstanding = total.minus(paid);
+        const settled = new Dec(r.settledAmount);
+        const outstanding = total.minus(paid).minus(settled);
         return {
           ...r,
           outstandingAmount: outstanding.toFixed(6),
-          paymentStatus: outstanding.lte(0) ? 'PAID' : paid.gt(0) ? 'PARTIAL' : 'UNPAID',
+          paymentStatus: outstanding.lte(0) ? 'PAID' : paid.gt(0) || settled.gt(0) ? 'PARTIAL' : 'UNPAID',
         };
       });
       return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };

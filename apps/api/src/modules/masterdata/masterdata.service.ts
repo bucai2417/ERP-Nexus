@@ -41,7 +41,9 @@ const SUPPLIER_CHANGE_FIELDS = [
 const MATERIAL_CHANGE_FIELDS = [
   ['materialCode', '物料编码'], ['materialName', '物料名称'], ['materialType', '物料类型'],
   ['category', '分类'], ['spec', '规格'], ['uomCode', '单位'], ['trackingType', '追踪方式'],
-  ['shelfLifeDays', '保质期天数'], ['standardPrice', '标准价'], ['taxRate', '税率'], ['status', '状态'], ['remark', '备注'],
+  ['shelfLifeDays', '保质期天数'], ['standardPrice', '标准价'], ['taxRate', '税率'],
+  ['leadTimeDays', '提前期天数'], ['safetyStock', '安全库存'], ['minOrderQty', '最小起订量'],
+  ['status', '状态'], ['remark', '备注'],
 ] as const;
 
 function maskBankAccount(value: unknown): unknown {
@@ -159,6 +161,9 @@ function materialFields(input: MaterialPatch) {
     shelfLifeDays: input.shelfLifeDays,
     standardPrice: decimal(input.standardPrice, '标准价'),
     taxRate: decimal(input.taxRate, '税率', 3),
+    leadTimeDays: input.leadTimeDays,
+    safetyStock: decimal(input.safetyStock, '安全库存'),
+    minOrderQty: decimal(input.minOrderQty, '最小起订量'),
     remark: nullableText(input.remark),
   };
 }

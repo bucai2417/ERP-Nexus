@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { en, zh } from './messages';
+import { enWorkbench, zhWorkbench } from './workbench';
 
 export type Locale = 'zh-CN' | 'en-US';
 
 const STORAGE_KEY = 'nx_locale';
 
-const DICTS: Record<Locale, Record<string, string>> = { 'zh-CN': zh, 'en-US': en };
+const allZh = { ...zh, ...zhWorkbench };
+const allEn = { ...en, ...enWorkbench };
+
+const DICTS: Record<Locale, Record<string, string>> = { 'zh-CN': allZh, 'en-US': allEn };
 
 export type TranslateParams = Record<string, string | number>;
 
@@ -32,7 +36,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
   const t = useCallback(
     (key: string, params?: TranslateParams) => {
-      const template = DICTS[locale][key] ?? zh[key] ?? key;
+      const template = DICTS[locale][key] ?? allZh[key] ?? key;
       if (!params) return template;
       return template.replace(/\{(\w+)\}/g, (match, name: string) =>
         params[name] === undefined ? match : String(params[name]),

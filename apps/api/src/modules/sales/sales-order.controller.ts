@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS, orderBatchActionSchema, salesOrderCreateSchema, salesOrderUpdateSchema } from '@nexus/shared';
 import { parseOrderListSort, parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
+import { AgentTool } from '../../common/agent-tool.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { SalesOrderService, type SalesOrderQuery } from './sales-order.service';
@@ -14,6 +15,7 @@ export class SalesOrderController {
 
   @Get('orders')
   @RequirePermissions(PERMISSIONS.SALES_ORDER_VIEW)
+  @AgentTool({ summary: '按页、状态、关键字查询销售订单列表', risk: 'safe', tags: ['sales'] })
   listOrders(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     return this.salesOrderService.listSalesOrders(req.session!.tenantId, this.orderQuery(query), {
       userId: req.session!.userId,

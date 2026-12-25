@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { JournalEntryCreateInput, LedgerAccountCreateInput, JournalReverseInput } from '@nexus/shared';
 import { ERROR_CODES, journalReverseSchema, accountingPeriodSchema, fiscalYearSchema } from '@nexus/shared';
@@ -8,7 +8,7 @@ import { journalSequenceScope, legalEntityCond } from '../../common/books';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation, parseOrThrow } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { accountingPeriod, journalEntry, journalLine, ledgerAccount, legalEntity, periodClosing, yearClosing } from '../../db/schema';
+import { accountingPeriod, exchangeRate, journalEntry, journalLine, ledgerAccount, legalEntity, periodClosing, yearClosing } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -136,12 +136,17 @@ export class LedgerService {
     meta: LedgerRequestMeta,
   ) {
     const bookId = legalEntityId ?? null;
+    const currency = (input.currency ?? 'CNY').toUpperCase();
     const lines = input.lines.map((l, idx) => ({
       lineNo: idx + 1,
       accountId: l.accountId,
       summary: l.summary || null,
       debit: new Dec(l.debit ?? '0'),
       credit: new Dec(l.credit ?? '0'),
+      departmentId: l.departmentId ?? null,
+      projectId: l.projectId ?? null,
+      customerId: l.customerId ?? null,
+      supplierId: l.supplierId ?? null,
     }));
     for (const l of lines) {
       if (l.debit.lt(0) || l.credit.lt(0) || (l.debit.gt(0) && l.credit.gt(0)) || (l.debit.eq(0) && l.credit.eq(0))) {
@@ -155,6 +160,23 @@ export class LedgerService {
     }
     return withTenant(this.database, tenantId, async (tx) => {
       await assertOpenPeriod(tx, tenantId, input.voucherDate, bookId);
+      let rate = new Dec(input.exchangeRate ?? '1');
+      if (currency !== 'CNY' && !input.exchangeRate) {
+        const [rateRow] = await tx.select().from(exchangeRate).where(and(
+          eq(exchangeRate.tenantId, tenantId),
+          eq(exchangeRate.currency, currency),
+          lte(exchangeRate.effectiveDate, input.voucherDate),
+        )).orderBy(desc(exchangeRate.effectiveDate)).limit(1);
+        if (!rateRow) {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: `未找到 ${currency} 在 ${input.voucherDate} 的汇率，请先在资金汇率中维护` });
+        }
+        rate = new Dec(rateRow.rate);
+      }
+      if (!rate.isFinite() || rate.lte(0)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '汇率必须大于 0' });
+      }
+      const baseTotalDebit = totalDebit.mul(rate);
+      const baseTotalCredit = totalCredit.mul(rate);
       const ids = [...new Set(input.lines.map((l) => l.accountId))];
       const accounts = await tx
         .select({ id: ledgerAccount.id })
@@ -192,8 +214,10 @@ export class LedgerService {
           sourceId: actorId,
           status: 'DRAFT',
           counterpartyLegalEntityId,
-          totalDebit: totalDebit.toFixed(6),
-          totalCredit: totalCredit.toFixed(6),
+          currency,
+          exchangeRate: rate.toFixed(8),
+          totalDebit: baseTotalDebit.toFixed(6),
+          totalCredit: baseTotalCredit.toFixed(6),
           createdBy: actorId,
         })
         .returning({ id: journalEntry.id });
@@ -204,8 +228,16 @@ export class LedgerService {
           lineNo: l.lineNo,
           accountId: l.accountId,
           summary: l.summary,
-          debit: l.debit.toFixed(6),
-          credit: l.credit.toFixed(6),
+          debit: l.debit.mul(rate).toFixed(6),
+          credit: l.credit.mul(rate).toFixed(6),
+          originalDebit: l.debit.toFixed(6),
+          originalCredit: l.credit.toFixed(6),
+          currency,
+          exchangeRate: rate.toFixed(8),
+          departmentId: l.departmentId,
+          projectId: l.projectId,
+          customerId: l.customerId,
+          supplierId: l.supplierId,
         })),
       );
       await this.audit.record(tx, {
@@ -339,10 +371,14 @@ export class LedgerService {
         tenantId, legalEntityId: entry.legalEntityId, voucherNo, voucherDate: input.voucherDate,
         description: `冲销 ${entry.voucherNo}：${input.reason}`.slice(0, 300), sourceType: 'REVERSAL',
         sourceId: entry.id, sourceNo: entry.voucherNo, status: 'POSTED', reversalOfId: entry.id,
-        reversalReason: input.reason, totalDebit: entry.totalCredit, totalCredit: entry.totalDebit, createdBy: actorId,
+        reversalReason: input.reason, currency: entry.currency, exchangeRate: entry.exchangeRate,
+        totalDebit: entry.totalCredit, totalCredit: entry.totalDebit, createdBy: actorId,
       }).returning();
       await tx.insert(journalLine).values(lines.map(l => ({ tenantId, entryId: reversal.id,
-        lineNo: l.lineNo, accountId: l.accountId, summary: l.summary, debit: l.credit, credit: l.debit })));
+        lineNo: l.lineNo, accountId: l.accountId, summary: l.summary, debit: l.credit, credit: l.debit,
+        originalDebit: l.originalCredit ?? l.credit, originalCredit: l.originalDebit ?? l.debit,
+        currency: l.currency, exchangeRate: l.exchangeRate,
+        departmentId: l.departmentId, projectId: l.projectId, customerId: l.customerId, supplierId: l.supplierId })));
       await tx.update(journalEntry).set({ reversedAt: new Date(), reversedBy: actorId })
         .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, id)));
       await this.audit.record(tx, { tenantId, userId: actorId, action: 'finance.journal.reverse',
@@ -1030,6 +1066,14 @@ export class LedgerService {
         summary: journalLine.summary,
         debit: journalLine.debit,
         credit: journalLine.credit,
+        originalDebit: journalLine.originalDebit,
+        originalCredit: journalLine.originalCredit,
+        currency: journalLine.currency,
+        exchangeRate: journalLine.exchangeRate,
+        departmentId: journalLine.departmentId,
+        projectId: journalLine.projectId,
+        customerId: journalLine.customerId,
+        supplierId: journalLine.supplierId,
       })
       .from(journalLine)
       .leftJoin(ledgerAccount, eq(ledgerAccount.id, journalLine.accountId))

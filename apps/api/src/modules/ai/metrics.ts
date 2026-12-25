@@ -4,6 +4,7 @@ import { type AgentMetric, type AgentTool, type OrderMetric, PERMISSIONS as P } 
 import type { Database } from '../../db/client';
 import { customer, inventoryBalance, material, purchaseOrder, salesOrder, supplier, tenant, workflowInstance, workflowTask } from '../../db/schema';
 import { collectAlerts } from '../alerts/alerts.service';
+import { searchKnowledge } from './knowledge.service';
 import { t } from '../../common/i18n';
 
 export type Principal = { tenantId: string; userId: string; permissions: string[]; legalEntityId: string | null };
@@ -74,9 +75,17 @@ export async function queryMetric(tx: Database, actor: Principal, tool: Exclude<
       note: alerts.total ? t('ai.metric.risks.note', { total: alerts.total, critical: alerts.counts.critical }) : t('ai.metric.risks.note.none') };
   }
   if (tool === 'knowledge') {
-    const article = guide.find(item => item.words.test(question));
-    return { tool, label: article ? t(article.titleKey) : t('ai.metric.knowledge.label'), source: t('ai.metric.knowledge.source'), href: article?.href ?? '/', rows: [],
-      note: article ? t(article.bodyKey) : t('ai.metric.knowledge.note') };
+    const hits = await searchKnowledge(tx, actor.tenantId, question || t('ai.metric.knowledge.label'), 3);
+    if (!hits.length) {
+      const article = guide.find(item => item.words.test(question));
+      return { tool, label: article ? t(article.titleKey) : t('ai.metric.knowledge.label'), source: t('ai.metric.knowledge.source'), href: article?.href ?? '/', rows: [],
+        note: article ? t(article.bodyKey) : t('ai.metric.knowledge.note') };
+    }
+    return {
+      tool, label: t('ai.metric.knowledge.label'), source: t('ai.metric.knowledge.source'), href: '/ai',
+      rows: hits.map(h => row(`${h.title} · ${h.category}`, `${h.content.slice(0, 80)}${h.content.length > 80 ? '…' : ''}`)),
+      note: t('ai.metric.knowledge.hits', { total: hits.length }),
+    };
   }
   if (tool === 'tasks') {
     const [pending] = await tx.select({ count: sql<number>`count(*)::int` }).from(workflowTask).where(and(

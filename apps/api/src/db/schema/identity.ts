@@ -1,4 +1,4 @@
-import { pgTable, uniqueIndex, primaryKey, varchar, uuid, timestamp, boolean, integer } from 'drizzle-orm/pg-core';
+import { pgTable, uniqueIndex, primaryKey, varchar, uuid, timestamp, boolean, integer, jsonb } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant, legalEntity, orgUnit } from './tenant';
 
@@ -60,6 +60,7 @@ export const role = pgTable(
     roleCode: varchar('role_code', { length: 50 }).notNull(),
     roleName: varchar('role_name', { length: 100 }).notNull(),
     scopeType: varchar('scope_type', { length: 30 }).notNull().default('ALL'),
+    scopeConfig: jsonb('scope_config').$type<{ legalEntityIds?: string[]; orgUnitIds?: string[] }>(),
     isSystem: boolean('is_system').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

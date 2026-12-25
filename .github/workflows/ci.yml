@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-test:
+    name: Typecheck & unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared package (type declarations)
+        run: pnpm --filter @nexus/shared build
+      - name: Typecheck API
+        run: pnpm --filter @nexus/api exec tsc --noEmit
+      - name: Typecheck web
+        run: pnpm --filter @nexus/web exec tsc --noEmit
+      - name: Shared tests
+        run: pnpm --filter @nexus/shared test
+      - name: API tests
+        run: pnpm --filter @nexus/api test
+
+  e2e-smoke:
+    name: E2E smoke (PGlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PGLITE_DIR: .data/ci-e2e
+      PORT: '3100'
+      NEXUS_PUBLIC_ORIGIN: http://localhost:3100
+      NEXUS_ADMIN_PASSWORD: E2eAdminPass-2026
+      NEXUS_SCHEDULER_TICK_MS: '0'
+      API_BASE: http://localhost:3100/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared and API
+        run: pnpm --filter @nexus/shared build && pnpm --filter @nexus/api build
+      - name: Migrate and seed temporary PGlite database
+        run: |
+          node apps/api/dist/db/migrate.js
+          node apps/api/dist/db/seed.js
+      - name: Start API
+        run: |
+          node apps/api/dist/main.js > api-e2e.log 2>&1 &
+          echo $! > api-e2e.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3100/api/v1/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo 'API did not become healthy in 60s'
+          cat api-e2e.log
+          exit 1
+      - name: Run E2E smoke
+        run: node scripts/e2e-smoke.mjs
+      - name: Stop API
+        if: always()
+        run: kill "$(cat api-e2e.pid)" 2>/dev/null || true
+      - name: Upload API log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-e2e-log
+          path: api-e2e.log

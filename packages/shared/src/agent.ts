@@ -2,10 +2,49 @@ import { z } from 'zod';
 
 export const agentQuestionSchema = z.object({
   conversationId: z.string().uuid().optional(),
+  runId: z.string().uuid().optional(),
   question: z.string().trim().min(1).max(1000),
   useModel: z.boolean().default(false),
 }).strict();
 export type AgentQuestion = z.infer<typeof agentQuestionSchema>;
+
+export const aiProviderConfigSchema = z.object({
+  baseUrl: z.string().trim().max(500).optional(),
+  model: z.string().trim().max(200).optional(),
+  apiKey: z.string().max(500).optional(),
+  temperature: z.string().trim().regex(/^(?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?)$/).optional(),
+  maxTokens: z.number().int().min(100).max(16000).optional(),
+  enabled: z.boolean().optional(),
+}).strict();
+export type AiProviderConfigInput = z.infer<typeof aiProviderConfigSchema>;
+
+export const aiAgentConfigSchema = z.object({
+  systemPrompt: z.string().trim().max(4000).nullable().optional(),
+  maxSteps: z.number().int().min(1).max(12).optional(),
+  dailyTokenLimit: z.number().int().min(1000).max(5000000).optional(),
+  autoApproveDanger: z.boolean().optional(),
+}).strict();
+export type AiAgentConfigInput = z.infer<typeof aiAgentConfigSchema>;
+
+export const aiToolPolicySchema = z.object({
+  toolName: z.string().trim().min(1).max(200),
+  enabled: z.boolean().optional(),
+  requireConfirm: z.boolean().optional(),
+}).strict();
+export type AiToolPolicyInput = z.infer<typeof aiToolPolicySchema>;
+
+export const aiUserPreferenceSchema = z.object({
+  model: z.string().trim().max(200).nullable().optional(),
+  maxSteps: z.number().int().min(1).max(12).nullable().optional(),
+  streaming: z.boolean().optional(),
+}).strict();
+export type AiUserPreferenceInput = z.infer<typeof aiUserPreferenceSchema>;
+
+export const aiRunResumeSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  confirmKey: z.string().min(1).max(128),
+}).strict();
+export type AiRunResume = z.infer<typeof aiRunResumeSchema>;
 
 export const agentTools = ['tasks', 'sales', 'purchase', 'stock', 'catalog', 'forecast', 'briefing', 'risks', 'knowledge', 'draft'] as const;
 export type AgentTool = typeof agentTools[number];

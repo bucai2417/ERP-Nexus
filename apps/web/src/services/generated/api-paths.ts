@@ -25,6 +25,17 @@ export const API_PATHS = {
   "/api/v1/notifications/channel/test": [
     "POST"
   ],
+  "/api/v1/platform/outbox/subscriptions": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/platform/outbox/subscriptions/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/platform/outbox/deliveries": [
+    "GET"
+  ],
   "/api/v1/health": [
     "GET"
   ],
@@ -82,6 +93,24 @@ export const API_PATHS = {
   "/api/v1/identity/roles/{id}": [
     "PATCH",
     "DELETE"
+  ],
+  "/api/v1/auth/sso/providers": [
+    "GET"
+  ],
+  "/api/v1/auth/sso/configs": [
+    "GET"
+  ],
+  "/api/v1/auth/sso/configs/{id}/secret": [
+    "POST"
+  ],
+  "/api/v1/auth/sso/start": [
+    "GET"
+  ],
+  "/api/v1/auth/sso/callback": [
+    "GET"
+  ],
+  "/api/v1/auth/sso/saml/acs": [
+    "POST"
   ],
   "/api/v1/org/legal-entities": [
     "GET",
@@ -301,9 +330,25 @@ export const API_PATHS = {
     "GET"
   ],
   "/api/v1/ai/conversations/{id}": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/ai/conversations/{id}/delete": [
+    "POST"
+  ],
+  "/api/v1/ai/runs/{runId}/events": [
+    "GET"
+  ],
+  "/api/v1/ai/tools": [
     "GET"
   ],
   "/api/v1/ai/questions": [
+    "POST"
+  ],
+  "/api/v1/ai/stream": [
+    "POST"
+  ],
+  "/api/v1/ai/runs/{runId}/resume": [
     "POST"
   ],
   "/api/v1/ai/proposals/{id}/confirm": [
@@ -311,6 +356,36 @@ export const API_PATHS = {
   ],
   "/api/v1/ai/proposals/{id}/cancel": [
     "POST"
+  ],
+  "/api/v1/ai/config": [
+    "GET"
+  ],
+  "/api/v1/ai/config/provider": [
+    "PATCH"
+  ],
+  "/api/v1/ai/config/agent": [
+    "PATCH"
+  ],
+  "/api/v1/ai/config/policies": [
+    "PATCH"
+  ],
+  "/api/v1/ai/config/test": [
+    "POST"
+  ],
+  "/api/v1/ai/preferences": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/ai/knowledge": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/knowledge/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/knowledge/search": [
+    "GET"
   ],
   "/api/v1/reports/orders": [
     "GET"
@@ -714,6 +789,279 @@ export const API_PATHS = {
   ],
   "/api/v1/integrations/{provider}/test": [
     "POST"
+  ],
+  "/api/v1/finance/currency-summary": [
+    "GET"
+  ],
+  "/api/v1/finance/auxiliary-balance": [
+    "GET"
+  ],
+  "/api/v1/finance/settings": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/finance/settlements": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance/settlements/{id}/reverse": [
+    "POST"
+  ],
+  "/api/v1/finance/advances": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance/advances/{id}/apply": [
+    "POST"
+  ],
+  "/api/v1/tax/codes": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/tax/codes/{id}": [
+    "PATCH"
+  ],
+  "/api/v1/tax/calc": [
+    "GET"
+  ],
+  "/api/v1/tax/filings": [
+    "GET"
+  ],
+  "/api/v1/tax/filings/generate": [
+    "POST"
+  ],
+  "/api/v1/tax/filings/{id}/file": [
+    "POST"
+  ],
+  "/api/v1/funds/fund-plans": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/funds/fund-plans/{id}": [
+    "PATCH"
+  ],
+  "/api/v1/funds/cash-forecast": [
+    "GET"
+  ],
+  "/api/v1/funds/payment-batches": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/funds/payment-batches/{id}/submit": [
+    "POST"
+  ],
+  "/api/v1/funds/payment-batches/{id}/confirm": [
+    "POST"
+  ],
+  "/api/v1/purchase/inquiries": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/purchase/inquiries/{id}": [
+    "GET"
+  ],
+  "/api/v1/purchase/inquiries/{id}/quotes": [
+    "POST"
+  ],
+  "/api/v1/purchase/quotes/{id}/select": [
+    "POST"
+  ],
+  "/api/v1/purchase/supplier-evaluations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/purchase/orders/{id}/revisions": [
+    "GET"
+  ],
+  "/api/v1/manufacturing/work-centers": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/manufacturing/work-centers/{id}/calendar": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/manufacturing/routings": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/manufacturing/routings/{id}": [
+    "GET"
+  ],
+  "/api/v1/manufacturing/routings/{id}/operations": [
+    "POST"
+  ],
+  "/api/v1/manufacturing/production-reports": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/inventory/locations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/inventory/serials": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/inventory/serials/{id}": [
+    "PATCH"
+  ],
+  "/api/v1/sales/price-lists": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/sales/price-lists/{id}/items": [
+    "POST"
+  ],
+  "/api/v1/sales/price-lookup": [
+    "GET"
+  ],
+  "/api/v1/sales/discount-policies": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/sales/orders/{id}/margin-evaluate": [
+    "POST"
+  ],
+  "/api/v1/sales/orders/{id}/margin-approve": [
+    "POST"
+  ],
+  "/api/v1/extended/asset-transfers": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/asset-counts": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/asset-repairs": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/shift-schedules": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/leave-requests": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/project-milestones": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/project-timesheets": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/retail-promotions": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/ecommerce-reconciliations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/portal-asns": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/platform/api-tokens": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/platform/api-tokens/{id}/revoke": [
+    "POST"
+  ],
+  "/api/v1/platform/sso-configs": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/platform/sso-configs/{id}": [
+    "PATCH"
+  ],
+  "/api/v1/platform/roles/{id}/scope": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/finance-depth/fx-revaluation/preview": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/fx-revaluation": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/translated-trial-balance": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/budgets/{id}/lines": [
+    "GET",
+    "PUT"
+  ],
+  "/api/v1/finance-depth/budgets/{id}/adjustments": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/budgets/{id}/adjust": [
+    "POST"
+  ],
+  "/api/v1/finance-depth/budgets/execution": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/receivables/aging": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/bad-debt-provisions": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/collection-tasks": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/collection-tasks/{id}/records": [
+    "POST"
+  ],
+  "/api/v1/finance-depth/standard-costs": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/cost-variance": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/cost-centers": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/profit-centers": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/accounts/{id}/centers": [
+    "POST"
+  ],
+  "/api/v1/finance-depth/responsibility-report": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/income-tax-suggestions": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/income-tax-settlements": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/input-tax-transfers": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/tax-surcharges": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance-depth/reports/equity-changes": [
+    "GET"
+  ],
+  "/api/v1/finance-depth/reports/indirect-cash-flow": [
+    "GET"
   ]
 } as const;
 export type ApiPath = keyof typeof API_PATHS;

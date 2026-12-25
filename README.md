@@ -511,6 +511,53 @@ docker compose -f docker-compose.production.yml logs bootstrap api backup
 - i18n 新增 7 个 `mobile.*` 键（zh / en 各 3260 项，无重复）；无新 API 路由、无新数据库迁移。
 - 验证：web `tsc --noEmit` 通过；Playwright 390×844 手机视口登录后：无桌面侧栏、汉堡按钮可见、底部 Tab 5 个、抽屉 23 个菜单项可展开「销售与 CRM → 销售订单」并关闭、底部 Tab 跳转库存成功；新建销售订单弹窗宽 374px（视口 390）无溢出；1440 桌面视口回归 sider 仍存在、底部 Tab 隐藏；320px 小屏登录页无溢出。二轮复测：390 / 360 / 320 三档宽度 × 48 条路由 `content.scrollWidth > clientWidth` 与越界元素扫描均为 0 溢出；财务 9 页签、设置 9 页签、库存 7 页签逐一点击 0 溢出（销售订单页表格容器 344px、内部 scrollWidth 541px 可横滑）。未执行 build、未部署、未提交；未在真机/触屏手势上验证。
 
+### 全量缺口补齐二期：P0 财务合规、P1 业务深度、P2 平台工程（已完成）
+
+- 迁移 `0049_gap_closure_2`：新增 35 张表（`finance_settlement`、`finance_settlement_line`、`finance_advance`、`tax_code`、`tax_filing`、`fund_plan`、`payment_batch`、`payment_batch_item`、`purchase_inquiry`、`purchase_inquiry_line`、`purchase_quote`、`supplier_evaluation`、`purchase_order_revision`、`work_center`、`work_center_calendar`、`routing`、`routing_operation`、`production_report`、`warehouse_location`、`inventory_serial`、`price_list`、`price_list_item`、`discount_policy`、`asset_transfer`、`asset_count`、`asset_repair`、`shift_schedule`、`leave_request`、`project_milestone`、`project_timesheet`、`retail_promotion`、`ecommerce_reconciliation`、`portal_asn`、`api_token`、`sso_config`）并全部启用租户 RLS；`journal_entry` 增 `currency / exchange_rate`，`journal_line` 增 `original_debit / original_credit / currency / exchange_rate / department_id / project_id / customer_id / supplier_id`，`tenant` 增 `voucher_review_mode`，`material` 增 `lead_time_days / safety_stock / min_order_qty`，`purchase_order` / `purchase_requisition` 增 `budget_id`，`sales_order` 增 `gross_margin_rate / requires_margin_approval / margin_approved_by / margin_approved_at`，`finance_payment` 增 `batch_id / receipt_no / receipt_date`，`role` 增 `scope_config`。
+- **P0-1 多币种核算**：手工凭证可传 `currency` 与 `exchangeRate`，按汇率折算本位币（`totalDebit/totalCredit` 与分录 `debit/credit` 为本位币，`originalDebit/originalCredit` 保留原币），未维护汇率时 400；`GET /finance/currency-summary?period=` 按币种汇总。
+- **P0-2 应收应付核销 / 预收预付**：`GET/POST /finance/settlements`、`POST /finance/settlements/:id/reverse`、`GET/POST /finance/advances`、`POST /finance/advances/:id/apply`；支持部分核销（回写应收的 `settledAmount / outstandingAmount / paymentStatus`）、超额拒绝、核销可撤销，预收预付按余额核销。
+- **P0-3 税务**：`GET/POST /tax/codes`、`PATCH /tax/codes/:id`、`GET /tax/calc?amount=&rate=&inclusive=`（含税/未税换算）、`GET /tax/filings`、`POST /tax/filings/generate`（按发票汇总销项/进项/应纳税额）、`POST /tax/filings/:id/file`。
+- **P0-4 资金计划与付款批次**：`GET/POST/PATCH /funds/fund-plans`、`GET /funds/cash-forecast?from=&months=`、`GET/POST /funds/payment-batches` 及 `submit` / `confirm` 回执；采购申请与采购订单创建接入 `occupyBudget` 预算占用（超额拒绝，同事务占用）。
+- **P0-5 辅助核算与自动凭证审核**：凭证行支持 `departmentId / projectId / customerId / supplierId` 维度，`GET /finance/auxiliary-balance?dimension=&period=` 按维度汇总；`GET/PATCH /finance/settings` 的 `voucherReviewMode`（IMMEDIATE / REVIEW）控制自动凭证，REVIEW 下 `postAutoJournal` 生成的凭证为 DRAFT 待审核。
+- **P1-1 采购询价比价 / 供应商评价 / 订单版本**：`GET/POST /purchase/inquiries`、`GET /purchase/inquiries/:id`、`POST /purchase/inquiries/:id/quotes`、`POST /purchase/quotes/:id/select`、`GET/POST /purchase/supplier-evaluations`（质量 40% + 交付 40% + 服务 20%，A/B/C/D 等级）、`GET /purchase/orders/:id/revisions`（采购订单修改留版本快照）。
+- **P1-2 制造工艺路线与 MRP 补全**：`GET/POST /manufacturing/work-centers`、`GET/POST /manufacturing/work-centers/:id/calendar`、`GET/POST /manufacturing/routings`、`GET /manufacturing/routings/:id`、`POST /manufacturing/routings/:id/operations`、`GET/POST /manufacturing/production-reports`；`mrp.service.ts` 重写为 BOM 递归展开（深度 5）、扣安全库存、采购在途、最小起订量取整、提前期建议下单日。
+- **P1-3 库存库位 / 序列号 / 销售价格折扣**：`GET/POST /inventory/locations`、`GET/POST /inventory/serials`、`PATCH /inventory/serials/:id`、`GET/POST /sales/price-lists`、`POST /sales/price-lists/:id/items`、`GET /sales/price-lookup`、`GET/POST /sales/discount-policies`、`POST /sales/orders/:id/margin-evaluate`、`POST /sales/orders/:id/margin-approve`（最低毛利审批）。
+- **P1-4 资产 / HR / 项目 / 零售 / 门户 ASN**：`/extended/asset-transfers`、`asset-counts`、`asset-repairs`、`shift-schedules`、`leave-requests`、`project-milestones`、`project-timesheets`、`retail-promotions`、`ecommerce-reconciliations`、`portal-asns` 的 GET/POST。
+- **P2-1 API Token / SSO / 数据范围**：`GET/POST /platform/api-tokens`（`nxpat_` 令牌，仅创建时明文返回，存 sha256）、`POST /platform/api-tokens/:id/revoke`；`SessionGuard` 支持 Bearer Token 认证（校验撤销/过期并更新 lastUsedAt）；`GET/POST/PATCH /platform/sso-configs`；`GET/PATCH /platform/roles/:id/scope` 支持 `CUSTOM` 数据范围（`scopeConfig.orgUnitIds`），`data-scope.ts` 解析 CUSTOM 部门闭包。
+- **P2-2 CI 与自动化 E2E**：新增 `.github/workflows/ci.yml`（typecheck-test：pnpm install → shared build → API/web tsc --noEmit → shared/API vitest；e2e-smoke：PGlite migrate/seed → 启动 3100 临时 API → 跑 `scripts/e2e-smoke.mjs`）；新增 `scripts/e2e-smoke.mjs`（health → login → me → accounts → periods → 手工凭证 → currency-summary → 税码 → 资金计划 → 现金流预测 → 删除草稿 → logout），根 `package.json` 增 `e2e:smoke`。
+- 验证：新增 `gap-closure-2.test.ts` 16 项（覆盖上述全部 P0/P1/P2 服务接口与校验）；API 全量 62 个文件 317 项通过；shared 3 项通过；API `tsc --noEmit` 通过；`node --check scripts/e2e-smoke.mjs` 通过。未执行 build、未启动服务实跑 e2e（未验证，CI workflow 也未在 GitHub 实际运行）、未重启 3001/5173、未提交 git；PGlite 单连接无法证明真实 PostgreSQL 多连接并发。
+
+### 财务深化 0050、OIDC SSO 与工作台前端（已完成）
+
+- 迁移 `0050_finance_depth`：新增 15 张表（`fx_revaluation`、`fx_revaluation_line`、`budget_line`、`budget_adjustment`、`bad_debt_provision`、`bad_debt_provision_line`、`collection_task`、`collection_record`、`standard_cost`、`cost_center`、`profit_center`、`income_tax_settlement`、`tax_adjustment_item`、`input_tax_transfer`、`tax_surcharge`）并全部启用租户 RLS；`sso_config` 增 OIDC 密钥与端点字段，`ledger_account` 增成本/利润中心字段。新增 6 个默认科目（坏账准备、应交所得税、税金及附加、所得税费用、财务费用—汇兑损益、信用减值损失）。
+- **期末外币调汇 / 报表折算**：`GET /finance-depth/fx-revaluation/preview?period=`、`GET/POST /finance-depth/fx-revaluation`、`GET /finance-depth/translated-trial-balance?period=&currency=`；按外币货币性科目原币余额 × 期末汇率重估，逐科目生成调汇分录与 FX 损益平衡行，同期间唯一；数据来自已过账凭证与原币字段。
+- **全面预算**：`GET/PUT /finance-depth/budgets/:id/lines`、`GET /finance-depth/budgets/:id/adjustments`、`POST /finance-depth/budgets/:id/adjust`、`GET /finance-depth/budgets/execution?year=`；仅草稿预算可改明细、仅生效预算可调，调整后总额不得低于已占用，输出执行率与超支预警。
+- **坏账准备与催收**：`GET /finance-depth/receivables/aging?asOfDate=`（6 档账龄默认计提率 0/5/10/20/50/100%）、`GET/POST /finance-depth/bad-debt-provisions`（按差额计提/冲回并生成凭证）、`GET/POST /finance-depth/collection-tasks`、`POST /finance-depth/collection-tasks/:id/records`。
+- **标准成本与责任中心**：`GET/POST /finance-depth/standard-costs`、`GET /finance-depth/cost-variance?period=`、`GET/POST /finance-depth/cost-centers`、`GET/POST /finance-depth/profit-centers`、`POST /finance-depth/accounts/:id/centers`、`GET /finance-depth/responsibility-report?period=`。
+- **税务与报表深化**：`GET/POST /finance-depth/income-tax-settlements`（纳税调增/调减与汇算凭证）、`GET/POST /finance-depth/input-tax-transfers`、`GET/POST /finance-depth/tax-surcharges`（城建税 7%+教育费附加 3%+地方教育附加 2% 可覆盖）、`GET /finance-depth/reports/equity-changes?year=`、`GET /finance-depth/reports/indirect-cash-flow?period=`。
+- **审核模式一致性**：`tenant.voucherReviewMode = REVIEW` 时上述自动凭证与主单同为 DRAFT，需由另一审核人过账，避免绕过凭证审核。
+- **OIDC SSO 登录**：`GET /auth/sso/providers`、`POST /auth/sso/configs/:id/secret`（AES-256-GCM 加密存储）、`@Public() GET /auth/sso/start?providerId=` 与 `@Public() GET /auth/sso/callback?code=&state=`。authorization code + 一次性 state（10 分钟）+ nonce，校验 `id_token` 的 RS256/ES256 JWKS 签名、issuer、audience、exp、iat、nonce，userinfo 的 sub 必须与 id_token 一致；回调 IP 速率限制 30 次/5 分钟（Redis 可用时共享计数）；登录成功写 `sessionStore` 与同事务审计 `auth.sso.login`。
+- **工作台前端**：新增 `/finance/workbench`（财务工作台：多币种/辅助核算/核销/税码/申报/资金计划/调汇/预算/坏账催收/标准成本责任中心/所得税附加税/权益变动表/间接法现金流量表/审核模式）与 `/operations/workbench`（业务深化工作台：询价比价、供应商评价、工作中心工艺路线报工、库位序列号、价格折扣、API Token 与 OIDC SSO、扩展业务登记），对应 `AppShell` 菜单与中英词条；OpenAPI 同步至 300 条路径、`api-paths.ts` 同步。
+- 验证：新增 `finance-depth.test.ts` 8 项、`sso-oidc.test.ts` 5 项（含伪造签名/issuer/nonce/过期/限流/密钥加密），API 全量 64 个文件 330 项通过；API 与 web `tsc --noEmit` 均通过。未执行 build、未重启运行中的 3001/5173、未在浏览器实测新工作台页面、未提交 git；生产多实例并发与 GitHub CI 实跑仍未验证。
+
+### SAML 2.0 SP 登录（迁移 0051，已完成）
+
+- 迁移 `0051_saml_sso`：`sso_config` 增 `saml_entity_id / saml_sso_url / saml_certificate`；`GET/POST/PATCH /platform/sso-configs` 支持 `providerType = OIDC | SAML` 及 OIDC/SAML 全套端点、证书与自动建户字段。
+- `GET /auth/sso/start?providerId=`：SAML 分支生成 deflate + base64url 的 HTTP-Redirect `samlp:AuthnRequest`（`ID`、`IssueInstant`、`Destination`、`ProtocolBinding=HTTP-POST`、`NameIDPolicy`）与一次性 `RelayState`（10 分钟有效）；OIDC 分支保持原授权码流程。
+- `POST /auth/sso/saml/acs`（公开）：`main.ts` 注册 `application/x-www-form-urlencoded` 解析；`http-security.ts` 仅对该精确路径豁免自定义 CSRF 头（IdP POST 表单无法携带，改由签名、一次性 RelayState 与 InResponseTo 防护），HTTPS 检查仍生效。一次性消费 `RelayState`，以 IdP X509 证书验签 `SignedInfo`（RSA-SHA256，Exclusive C14N 子集）、校验断言 SHA-256 摘要、算法白名单、`Destination`、`StatusCode`、`Audience`、`Conditions` 时间窗、`SubjectConfirmationData.Recipient/NotOnOrAfter/InResponseTo`；提取 NameID/email 绑定本地用户，复用 OIDC 的会话签发与同事务审计 `auth.sso.login`，回调 IP 限流 30 次/5 分钟。
+- 零新增依赖实现（`node:crypto` + `node:zlib` + 受签名保护的 XML 解析/规范化），未对接真实第三方 IdP；生产接入前须用目标 IdP 的真实响应交叉验证 C14N 与多证书/密钥轮换场景（未验证）。
+- 验证：`saml-sso.test.ts` 4 项通过（AuthnRequest 编码、合法签名断言登录与审计、篡改签名/错误 Audience/Destination/Recipient/InResponseTo/过期/失败状态拒绝、RelayState 重放与限流）；API 全量 65 个文件 334 项通过；API 与 web `tsc --noEmit` 通过；OpenAPI 301 路径与 `api-paths.ts` 同步。
+
+### 会计政策口径与工作台闭环补齐（0050/0051 后续）
+
+- **期末外币调汇**：仅对货币性科目（现金/银行/应收/应付/税费/薪酬等）按期末汇率重估，差额计入当期汇兑损益 `6603`，非货币性科目不再误计入损益；原币字段同步写入分录 `originalDebit/originalCredit`。
+- **境外经营外币报表折算**：`GET /finance-depth/translated-trial-balance?period=&currency=&historicalRates=` 默认按 CAS 19 现行汇率法以期末汇率折算，差额统一归集其他综合收益 `4002`（新增默认科目），可显式传 `historicalRates` 让非货币性项目按历史汇率折算；返回 `classification`、`exchangeRate`、`closingRate`、`ociImpact`、`totalOciImpact` 与 `monetaryPolicy` 口径说明。
+- **所得税纳税调整建议**：新增 `GET /finance-depth/income-tax-suggestions?fiscalYear=&revenueAmount=`，按账载科目推导业务招待费（60% 与收入 5‰ 孰低）、广告费（15%）、职工福利费（工资 14%）调增及研发费用 100% 加计扣除，结果仅作申报建议，需税务师复核；工作台税务页签展示建议清单与免责说明。
+- **工作台闭环**：财务工作台资金计划卡片接入真实 `fundPlans`、现金流预测与付款批次列表；业务工作台 SSO 配置表展示协议/密钥/证书状态并支持 OIDC Client Secret 加密保存与清空；`listSsoConfigs` 移除密文与证书原文直接返回，改为 `hasClientSecret/hasSamlCertificate` 布尔标记；顺手修正 `workbenchApi.ts` 的 `taxCalc`/`reverseSettlement` 参数签名。
+- **登录页 SSO 入口**：`GET /auth/sso/providers` 改为公开且仅返回启用的 ID/名称/协议/登录地址（不含凭据），管理端配置清单移至 `GET /auth/sso/configs`；OIDC 回调与 SAML ACS 成功后写 Cookie 并 302 跳回前端；`Login.tsx` 按启用提供方显示企业单点登录按钮。
+- **备份恢复覆盖**：`backup.test.ts` 新增 `budget`、`budget_line`、`sso_config`（含 SAML 字段）备份与恢复断言。
+- 验证：新增折算口径与所得税建议测试，财务深化 10 项、备份恢复 4 项通过；API 全量 65 个文件 336 项通过；API 与 web `tsc --noEmit` 通过；OpenAPI 303 路径与 `api-paths.ts` 同步。
+
 ### 数据库与多人部署建议
 
 - 本地 PGlite 是开发/测试回退：可以通过单个 API 为多用户提供服务，但数据库单连接、资源与进程耦合，不应作为大数据或多实例生产方案。
@@ -523,3 +570,67 @@ docker compose -f docker-compose.production.yml logs bootstrap api backup
 
 
 RLS 说明：策略迁移已就绪；PGlite 本地以超级用户运行不触发 RLS（服务层过滤仍生效并有测试覆盖），在真实 PostgreSQL + 非 owner 应用账号环境下自动生效。
+
+### LangChain 真实 Agent 与分层 AI 配置（迁移 0052，已完成）
+
+- **设置界面位置**：租户级配置放在 `/settings` 新增「AI 助手」页签（`pages/settings/AiTab.tsx`，权限 `ai:config:manage`），与集成/SSO/打印/调度等配置聚集；用户级偏好放在 `/ai` 页头部弹层（`ai_preference`），会话级快照存于 `ai_conversation.settings`；仅 `ai:assistant:use` 仍可使用本地指标模式。
+- **分层配置**：`ai_provider_config`（OpenAI 兼容地址/模型/温度/最大输出/AES-256-GCM 加密密钥）、`ai_agent_config`（系统提示词、最大步数 1–12、每日 token 配额、危险工具自动放行默认关闭）、`ai_tool_policy`（按工具启停/要求确认）、`ai_usage_daily`、`ai_user_preference`、`ai_run_checkpoint`、`ai_tool_call`；继承顺序为环境变量 → 租户 Provider → Agent 护栏 → 工具策略 → 用户偏好 → 请求开关。`NEXUS_AI_TENANTS` 与 URL 协议白名单（https 或本机 http，禁 userinfo/query/hash）为不可覆盖的安全底线。
+- **契约驱动工具自动发现**：`common/agent-tool.decorator.ts` 的 `@AgentTool` 与 `@RequirePermissions` 在 `openapi-document.ts` 注入 `x-nexus-agent`；`modules/ai/tool-discovery.ts` 从 `openapi.json` 自动发现只读 GET 工具（当前 312 条契约发现 136 个工具），按权限交集、危险路径/敏感字段黑名单、参数白名单（最多 6 个 query 参数、size≤20、page≤5）过滤；`FastifyInjectTransport` 经 `app.inject` 复用原会话 Cookie、Guard、RLS 与审计，不经 HTTP 回环。新增 GET 路由登记契约后自动进入 Agent 工具清单，写操作须显式注册 `ToolSpec`。
+- **Agent 运行时**：`@langchain/core` + `@langchain/openai` 手写 ReAct 循环（`react-runner.ts`），含步数上限、重复调用/重复失败检测、schema 错误中文提示、单工具超时、`SECURITY_PREAMBLE` / `<untrusted_data>` 注入隔离、`scrub()` 脱敏、上下文压缩、每日 token 配额与 `ai_tool_call` 审计；`POST /ai/stream` 提供 SSE 事件（usage/tool_call/tool_result/confirm/content/end/error）；`POST /ai/runs/:runId/resume` 配合 `confirmKey` 实现人工确认与断点续跑；原有 `aiProposal` 草稿两阶段确认保持不变。
+- **安全决策**：本系统为登录后管理后台，不做 SEO、整站 noindex；密钥仅经 `secret-box` 加密落库，接口只回显 `configuredSecrets` 且审计只记 `secretKeys`；自动发现仅开放只读 GET 且强制权限交集与危险路径/字段黑名单；租户白名单与 URL 校验置于 DB 配置之上防 SSRF；工具执行逐次短事务并复用实时权限/成员关系重验，不嵌套 `withTenant`；所有用户输入与工具输出经脱敏与不可信包装；写/危险工具需 `confirmKey` 人工确认。
+- **验证**：新增 `ai-config.test.ts`、`ai-discovery.test.ts`、`ai-agent-runtime.test.ts` 覆盖租户隔离/密钥脱敏/分层覆盖/URL 白名单/自动发现过滤/参数校验/轨迹审计/multi-step 工具调用/用量配额/HITL 挂起；API 与 web `tsc --noEmit` 通过；OpenAPI 314 路径与 `api-paths.ts` 同步。
+- **未验证**：浏览器端 SSE 与移动端交互、生产 PostgreSQL 并发事务、真实上游流式分片与 token 计费、LangChain `bindTools` 对复杂 zod schema 的兼容性；本批未 build、未启动服务、未应用 0052/0053 迁移到运行库。
+
+### Agent 工具闭环与 SSE 可靠性（迁移 0053，已完成）
+
+- **装饰器落地与显式写工具**：`@AgentTool` 已在 `sales/orders`、`inventory/summary` 等真实控制器标注中文摘要与风险级别；`explicit-tools.ts` 注册 9 个指标只读工具与 `write_sales_order_draft`、`write_purchase_order_draft` 两个写工具（`risk=write`、`needsConfirm=true`），`detectRepeatedFailure` 在 ReAct 循环中连续失败 3 次即终止。
+- **SSE 事件持久化与重放**：迁移 `0053_ai_sse.sql` 新增 `ai_run_event`（租户/用户属主 + RLS + `(tenant_id, run_id, seq)` 唯一约束）；`POST /ai/stream` 为每个事件写 `id: seq` 并支持 `Last-Event-ID` / `runId` 断线重放，前端 `AiCenter` 在流中断时调用 `GET /ai/runs/:runId/events` 补齐缺失事件，并提供停止生成按钮（`AbortController` 取消）。
+- **会话管理**：新增 `PATCH /ai/conversations/:id`、`POST /ai/conversations/:id/delete` 与 `GET /ai/runs/:runId/events`；删除会话同事务清理问答、草稿提议、工具调用与断点，并记 `ai.conversation.delete` 审计；前端支持会话重命名与二次确认删除。
+- **安全决策**：断线重放按 `tenant_id + user_id + run_id` 强制属主隔离并复用实时权限/成员关系重验；取消信号透传至 LangChain `bindTools` 与模型调用，避免客户端断开后继续消耗 token；事件与会话删除全部受 RLS 与审计约束。
+- **验证**：`ai-agent-runtime.test.ts` 新增事件顺序与重放、会话重命名/删除用例；API 与 web `tsc --noEmit` 通过；OpenAPI 314 路径与 `api-paths.ts` 同步。
+- **未验证**：浏览器端 SSE 断线重连与停止按钮真实体验、移动端会话侧栏交互；本批未 build、未启动服务、未应用 0053 迁移到运行库。
+
+### 本地知识库 RAG 与前端操作闭环（迁移 0054，已完成）
+
+- **租户知识库**：迁移 `0054_ai_knowledge.sql` 新增 `ai_knowledge_doc` / `ai_knowledge_chunk`（租户 RLS + 文档属主 + 分块唯一索引），在 `/settings`「AI 助手」页签提供新增/编辑/启停/删除文档界面；正文按空行分块（单块 ≤400 字），全量审计记 `ai.knowledge.*`。
+- **检索与 Agent 接入**：`knowledge.service.ts` 实现中文二元分词 + 英文词元 + 标题加权 BM25 近似排序，仅检索本租户已启用文档，输出经 `scrub()` 脱敏；新增显式只读工具 `rag_knowledge_search`（返回 `<untrusted_data>` 包装）与 `GET /ai/knowledge/search`，`metric_knowledge` 同步优先使用真实知识库命中，无命中时回退内置操作指南。
+- **前端未接入入口补齐**：`AiTab` 工具表增加 `risk` 列；`OperationsWorkbenchPage` 接入 API Token 撤销（二次确认）与 0049 扩展实体新建表单；角色数据范围配置已由 `/settings`「角色权限」页的 `scopeType` 完成，不重复入口。
+- **安全决策**：知识库管理接口强制 `ai:config:manage`，检索接口按 `app.tenant_id` RLS 与租户条件双重隔离；文档正文既不可覆盖系统提示词也不执行指令，作为不可信数据交给模型；知识库写入与删除全程写审计日志。
+- **验证**：新增 `ai-knowledge.test.ts` 3 项覆盖分块/分词排序、CRUD/脱敏/停用过滤、租户隔离/权限校验/工具调用；API 与 web `tsc --noEmit` 通过；OpenAPI 317 路径与 `api-paths.ts` 同步。
+- **未验证**：浏览器端知识库编辑与 RAG 回答效果、真实大规模文档下检索性能与向量召回质量；本批未 build、未启动服务、未应用 0054 迁移到运行库。
+
+### Outbox 真实投递与工作台写闭环（迁移 0055，已完成）
+
+- **Outbox 可靠投递**：迁移 `0055_outbox_delivery.sql` 新增 `outbox_subscription` / `outbox_delivery` 并给 `outbox_event` 增加 `attempts/last_error/next_attempt_at/dead_at`；`OutboxWorker` 按条件更新原子领取事件、按事件模式扇出、生成 HMAC-SHA256 签名、对非 2xx 做指数退避重试（5 次）并进入死信，全部投递状态与订阅变更写审计。
+- **工作台写能力闭环**：财务工作台接线核销撤销、预收预付创建与核销、纳税申报归档、付款批次创建/提交/确认、预算明细与调整记录、标准成本维护、科目责任中心分配、会计科目新建、税码停用与税额试算；业务深化工作台接线询价比价（报价录入/选定）、工艺工序新增与工作中心日历、价格表明细与价格试算、序列号状态变更、销售订单毛利测算与低毛利审批、SSO 配置编辑与角色数据范围调整。
+- **死代码与 E2E**：移除未引用的 `Placeholder.tsx` 与死文案；`AiTab` 增加知识库检索测试入口；`scripts/e2e-smoke.mjs` 从 14 步扩至 23 步，覆盖 AI 工具/知识库、Outbox、报表、调度、审计与审批列表。
+- **安全决策**：Webhook URL 强制 SSRF 白名单（禁内网/元数据地址/凭据/非 HTTP(S)），订阅密钥复用 `secret-box` AES-256-GCM 加密且 API 仅返回 `hasSecret`；工具写接口复用会话 Cookie 与 `@RequirePermissions`，所有金额保持服务端 `Decimal` 计算与条件更新；Outbox 投递设置 8s 超时与 `redirect:'error'`，避免无界等待与重定向绕过白名单。
+- **验证**：新增 `outbox-delivery.test.ts` 3 项（含本机 `node:http` Webhook 成功签名与 500 重试）；全量 API 测试 70 文件 351 项通过；API 与 web `tsc --noEmit` 通过；OpenAPI 320 路径与 `api-paths.ts` 同步；E2E 24 个调用点与 `openapi.json` 对齐且 `node --check scripts/e2e-smoke.mjs` 通过。
+- **未验证**：浏览器端工作台交互、迁移 0049–0055 应用到运行库、E2E 脚本对已启动服务的真实运行、生产 PostgreSQL 并发与真实外部 Webhook 接收端；本批未 build、未启动服务、未部署。
+
+### AI 助手权限落库与接入诊断（迁移 0056，已完成）
+
+- **根因修复**：`resolvePermissions`（`apps/api/src/modules/identity/access.ts`）对 `ADMIN` 角色改为「数据库 `permission` 表权限 ∪ 源码 `Object.values(PERMISSIONS)`」，管理员始终拥有源码定义的全部权限，不再依赖 `permission` / `role_permission` 表是否同步；同时新增迁移 `0056_ai_permissions.sql` 幂等补齐 `ai:assistant:use`、`ai:config:manage`、`ai:model:use` 三项权限及全部 `ADMIN` 角色的授权，保证非管理员角色可按权限正常分配。此前这三项只存在于 `seed.ts` / `constants.ts`，运行中的旧库未执行 seed 时管理员看不到 `/settings`「AI 助手」页签，也无法调用 `/api/v1/ai/config*` 接口。
+- **API 接入向导**：`GET /ai/config` 增加 `modelReady` 与 `blockers`（`NEXUS_AI_TENANTS`、`NEXUS_AI_BASE_URL`、`NEXUS_AI_MODEL`、`NEXUS_AI_KEY`、`ENDPOINT_URL`）；`AiTab` 增加中英双语接入步骤、就绪/阻塞诊断、工具描述展开与风险/需确认标签。
+- **工具调用已核实**：`/api/v1/ai/tools` 返回契约自动发现的只读 GET 工具（经 `FastifyInjectTransport` 走 `app.inject` 复用会话/权限/RLS）及显式注册工具（含 `rag_knowledge_search` 与草稿工具）；`/api/v1/ai/stream` 使用 LangChain `ChatOpenAI.bindTools` 执行多轮工具调用，前端 `AiCenter` 展示 `TracePanel` 轨迹与 `ConfirmCard` 人工确认。
+- **安全决策**：迁移用 `WHERE NOT EXISTS` 与 `ON CONFLICT DO NOTHING` 保证幂等；白名单与 URL 协议校验仍在 DB 配置之上，密钥仅服务端 AES-256-GCM 加密且不回显；`blocker` 文案仅列环境变量名与约束，不暴露密钥或租户内部配置值。
+- **验证**：`data-scope.test.ts` 新增 ADMIN 全量源码权限断言（5 项通过）；`ai-config.test.ts` 新增 0056 权限迁移与 `modelReady` 断言（4 项通过）；API/web `tsc --noEmit` 通过；OpenAPI 320 路径同步。
+- **未验证**：运行库执行 0056 迁移与 `/settings`「AI 助手」页签的浏览器实测、真实外部 OpenAI 兼容模型的工具调用兼容性；本批未 build、未启动服务、未部署。
+
+### HITL 恢复修复、Outbox 租户上下文与设置页接线（已完成）
+
+- **HITL 断点续跑修复**：`askStream` 写入 `ai_run_checkpoint` 时显式使用传入的 `runId`（此前自增 UUID 与 SSE `runId` 不一致，导致 `/ai/runs/:runId/resume` 必然 404）；`resumeRun` 改为 `WHERE status='SUSPENDED'` 条件更新领取，已处理/过期返回 409，并向 `ai_run_event` 续写 `content`/`end` 供断线重放；`persistTurn` 审计补齐 `requestId/clientIp`；SSE `Last-Event-ID` 限制在 0–10000 且重放结束补发 `end`。
+- **Outbox Worker 租户化**：`fanOut` 与投递回写全部包裹在 `withTenant(database, event.tenantId / delivery.tenantId)` 中，使 0055 的 `outbox_subscription`/`outbox_delivery` RLS 策略生效；投递状态按事件下所有 delivery 原子汇总为 `PROCESSING`/`PUBLISHED`/`DEAD`；签名密钥在对应租户事务内解密；生产环境默认拒绝 localhost Webhook（`NEXUS_WEBHOOK_ALLOW_LOCALHOST=true` 方可显式放行）。
+- **前端补线**：`apps/web/src/pages/settings/OutboxTab.tsx` 新增订阅 CRUD、启停开关与投递记录，挂入 `/settings`「Outbox 订阅」页签；`AiCenter` 断线时用 `Last-Event-ID` 通过 SSE 自动续传，失败再降级为 `runEvents` 补放；`AiToolCatalog` 工具发现异常改为显式告警日志，不再静默吞掉。
+- **安全决策**：HITL 恢复仍复用 `scoped()` 实时权限与成员关系重验 + `confirmKey` 校验；条件更新阻止并发重复执行受保护工具；Outbox 密钥仅服务端解密且不返回前端，Webhook URL 继续执行 SSRF 白名单与 HMAC 签名。
+- **验证**：`ai-agent-runtime.test.ts`、`outbox-delivery.test.ts`、`ai-config.test.ts`、`data-scope.test.ts` 共 15 项通过；API/web `tsc --noEmit` 通过。
+- **未验证**：真实浏览器端 Outbox 页签交互、SSE 断线自动续传与 HITL 确认按钮联调、生产 PostgreSQL 多连接并发；本批未 build、未重启 3001/5173、未部署。
+
+### 运行态刷新与启动缺陷修复（已完成）
+
+- **启动冲突修复**：`apps/api/src/main.ts` 移除手写的 `application/x-www-form-urlencoded` ContentTypeParser（Nest 11 / Fastify 5 已内置，重复注册导致 `FST_ERR_CTP_ALREADY_PRESENT` 启动失败）；SAML HTTP-POST Binding 直接使用内置解析器。
+- **工具自动发现接线修复**：`AiToolCatalog` 原在 `onModuleInit` 中通过 `moduleRef.get('NestFastifyApplication')` 取应用实例必然失败；改为 `onApplicationBootstrap` 仅注册显式工具，并由 `main.ts` 在 `createOpenApiDocument` 后调用 `initializeFromApp(app)` 注入实例并刷新契约驱动工具目录。
+- **运行态刷新**：将最新 API 编译至 `apps/api/node_modules/.nexus-dev-build`，补跑 0049–0056 迁移与 seed，重启 3001（5173 Vite 保持不变）；启动日志确认「OpenAPI 工具自动发现完成：136 个只读工具」。
+- **端到端核查**：经 `http://127.0.0.1:5173/api/v1` 代理以 admin 登录，`/auth/me` 返回 91 项权限且含 `ai:config:manage`/`ai:model:use`；`/ai/config`、`/ai/tools`（147 个工具）、`/platform/outbox/subscriptions` 均正常响应。未配置 `NEXUS_AI_TENANTS/BASE_URL/MODEL/KEY` 时 `/ai/config` 返回 `modelReady:false` 与 4 项 blockers，`AiTab` 会显示接入向导与阻塞提示。
+- **验证**：API/web `tsc --noEmit` 通过；`ai-agent-runtime.test.ts`、`saml-sso.test.ts`、`ai-discovery.test.ts` 共 10 项通过。
+- **未验证**：浏览器里实际点击 `/settings`「AI 助手」与「Outbox 订阅」页签（仅验证了服务端权限与接口响应）；配置真实外部模型后的工具调用效果。

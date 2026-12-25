@@ -15,6 +15,8 @@ export function registerHttpSecurity(server: FastifyInstance, options: HttpSecur
     if (options.secureCookies && req.protocol !== 'https') {
       return reply.code(403).send({ code: 'HTTPS_REQUIRED', message: '生产写操作必须通过 HTTPS' });
     }
+    // IdP 的 SAML HTTP-POST Binding 无法携带自定义 CSRF 头，改由 XML 签名、一次性 RelayState 与 InResponseTo 防护。
+    if (req.url.split('?')[0] === '/api/v1/auth/sso/saml/acs') return;
     const origin = req.headers.origin;
     const site = req.headers['sec-fetch-site'];
     // 自定义头阻止跨站表单；不开放 CORS，跨站脚本预检不能获得凭据写入权限。

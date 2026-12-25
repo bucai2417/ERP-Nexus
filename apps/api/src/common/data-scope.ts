@@ -37,7 +37,7 @@ export async function resolveDataScope(
 ): Promise<DataScope> {
   const now = sql`current_timestamp`;
   const grants = await tx
-    .select({ roleCode: role.roleCode, scopeType: role.scopeType })
+    .select({ roleCode: role.roleCode, scopeType: role.scopeType, scopeConfig: role.scopeConfig })
     .from(userRole)
     .innerJoin(role, and(eq(role.id, userRole.roleId), eq(role.tenantId, tenantId)))
     .where(
@@ -52,6 +52,11 @@ export async function resolveDataScope(
   const scopes = new Set(grants.map((g) => g.scopeType));
   if (!scopes.size) return { kind: 'RESTRICTED', userId, orgUnitIds: [] };
   const roots = new Set<string>();
+  for (const grant of grants) {
+    if (grant.scopeType === 'CUSTOM') {
+      for (const id of grant.scopeConfig?.orgUnitIds ?? []) roots.add(id);
+    }
+  }
   if (!scopes.has('SELF') || scopes.has('DEPT') || scopes.has('DEPT_AND_SUB')) {
     if (orgUnitId) {
       if (scopes.has('DEPT')) {

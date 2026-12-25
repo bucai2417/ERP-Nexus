@@ -12,6 +12,7 @@ export const tenant = pgTable(
     defaultLocale: varchar('default_locale', { length: 20 }).notNull().default('zh-CN'),
     defaultCurrency: varchar('default_currency', { length: 3 }).notNull().default('CNY'),
     timezone: varchar('timezone', { length: 64 }).notNull().default('Asia/Shanghai'),
+    voucherReviewMode: varchar('voucher_review_mode', { length: 20 }).notNull().default('IMMEDIATE'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

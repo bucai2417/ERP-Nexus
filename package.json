@@ -11,6 +11,7 @@
     "db:seed": "pnpm --filter @nexus/api db:seed",
     "openapi:generate": "pnpm --filter @nexus/api openapi:generate",
     "openapi:sync": "node scripts/sync-openapi.mjs",
+    "e2e:smoke": "node scripts/e2e-smoke.mjs",
     "test": "pnpm -r test"
   },
   "devDependencies": {

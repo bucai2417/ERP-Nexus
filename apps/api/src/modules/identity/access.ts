@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { PERMISSIONS } from '@nexus/shared';
 import type { Database } from '../../db/client';
 import { legalEntity, permission, role, rolePermission, tenant, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
 
-/** 系统管理员角色码：拥有全部权限，不依赖 role_permission 显式授权。 */
+/** 系统管理员角色码：拥有源码定义的全部权限，不依赖 permission / role_permission 表同步。 */
 export const ADMIN_ROLE_CODE = 'ADMIN';
+const ALL_PERMISSION_CODES: string[] = [...new Set(Object.values(PERMISSIONS))];
 
 export async function resolvePermissions(tx: Database, tenantId: string, userId: string) {
   const m = userTenantMembership;
@@ -42,7 +44,7 @@ export async function resolvePermissions(tx: Database, tenantId: string, userId:
   let permissions = [...new Set(rows.flatMap((r) => (r.code ? [r.code] : [])))];
   if (isAdmin) {
     const all = await tx.select({ code: permission.permissionCode }).from(permission);
-    permissions = [...new Set([...permissions, ...all.map((p) => p.code)])];
+    permissions = [...new Set([...permissions, ...all.map((p) => p.code), ...ALL_PERMISSION_CODES])];
   }
   return {
     permissions,

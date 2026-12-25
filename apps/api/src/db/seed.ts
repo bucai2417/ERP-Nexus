@@ -64,6 +64,8 @@ const PERMISSION_DEFS: { code: string; name: string; module: string }[] = [
   { code: PERMISSIONS.SYSTEM_AUDIT_VIEW, name: '审计日志查询', module: 'audit' },
   { code: PERMISSIONS.AI_ASSISTANT_USE, name: '使用智能助手', module: 'ai' },
   { code: PERMISSIONS.AI_PROPOSAL_CONFIRM, name: '确认智能助手草稿', module: 'ai' },
+  { code: PERMISSIONS.AI_CONFIG_MANAGE, name: 'AI 助手配置管理', module: 'ai' },
+  { code: PERMISSIONS.AI_MODEL_USE, name: '使用外部 AI 模型', module: 'ai' },
   { code: PERMISSIONS.REPORT_DASHBOARD_VIEW, name: '经营看板查看', module: 'report' },
   { code: PERMISSIONS.ALERT_VIEW, name: '预警中心查看', module: 'alert' },
   { code: PERMISSIONS.FUNDS_VIEW, name: '资金管理查看', module: 'funds' },

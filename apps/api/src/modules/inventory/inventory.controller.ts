@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { PERMISSIONS, inventoryMovementSchema, openingStockCreateSchema, stockCountCreateSchema, stockCountReviewSchema, stockTransferCreateSchema, warehouseCreateSchema } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
+import { AgentTool } from '../../common/agent-tool.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { InventoryService, type InventoryQuery, type StockCountQuery } from './inventory.service';
@@ -15,6 +16,7 @@ export class InventoryController {
 
   @Get('summary')
   @RequirePermissions(PERMISSIONS.INVENTORY_STOCK_VIEW)
+  @AgentTool({ summary: '查询各物料分单位可用库存汇总', risk: 'safe', tags: ['inventory'] })
   getSummary(@Req() req: AuthenticatedRequest) {
     return this.inventoryService.getSummary(req.session!.tenantId);
   }

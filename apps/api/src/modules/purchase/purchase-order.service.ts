@@ -5,7 +5,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import { prepareOrderLines } from '../../common/order-lines';
 import type { OrderListSortField, PageQuery } from '../../common/pagination';
 import type { Database } from '../../db/client';
-import { goodsReceipt, goodsReceiptLine, material, purchaseOrder, purchaseOrderLine, purchaseReturn, purchaseReturnLine, supplier } from '../../db/schema';
+import { goodsReceipt, goodsReceiptLine, material, purchaseOrder, purchaseOrderLine, purchaseOrderRevision, purchaseReturn, purchaseReturnLine, supplier } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { canAccessOwner, createdByScopeCondition, resolveDataScope } from '../../common/data-scope';
 import { statusLabel } from '../../common/change-log-labels';
@@ -15,6 +15,7 @@ import { DATABASE } from '../platform/database.token';
 import { WorkflowService } from '../workflow/workflow.service';
 import { t } from '../../common/i18n';
 import { legalEntityCond } from '../../common/books';
+import { occupyBudget } from '../finance/budget-occupation';
 
 export interface PurchaseRequestMeta {
   requestId?: string | null;
@@ -139,10 +140,14 @@ export class PurchaseOrderService {
           totalAmount,
           taxAmount,
           remark: input.remark || null,
+          budgetId: input.budgetId ?? null,
           createdBy: actorId,
         })
         .returning({ id: purchaseOrder.id });
       await tx.insert(purchaseOrderLine).values(items.map((line) => ({ tenantId, orderId: order.id, ...line })));
+      if (input.budgetId) {
+        await occupyBudget(tx, tenantId, legalEntityId, input.budgetId, totalAmount, `采购订单 ${documentNo}`, input.businessDate, actorId);
+      }
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,
@@ -188,6 +193,10 @@ export class PurchaseOrderService {
       await tx.delete(purchaseOrderLine).where(and(eq(purchaseOrderLine.tenantId, tenantId), eq(purchaseOrderLine.orderId, id)));
       await tx.insert(purchaseOrderLine).values(items.map((line) => ({ tenantId, orderId: id, ...line })));
       const after = await this.loadDetail(tx, tenantId, id);
+      await tx.insert(purchaseOrderRevision).values({
+        tenantId, orderId: id, version: after.version,
+        reason: input.changeReason ?? null, snapshot: after as unknown as Record<string, unknown>, changedBy: actorId,
+      });
       await this.changeLog?.recordChanges(tx, {
         tenantId, entityType: 'purchase-order', entityId: id, entityNo: header.documentNo, changedBy: actorId,
         changes: [

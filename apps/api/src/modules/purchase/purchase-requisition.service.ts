@@ -18,6 +18,7 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { PurchaseOrderService } from './purchase-order.service';
+import { occupyBudget } from '../finance/budget-occupation';
 import { t } from '../../common/i18n';
 
 export interface RequisitionRequestMeta {
@@ -125,10 +126,14 @@ export class PurchaseRequisitionService {
           totalAmount,
           taxAmount,
           remark: input.remark || null,
+          budgetId: input.budgetId ?? null,
           createdBy: actorId,
         })
         .returning({ id: purchaseRequisition.id });
       await tx.insert(purchaseRequisitionLine).values(items.map((line) => ({ tenantId, requisitionId: row.id, ...line })));
+      if (input.budgetId) {
+        await occupyBudget(tx, tenantId, legalEntityId, input.budgetId, totalAmount, `采购申请 ${requisitionNo}`, input.businessDate, actorId);
+      }
       await this.audit.record(tx, {
         tenantId,
         userId: actorId,

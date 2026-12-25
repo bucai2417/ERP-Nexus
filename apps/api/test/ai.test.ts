@@ -17,7 +17,11 @@ import { PurchaseOrderService } from '../src/modules/purchase/purchase-order.ser
 import { WorkflowService } from '../src/modules/workflow/workflow.service';
 import { AgentModel } from '../src/modules/ai/agent-model';
 import { AgentService } from '../src/modules/ai/agent.service';
-import { businessDate, monthOf, orderMetric } from '../src/modules/ai/metrics';
+import { businessDate, monthOf, orderMetric, queryMetric } from '../src/modules/ai/metrics';
+import { AiConfigService } from '../src/modules/ai/config.service';
+import { AiToolCatalog } from '../src/modules/ai/ai-tool-catalog';
+import { FastifyInjectTransport } from '../src/modules/ai/tool-transport';
+import { discoverOpenApiTools } from '../src/modules/ai/tool-discovery';
 
 const pg = new PGlite();
 const memory = drizzle(pg, { schema });
@@ -26,7 +30,18 @@ const audit = new AuditService(db);
 const workflow = new WorkflowService(db, audit);
 const sales = new SalesOrderService(db, audit, workflow);
 const purchase = new PurchaseOrderService(db, audit, workflow);
-const agent = new AgentService(db, audit, new AgentModel(), sales, purchase);
+const aiConfig = new AiConfigService(db, audit);
+const transport = new FastifyInjectTransport();
+const catalog = new AiToolCatalog(db, audit, aiConfig, new AgentModel(), transport, null as never);
+catalog.registerExplicit((actor, name, question) => queryMetric(db as never, actor, name, question));
+catalog.refresh({ openapi: '3.0.0', info: { title: 'ai-test', version: '1' }, paths: {
+  '/api/v1/sales/orders': { get: {
+    tags: ['sales'], security: [{ nx_sid: [] }],
+    parameters: [{ name: 'page', in: 'query', schema: { type: 'integer' } }, { name: 'size', in: 'query', schema: { type: 'integer' } }],
+    responses: { 200: { description: '成功', content: { 'application/json': { schema: { type: 'object' } } } } },
+  } },
+} });
+const agent = new AgentService(db, audit, new AgentModel(), sales, purchase, aiConfig, catalog);
 const owner = { userId: randomUUID(), tenantId: randomUUID(), legalEntityId: null, permissions: Object.values(P) };
 const other = { ...owner, userId: randomUUID() };
 const external = { ...owner, userId: randomUUID(), tenantId: randomUUID() };

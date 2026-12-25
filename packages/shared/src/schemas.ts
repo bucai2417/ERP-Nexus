@@ -248,6 +248,9 @@ export const materialCreateSchema = z.object({
   shelfLifeDays: z.number().int().min(0).max(36500).optional(),
   standardPrice: decimalString.optional(),
   taxRate: rateString.optional(),
+  leadTimeDays: z.number().int().min(0).max(3650).optional(),
+  safetyStock: decimalString.optional(),
+  minOrderQty: decimalString.optional(),
   remark: z.string().max(1000).optional().or(z.literal('')),
 });
 
@@ -290,6 +293,7 @@ export const purchaseOrderCreateSchema = z.object({
   businessDate: z.string().date('请输入有效业务日期'),
   currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
   remark: z.string().max(1000).optional().or(z.literal('')),
+  budgetId: z.string().uuid().nullable().optional(),
   lines: z.array(salesOrderLineInputSchema).min(1).max(200),
 });
 
@@ -297,6 +301,7 @@ export type PurchaseOrderCreateInput = z.infer<typeof purchaseOrderCreateSchema>
 
 export const purchaseOrderUpdateSchema = purchaseOrderCreateSchema.extend({
   version: z.number().int().min(1).max(2147483646),
+  changeReason: z.string().trim().max(500).optional(),
 });
 export type PurchaseOrderUpdateInput = z.infer<typeof purchaseOrderUpdateSchema>;
 
@@ -326,6 +331,7 @@ export const purchaseRequisitionCreateSchema = z.object({
   businessDate: z.string().date('请输入有效申请日期'),
   currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
   remark: z.string().max(1000).optional().or(z.literal('')),
+  budgetId: z.string().uuid().nullable().optional(),
   lines: z.array(salesOrderLineInputSchema).min(1).max(200),
 });
 export type PurchaseRequisitionCreateInput = z.infer<typeof purchaseRequisitionCreateSchema>;
@@ -650,6 +656,10 @@ const journalLineInputSchema = z.object({
   summary: z.string().max(200).optional().or(z.literal('')),
   debit: decimalString.optional(),
   credit: decimalString.optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+  projectId: z.string().uuid().nullable().optional(),
+  customerId: z.string().uuid().nullable().optional(),
+  supplierId: z.string().uuid().nullable().optional(),
 });
 
 export const journalEntryCreateSchema = z.object({
@@ -657,6 +667,8 @@ export const journalEntryCreateSchema = z.object({
   description: z.string().trim().min(1).max(300),
   lines: z.array(journalLineInputSchema).min(2).max(200),
   counterpartyLegalEntityId: z.string().uuid().nullable().optional(),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, '币种应为三位大写字母').optional(),
+  exchangeRate: decimalString.optional(),
 });
 export type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
 

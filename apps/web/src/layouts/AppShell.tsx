@@ -62,6 +62,8 @@ const PAGE_TITLES: Record<string, string> = {
   '/inventory': 'nav.inventory',
   '/expense': 'nav.expense',
   '/finance': 'nav.finance',
+  '/finance/workbench': 'nav.workbench.finance',
+  '/operations/workbench': 'nav.workbench.operations',
   '/funds': 'nav.funds',
   '/reports': 'nav.reports',
   '/bi': 'nav.bi',
@@ -199,6 +201,17 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
           PERMISSIONS.FINANCE_INVOICE_VIEW,
           PERMISSIONS.FINANCE_PAYMENT_VIEW,
           PERMISSIONS.FINANCE_PERIOD_VIEW,
+        ]),
+        leaf('/finance/workbench', 'nav.workbench.finance', <AccountBookOutlined />, permissions, [
+          PERMISSIONS.FINANCE_LEDGER_VIEW,
+          PERMISSIONS.FUNDS_VIEW,
+        ]),
+        leaf('/operations/workbench', 'nav.workbench.operations', <AppstoreOutlined />, permissions, [
+          PERMISSIONS.PURCHASE_ORDER_VIEW,
+          PERMISSIONS.INVENTORY_STOCK_VIEW,
+          PERMISSIONS.SALES_ORDER_VIEW,
+          'manufacturing:view',
+          PERMISSIONS.PLATFORM_TENANT_MANAGE,
         ]),
         leaf('/funds', 'nav.funds', <BankOutlined />, permissions, PERMISSIONS.FUNDS_VIEW),
         leaf('/expense', 'nav.expense', <AccountBookOutlined />, permissions, PERMISSIONS.EXPENSE_CLAIM_VIEW),
@@ -342,6 +355,8 @@ export function AppShell() {
     permissions.has(PERMISSIONS.PRINT_MANAGE) ||
     permissions.has(PERMISSIONS.CUSTOM_FIELD_MANAGE) ||
     permissions.has(PERMISSIONS.INTEGRATION_MANAGE) ||
+    permissions.has(PERMISSIONS.AI_CONFIG_MANAGE) ||
+    permissions.has(PERMISSIONS.AI_MODEL_USE) ||
     permissions.has(PERMISSIONS.SYSTEM_JOB_VIEW) ||
     permissions.has(PERMISSIONS.SYSTEM_AUDIT_VIEW);
   const menuItems = buildMenuItems(permissions, canAccessSettings, t);

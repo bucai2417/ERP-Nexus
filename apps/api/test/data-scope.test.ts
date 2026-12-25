@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import { PERMISSIONS as P } from '@nexus/shared';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -111,10 +112,13 @@ function actor(key: string) {
 }
 
 describe('部门数据范围与管理员绕过', () => {
-  it('ADMIN 角色无需 role_permission 也返回全部权限', async () => {
+  it('ADMIN 角色无需 role_permission 也返回全部权限（含源码新增权限）', async () => {
     const perms = await withTenant(db, tenantId, (tx) => resolvePermissions(tx, tenantId, users.adminUser.id));
     expect(perms?.roles).toContain('ADMIN');
     expect(perms?.permissions).toContain('test:any:view');
+    for (const code of Object.values(P)) expect(perms?.permissions).toContain(code);
+    expect(perms?.permissions).toContain(P.AI_CONFIG_MANAGE);
+    expect(perms?.permissions).toContain(P.AI_MODEL_USE);
   });
 
   it('DEPT / DEPT_AND_SUB / SELF / ALL 各自过滤销售订单列表', async () => {

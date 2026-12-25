@@ -14,6 +14,8 @@ import { ExtendedPage } from './pages/extended/ExtendedPage';
 import { ManufacturingOverheadPage } from './pages/extended/ManufacturingOverheadPage';
 import { ExpensePage } from './pages/expense/ExpensePage';
 import { FinancePage } from './pages/finance/FinancePage';
+import { FinanceWorkbenchPage } from './pages/finance/FinanceWorkbenchPage';
+import { OperationsWorkbenchPage } from './pages/OperationsWorkbenchPage';
 import { FundsPage } from './pages/funds/FundsPage';
 import { Login } from './pages/Login';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -77,6 +79,8 @@ export function App() {
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="expense" element={<ExpensePage />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="finance/workbench" element={<FinanceWorkbenchPage />} />
+        <Route path="operations/workbench" element={<OperationsWorkbenchPage />} />
         <Route path="funds" element={<FundsPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="bi" element={<BiPage />} />

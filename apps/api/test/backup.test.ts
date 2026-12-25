@@ -71,6 +71,17 @@ beforeAll(async () => {
   }, {});
   reversalEntryId = reversed.id;
   await new AccountingPeriodService(db, audit).changeStatus(tenantAId, actorId, '2026-11', 'CLOSED', '备份关闭期', {});
+  // 0049/0050 新增表与自引用层级（预算 + 预算明细 + 预算调整）
+  const [budget] = await db.insert(schema.budget).values({
+    tenantId: tA.id, budgetCode: 'BKB-1', budgetName: '备份预算', fiscalYear: 2026, totalAmount: '100', status: 'DRAFT',
+  }).returning();
+  await db.insert(schema.budgetLine).values({
+    tenantId: tA.id, budgetId: budget.id, lineNo: 1, annualAmount: '100',
+  });
+  await db.insert(schema.ssoConfig).values({
+    tenantId: tA.id, providerType: 'SAML', name: '备份 SAML', enabled: true,
+    samlEntityId: 'urn:nexus:bk', samlSsoUrl: 'https://idp.example.com/sso', samlCertificate: 'CERT',
+  });
 });
 
 afterAll(() => {
@@ -106,6 +117,9 @@ describe('数据备份与恢复', () => {
     expect(manifest.tables.customer).toHaveLength(2);
     expect(manifest.tables.org_unit).toHaveLength(2);
     expect(manifest.tables.accounting_period).toHaveLength(2);
+    expect(manifest.tables.budget).toHaveLength(1);
+    expect(manifest.tables.budget_line).toHaveLength(1);
+    expect(manifest.tables.sso_config).toHaveLength(1);
     expect(manifest.tables.journal_entry.find((e: { id: string }) => e.id === reversalEntryId).reversal_of_id).toBe(originalEntryId);
   });
 
@@ -144,6 +158,13 @@ describe('数据备份与恢复', () => {
       eq(schema.accountingPeriod.tenantId, tenantAId), eq(schema.accountingPeriod.period, '2026-11'),
     ));
     expect(period[0].status).toBe('CLOSED');
+    const budgets = await db.select().from(schema.budget).where(eq(schema.budget.tenantId, tenantAId));
+    expect(budgets).toHaveLength(1);
+    const budgetLines = await db.select().from(schema.budgetLine).where(eq(schema.budgetLine.tenantId, tenantAId));
+    expect(budgetLines).toHaveLength(1);
+    expect(budgetLines[0].budgetId).toBe(budgets[0].id);
+    const sso = await db.select().from(schema.ssoConfig).where(eq(schema.ssoConfig.tenantId, tenantAId));
+    expect(sso[0].samlEntityId).toBe('urn:nexus:bk');
 
     const restoreEvents = await db.select().from(schema.auditEvent).where(eq(schema.auditEvent.action, 'backup.restore'));
     expect(restoreEvents.length).toBe(1);

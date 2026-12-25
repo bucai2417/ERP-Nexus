@@ -7,7 +7,7 @@ import {
   SafetyCertificateOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,6 +26,11 @@ export function Login() {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [mfaRequired, setMfaRequired] = useState(false);
+  const ssoProviders = useQuery({
+    queryKey: ['sso', 'providers'],
+    queryFn: () => fetch('/api/v1/auth/sso/providers').then((r) => (r.ok ? r.json() as Promise<{ id: string; name: string; providerType: string; loginUrl: string }[]> : [])),
+    retry: false,
+  });
 
   const login = useMutation({
     mutationFn: (values: LoginForm) => authApi.login(values.loginName, values.password, values.totp),
@@ -190,6 +195,25 @@ export function Login() {
               {t('login.submit')}
             </Button>
           </Form>
+
+          {Array.isArray(ssoProviders.data) && ssoProviders.data.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 8, textAlign: 'center' }}>
+                {t('login.ssoOr')}
+              </div>
+              {ssoProviders.data.map((p) => (
+                <Button
+                  key={p.id}
+                  block
+                  size="large"
+                  style={{ marginBottom: 8, height: 40, fontWeight: 600 }}
+                  onClick={() => { window.location.href = p.loginUrl; }}
+                >
+                  {t('login.ssoLogin', { name: p.name, protocol: p.providerType })}
+                </Button>
+              ))}
+            </div>
+          )}
 
           <div
             style={{

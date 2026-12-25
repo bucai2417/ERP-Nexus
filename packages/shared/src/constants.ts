@@ -90,6 +90,8 @@ export const PERMISSIONS = {
   SYSTEM_AUDIT_VIEW: 'system:audit:view',
   AI_ASSISTANT_USE: 'ai:assistant:use',
   AI_PROPOSAL_CONFIRM: 'ai:proposal:confirm',
+  AI_CONFIG_MANAGE: 'ai:config:manage',
+  AI_MODEL_USE: 'ai:model:use',
   REPORT_DASHBOARD_VIEW: 'report:dashboard:view',
   ALERT_VIEW: 'alert:view',
   FUNDS_VIEW: 'funds:view',
@@ -116,6 +118,7 @@ export const ROLE_DATA_SCOPE_LABEL = {
   DEPT_AND_SUB: '本部门及下级',
   DEPT: '本部门',
   SELF: '仅本人',
+  CUSTOM: '自定义部门',
 } as const;
 
 export type RoleDataScope = keyof typeof ROLE_DATA_SCOPE_LABEL;

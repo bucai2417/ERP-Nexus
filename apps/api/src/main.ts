@@ -15,6 +15,7 @@ import { assertProductionSettings } from './common/security-config';
 import { createOpenApiDocument } from './openapi-document';
 import { AuthService } from './modules/identity/auth.service';
 import { SchedulerService } from './modules/scheduler/scheduler.service';
+import { AiToolCatalog } from './modules/ai/ai-tool-catalog';
 
 interface FastifyLikeRequest {
   method: string;
@@ -47,6 +48,7 @@ async function bootstrap(): Promise<void> {
 
   const openApiDocument = createOpenApiDocument(app);
   SwaggerModule.setup('api/docs', app, openApiDocument);
+  app.get(AiToolCatalog).initializeFromApp(app);
 
   const webDist = path.resolve(process.cwd(), '../web/dist');
   if (fs.existsSync(path.join(webDist, 'index.html'))) {

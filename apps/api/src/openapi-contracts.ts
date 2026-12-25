@@ -204,13 +204,71 @@ const tools = z.enum(shared.agentTools);
 const metric = z.object({ tool: tools, label: str, source: str, href: str, note: str, rows: z.array(z.object({ label: str, value: str })) });
 const draft = z.object({ type: z.enum(['sales','purchase']), partyId: id, partyCode: str, partyName: str, materialId: id, materialName: str, materialCode: str, unit: str, quantity: str, unitPrice: str, priceSource: z.enum(['manual','standard']), taxRate: str, amount: str, tax: str, currency: str, businessDate: str, legalEntityId: nullable });
 const proposal = z.object({ id, draft, status: z.enum(['PENDING','EXPIRED','CANCELLED','CONFIRMED']), expiresAt: stamp, documentNo: nullable });
-const turn = z.object({ ...base, conversationId: id, question: str, answer: str, mode: str, metrics: metric.array(), proposal: proposal.nullable() });
+const agentTrace = z.object({
+  tool: str, source: z.enum(['explicit','openapi']), args: z.record(str, z.unknown()).optional(),
+  status: z.enum(['ok','denied','error','confirm_required']), durationMs: num,
+  permissions: str.array().optional(), summary: str.optional(), confirmKey: str.optional(),
+});
+const agentUsage = z.object({ inputTokens: num, outputTokens: num });
+const agentPending = z.object({ runId: id, tool: str, confirmKey: str, args: z.record(str, z.unknown()), description: str });
+const turn = z.object({ ...base, conversationId: id, question: str, answer: str, mode: str,
+  metrics: metric.array(), proposal: proposal.nullable(), trace: agentTrace.array(), usage: agentUsage });
 register('get ai/capabilities', z.object({ modelAvailable: z.boolean(), canConfirm: z.boolean(), tools: tools.array() }));
 register('get ai/conversations', page(z.object({ id, title: str, updatedAt: stamp })), undefined, ['page','size']);
 register('get ai/conversations/{id}', page(turn), undefined, ['page','size']);
 register('post ai/questions', turn, shared.agentQuestionSchema);
 register('post ai/proposals/{id}/confirm', proposal);
 register('post ai/proposals/{id}/cancel', proposal);
+const aiConfigView = z.object({
+  provider: z.object({
+    baseUrl: str, model: str, temperature: str, maxTokens: num, enabled: z.boolean(),
+    configuredSecrets: str.array(), hasSecrets: z.boolean(),
+    lastTestAt: nullable, lastTestStatus: nullable, envFallback: z.boolean(),
+  }),
+  agent: z.object({ systemPrompt: nullable, maxSteps: num, dailyTokenLimit: num, autoApproveDanger: z.boolean() }),
+  policies: z.array(z.object({ toolName: str, enabled: z.boolean(), requireConfirm: z.boolean() })),
+  tenantWhitelisted: z.boolean(),
+  modelReady: z.boolean(),
+  blockers: str.array(),
+});
+register('get ai/config', aiConfigView);
+register('patch ai/config/provider', z.object({ ok: z.boolean(), hasSecrets: z.boolean(), configuredSecrets: str.array() }), shared.aiProviderConfigSchema);
+register('patch ai/config/agent', z.object({ ok: z.boolean() }), shared.aiAgentConfigSchema);
+register('patch ai/config/policies', z.object({ ok: z.boolean() }), shared.aiToolPolicySchema);
+register('post ai/config/test', z.object({ ok: z.boolean(), status: str }));
+const aiPreference = z.object({ model: nullable, maxSteps: nullable, streaming: z.boolean() });
+register('get ai/preferences', aiPreference);
+register('patch ai/preferences', aiPreference, shared.aiUserPreferenceSchema);
+register('get ai/tools', z.object({
+  modelAvailable: z.boolean(), tenantWhitelisted: z.boolean(),
+  tools: z.array(z.object({
+    name: str, title: str, description: str, source: z.enum(['explicit','openapi']),
+    risk: z.enum(['safe','write','danger']), tags: str.array(), requiredPermissions: str.array(),
+    needsConfirm: z.boolean(), enabled: z.boolean(), requireConfirm: z.boolean(),
+  })),
+}));
+register('post ai/stream', z.object({
+  event: str, data: z.record(str, z.unknown()),
+}), shared.agentQuestionSchema);
+register('patch ai/conversations/{id}', z.object({ id, title: str, updatedAt: stamp }), z.object({ title: str.min(1).max(100) }));
+register('post ai/conversations/{id}/delete', z.object({ ok: z.boolean() }));
+register('get ai/runs/{runId}/events', z.object({
+  runId: id, items: z.array(z.object({ seq: num, event: str, data: z.record(str, z.unknown()) })),
+}), undefined, ['afterSeq']);
+register('post ai/runs/{runId}/resume', z.object({
+  status: z.enum(['COMPLETED','SUSPENDED']), runId: id, turn: turn.optional(),
+  pendingConfirm: agentPending.nullable().optional(),
+}), shared.aiRunResumeSchema);
+const knowledgeDoc = z.object({
+  id: id, title: str, category: str, enabled: z.boolean(), updatedAt: stamp,
+  chunks: num.optional(),
+});
+const knowledgeHit = z.object({ docId: id, title: str, category: str, chunkIndex: num, content: str, score: num });
+register('get ai/knowledge', page(knowledgeDoc), undefined, ['page','size']);
+register('post ai/knowledge', z.object({ id: id, chunks: num }), z.object({ title: str.min(1).max(200), category: str.min(1).max(60).default('general'), content: str.min(10).max(20000), enabled: z.boolean().default(true) }));
+register('patch ai/knowledge/{id}', z.object({ id: id, chunks: num.nullable() }), z.object({ title: str.min(1).max(200).optional(), category: str.min(1).max(60).optional(), content: str.min(10).max(20000).optional(), enabled: z.boolean().optional() }));
+register('delete ai/knowledge/{id}', z.object({ ok: z.boolean() }));
+register('get ai/knowledge/search', z.array(knowledgeHit), undefined, ['q','limit']);
 const orderMetric = z.object({ count: num, drafts: num, pending: num, approved: num, month: str, amounts: z.array(z.object({ month: str, currency: str, total: str })) });
 register('get reports/orders', z.object({ sales: orderMetric.nullable(), purchase: orderMetric.nullable() }));
 register('get reports/tax', z.object({
@@ -768,6 +826,97 @@ for (const path of [
   'backup/{id}', 'integrations/{provider}', 'automation/rules/{id}', 'automation/replenish/policies/{id}',
 ]) register(`delete ${path}`, ok);
 
+// ── gap-closure-2：P0 财务合规 / P1 业务深度 / P2 平台 ────────────────────
+const gapAny = z.record(z.string(), z.unknown());
+for (const [route, query] of [
+  ['get finance/currency-summary', ['period']], ['get finance/auxiliary-balance', ['dimension', 'period']],
+  ['get finance/settings', undefined], ['patch finance/settings', undefined],
+  ['get finance/settlements', ['page', 'size', 'direction']], ['post finance/settlements', undefined],
+  ['post finance/settlements/{id}/reverse', undefined], ['get finance/advances', undefined],
+  ['post finance/advances', undefined], ['post finance/advances/{id}/apply', undefined],
+  ['get tax/codes', undefined], ['post tax/codes', undefined], ['patch tax/codes/{id}', undefined],
+  ['get tax/calc', ['amount', 'rate', 'inclusive']], ['get tax/filings', ['period']],
+  ['post tax/filings/generate', undefined], ['post tax/filings/{id}/file', undefined],
+  ['get funds/fund-plans', ['period']], ['post funds/fund-plans', undefined], ['patch funds/fund-plans/{id}', undefined],
+  ['get funds/cash-forecast', ['from', 'months']], ['get funds/payment-batches', undefined],
+  ['post funds/payment-batches', undefined], ['post funds/payment-batches/{id}/submit', undefined],
+  ['post funds/payment-batches/{id}/confirm', undefined],
+  ['get purchase/inquiries', undefined], ['post purchase/inquiries', undefined], ['get purchase/inquiries/{id}', undefined],
+  ['post purchase/inquiries/{id}/quotes', undefined], ['post purchase/quotes/{id}/select', undefined],
+  ['get purchase/supplier-evaluations', ['supplierId']], ['post purchase/supplier-evaluations', undefined],
+  ['get purchase/orders/{id}/revisions', undefined],
+  ['get manufacturing/work-centers', undefined], ['post manufacturing/work-centers', undefined],
+  ['get manufacturing/work-centers/{id}/calendar', undefined], ['post manufacturing/work-centers/{id}/calendar', undefined],
+  ['get manufacturing/routings', undefined], ['post manufacturing/routings', undefined], ['get manufacturing/routings/{id}', undefined],
+  ['post manufacturing/routings/{id}/operations', undefined], ['get manufacturing/production-reports', ['productionOrderId']],
+  ['post manufacturing/production-reports', undefined],
+  ['get inventory/locations', ['warehouseId']], ['post inventory/locations', undefined],
+  ['get inventory/serials', ['materialId', 'status', 'keyword']], ['post inventory/serials', undefined], ['patch inventory/serials/{id}', undefined],
+  ['get sales/price-lists', undefined], ['post sales/price-lists', undefined], ['post sales/price-lists/{id}/items', undefined],
+  ['get sales/price-lookup', ['materialId', 'customerId', 'quantity']], ['get sales/discount-policies', undefined],
+  ['post sales/discount-policies', undefined], ['post sales/orders/{id}/margin-evaluate', undefined],
+  ['post sales/orders/{id}/margin-approve', undefined],
+  ['get extended/asset-transfers', ['assetId']], ['post extended/asset-transfers', undefined],
+  ['get extended/asset-counts', ['assetId']], ['post extended/asset-counts', undefined],
+  ['get extended/asset-repairs', ['assetId']], ['post extended/asset-repairs', undefined],
+  ['get extended/shift-schedules', ['workDate']], ['post extended/shift-schedules', undefined],
+  ['get extended/leave-requests', ['employeeNo']], ['post extended/leave-requests', undefined],
+  ['get extended/project-milestones', ['projectId']], ['post extended/project-milestones', undefined],
+  ['get extended/project-timesheets', ['projectId']], ['post extended/project-timesheets', undefined],
+  ['get extended/retail-promotions', undefined], ['post extended/retail-promotions', undefined],
+  ['get extended/ecommerce-reconciliations', ['period']], ['post extended/ecommerce-reconciliations', undefined],
+  ['get extended/portal-asns', undefined], ['post extended/portal-asns', undefined],
+  ['get platform/api-tokens', undefined], ['post platform/api-tokens', undefined],
+  ['post platform/api-tokens/{id}/revoke', undefined], ['get platform/sso-configs', undefined],
+  ['post platform/sso-configs', undefined], ['patch platform/sso-configs/{id}', undefined],
+  ['get platform/roles/{id}/scope', undefined], ['patch platform/roles/{id}/scope', undefined],
+] as const) register(route, gapAny, undefined, query ? [...query] : undefined);
+
+// ── finance-depth：期末调汇 / 全面预算 / 坏账催收 / 标准成本 / 税务与报表深化 ──
+for (const [route, query] of [
+  ['get finance-depth/fx-revaluation/preview', ['period']], ['get finance-depth/fx-revaluation', undefined],
+  ['post finance-depth/fx-revaluation', undefined],
+  ['get finance-depth/translated-trial-balance', ['period', 'currency', 'historicalRates']],
+  ['get finance-depth/budgets/{id}/lines', undefined], ['put finance-depth/budgets/{id}/lines', undefined],
+  ['get finance-depth/budgets/{id}/adjustments', undefined], ['post finance-depth/budgets/{id}/adjust', undefined],
+  ['get finance-depth/budgets/execution', ['year']],
+  ['get finance-depth/receivables/aging', ['asOfDate']],
+  ['get finance-depth/bad-debt-provisions', undefined], ['post finance-depth/bad-debt-provisions', undefined],
+  ['get finance-depth/collection-tasks', ['status']], ['post finance-depth/collection-tasks', undefined],
+  ['post finance-depth/collection-tasks/{id}/records', undefined],
+  ['get finance-depth/standard-costs', undefined], ['post finance-depth/standard-costs', undefined],
+  ['get finance-depth/cost-variance', ['period']],
+  ['get finance-depth/cost-centers', undefined], ['post finance-depth/cost-centers', undefined],
+  ['get finance-depth/profit-centers', undefined], ['post finance-depth/profit-centers', undefined],
+  ['post finance-depth/accounts/{id}/centers', undefined],
+  ['get finance-depth/responsibility-report', ['period']],
+  ['get finance-depth/income-tax-settlements', undefined], ['post finance-depth/income-tax-settlements', undefined],
+  ['get finance-depth/income-tax-suggestions', ['fiscalYear', 'revenueAmount']],
+  ['get finance-depth/input-tax-transfers', undefined], ['post finance-depth/input-tax-transfers', undefined],
+  ['get finance-depth/tax-surcharges', undefined], ['post finance-depth/tax-surcharges', undefined],
+  ['get finance-depth/reports/equity-changes', ['year']],
+  ['get finance-depth/reports/indirect-cash-flow', ['period']],
+  ['get auth/sso/providers', undefined], ['get auth/sso/configs', undefined], ['get auth/sso/start', ['providerId']],
+  ['get auth/sso/callback', ['code', 'state']],
+] as const) register(route, gapAny, undefined, query ? [...query] : undefined);
+register('post auth/sso/configs/{id}/secret', gapAny, z.object({ clientSecret: z.string().min(1).max(500).nullable() }));
+register('post auth/sso/saml/acs', gapAny, z.object({ SAMLResponse: z.string().min(1), RelayState: z.string().min(1) }));
+const outboxSubscriptionView = z.object({
+  id: id, name: str, eventPattern: str, targetUrl: str, enabled: z.boolean(),
+  hasSecret: z.boolean(), createdAt: stamp,
+});
+const outboxDeliveryView = z.object({
+  id: id, tenantId: id, eventId: id, subscriptionId: id, status: str, attempts: num,
+  nextAttemptAt: nullable, lastError: nullable, lastStatus: num.nullable(), deliveredAt: nullable, createdAt: stamp,
+});
+register('get platform/outbox/subscriptions', page(outboxSubscriptionView), undefined, ['page','size']);
+register('post platform/outbox/subscriptions', z.object({ id: id, name: str, eventPattern: str, targetUrl: str, enabled: z.boolean() }),
+  z.object({ name: str.min(1).max(120), eventPattern: str.min(1).max(120).default('*'), targetUrl: str.url().max(500), secret: str.max(500).optional(), enabled: z.boolean().default(true) }));
+register('patch platform/outbox/subscriptions/{id}', ok,
+  z.object({ name: str.min(1).max(120).optional(), eventPattern: str.min(1).max(120).optional(), targetUrl: str.url().max(500).optional(), secret: str.max(500).optional(), enabled: z.boolean().optional() }));
+register('delete platform/outbox/subscriptions/{id}', ok);
+register('get platform/outbox/deliveries', page(outboxDeliveryView), undefined, ['page','size']);
+
 function json(schema: z.ZodTypeAny) {
   const spec = zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none' }) as SchemaObject;
   return { 'application/json': { schema: spec } };
@@ -780,7 +929,8 @@ export function describeContracts(document: OpenAPIObject) {
       const key = `${verb} ${path.replace('/api/v1/', '')}`;
       const match = api[key];
       if (!match) throw new Error(`接口尚未登记契约：${key}`);
-      op.security = key === 'get health' || key === 'post auth/login' || path.startsWith('/api/v1/portal/{token}') ? [] : [{ nx_sid: [] }];
+      op.security = key === 'get health' || key === 'post auth/login' || key.startsWith('get auth/sso/')
+        || key === 'post auth/sso/saml/acs' || path.startsWith('/api/v1/portal/{token}') ? [] : [{ nx_sid: [] }];
       op.parameters = [...(op.parameters ?? []).filter(p => 'in' in p && p.in === 'header')];
       if (verb !== 'get') op.parameters.push({
         name: 'X-Nexus-CSRF', in: 'header', required: true,

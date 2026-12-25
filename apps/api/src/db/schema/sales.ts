@@ -1,4 +1,4 @@
-import { pgTable, uniqueIndex, index, varchar, uuid, timestamp, numeric, integer, text, date } from 'drizzle-orm/pg-core';
+import { pgTable, uniqueIndex, index, varchar, uuid, timestamp, numeric, integer, text, date, boolean } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
 import { customer, material } from './masterdata';
@@ -20,6 +20,10 @@ export const salesOrder = pgTable(
     workflowInstanceId: uuid('workflow_instance_id'),
     createdBy: uuid('created_by'),
     version: integer('version').notNull().default(1),
+    grossMarginRate: numeric('gross_margin_rate', { precision: 20, scale: 6 }),
+    requiresMarginApproval: boolean('requires_margin_approval').notNull().default(false),
+    marginApprovedBy: uuid('margin_approved_by'),
+    marginApprovedAt: timestamp('margin_approved_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -14,8 +14,10 @@ import { InsightsModule } from './modules/insights/insights.module';
 import { ExpenseModule } from './modules/expense/expense.module';
 import { ExtendedModule } from './modules/extended/extended.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { FinanceDepthModule } from './modules/finance-depth/finance-depth.module';
 import { FulfillmentModule } from './modules/fulfillment/fulfillment.module';
 import { FundsModule } from './modules/funds/funds.module';
+import { GapClosure2Module } from './modules/gap-closure-2/gap-closure-2.module';
 import { AuthModule } from './modules/identity/auth.module';
 import { SessionGuard } from './modules/identity/session.guard';
 import { HealthModule } from './modules/health/health.module';
@@ -67,6 +69,8 @@ import { WorkflowModule } from './modules/workflow/workflow.module';
     IntegrationModule,
     AutomationModule,
     InsightsModule,
+    GapClosure2Module,
+    FinanceDepthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SessionGuard },
