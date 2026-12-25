@@ -23,8 +23,8 @@ function MetricCard({ metric }: { metric: AgentMetric }) {
   return (
     <Card
       size="small"
-      style={{ background: '#F8FAFD', borderColor: '#E6ECF5', borderRadius: 14 }}
-      title={<span style={{ fontSize: 13, fontWeight: 650, color: '#0F172A' }}>{metric.label}</span>}
+      style={{ background: '#F8F9FA', borderColor: '#E5E7EB', borderRadius: 8 }}
+      title={<span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{metric.label}</span>}
       extra={
         <a className="nx-link" style={{ fontSize: 12 }} onClick={() => navigate(metric.href)}>
           {t('ai.viewModule')}
@@ -34,9 +34,9 @@ function MetricCard({ metric }: { metric: AgentMetric }) {
       {metric.rows.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
           {metric.rows.map((row, i) => (
-            <div key={i} style={{ background: '#FFFFFF', border: '1px solid #EEF2F7', borderRadius: 10, padding: '8px 12px' }}>
+            <div key={i} style={{ background: '#FFFFFF', border: '1px solid #EEF0F3', borderRadius: 6, padding: '8px 12px' }}>
               <div style={{ fontSize: 12, color: '#64748B' }}>{row.label}</div>
-              <div className="num" style={{ fontWeight: 650, color: '#0F172A', marginTop: 2 }}>
+              <div className="num" style={{ fontWeight: 600, color: '#0F172A', marginTop: 2 }}>
                 {row.value}
               </div>
             </div>
@@ -141,14 +141,13 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <div
           style={{
-            background: 'linear-gradient(135deg, #4F46E5 0%, #6366F1 100%)',
+            background: '#2563EB',
             color: '#fff',
             padding: '10px 14px',
-            borderRadius: '14px 14px 3px 14px',
+            borderRadius: '10px 10px 2px 10px',
             maxWidth: '80%',
             fontSize: 13.5,
             lineHeight: 1.6,
-            boxShadow: '0 4px 14px rgba(79, 70, 229, 0.2)',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -161,22 +160,22 @@ function TurnView({ turn, canConfirm }: { turn: AgentTurn; canConfirm: boolean }
           icon={<RobotOutlined />}
           size={30}
           style={{
-            background: 'linear-gradient(135deg, #EEF2FF 0%, #ECFEFF 100%)',
-            color: '#4F46E5',
-            border: '1px solid #E0E7FF',
+            background: '#EFF4FF',
+            color: '#2563EB',
+            border: '1px solid #C9DAFD',
             flexShrink: 0,
           }}
         />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div
             style={{
-              background: '#F8FAFD',
-              border: '1px solid #EEF2F7',
+              background: '#F8F9FA',
+              border: '1px solid #EEF0F3',
               color: '#0F172A',
               fontSize: 13.5,
               lineHeight: 1.65,
               padding: '10px 14px',
-              borderRadius: '3px 14px 14px 14px',
+              borderRadius: '2px 10px 10px 10px',
               whiteSpace: 'pre-wrap',
             }}
           >
@@ -272,16 +271,14 @@ export function AiCenter() {
             icon={<PlusOutlined />}
             onClick={startNew}
             style={{
-              height: 38,
-              borderRadius: 10,
-              fontWeight: 600,
-              background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
-              border: 'none',
+              height: 34,
+              borderRadius: 8,
+              fontWeight: 500,
             }}
           >
             {t('ai.newChat')}
           </Button>
-          <div style={{ fontSize: 11, fontWeight: 650, letterSpacing: '0.06em', color: '#94A3B8', marginTop: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', color: '#94A3B8', marginTop: 12 }}>
             {t('ai.recentChats')}
           </div>
         </div>
@@ -297,13 +294,13 @@ export function AiCenter() {
                   onClick={() => setActiveId(c.id)}
                   className={`nx-ai-conv-item${active ? ' is-active' : ''}`}
                 >
-                  <MessageOutlined style={{ color: active ? '#4F46E5' : '#94A3B8', fontSize: 13, flexShrink: 0 }} />
+                  <MessageOutlined style={{ color: active ? '#2563EB' : '#94A3B8', fontSize: 13, flexShrink: 0 }} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div
                       style={{
                         fontSize: 13,
                         fontWeight: active ? 600 : 450,
-                        color: active ? '#3730A3' : '#0F172A',
+                        color: active ? '#1D4ED8' : '#0F172A',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -329,9 +326,9 @@ export function AiCenter() {
               style={{
                 width: 30,
                 height: 30,
-                borderRadius: 9,
-                background: 'linear-gradient(135deg, #EEF2FF 0%, #ECFEFF 100%)',
-                color: '#4F46E5',
+                borderRadius: 6,
+                background: '#EFF4FF',
+                color: '#2563EB',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -341,12 +338,12 @@ export function AiCenter() {
               <RobotOutlined />
             </span>
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 700, color: '#0F172A', lineHeight: 1.2 }}>{t('ai.title')}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600, color: '#0F172A', lineHeight: 1.2 }}>{t('ai.title')}</div>
               <div style={{ fontSize: 11.5, color: '#94A3B8' }}>{t('ai.subtitle')}</div>
             </div>
           </div>
           <Space size={12} wrap>
-            <Tag bordered={false} color={modelAvailable ? 'geekblue' : 'default'} style={{ margin: 0, borderRadius: 999 }}>
+            <Tag bordered={false} color={modelAvailable ? 'geekblue' : 'default'} style={{ margin: 0, borderRadius: 4 }}>
               {t(modelAvailable ? 'ai.modelOn' : 'ai.modelOff')}
             </Tag>
             <Tooltip title={t(modelAvailable ? 'ai.modelTipOn' : 'ai.modelTipOff')}>
@@ -364,7 +361,7 @@ export function AiCenter() {
               <span className="nx-ai-welcome-orb">
                 <RobotOutlined />
               </span>
-              <Title level={3} style={{ marginTop: 16, marginBottom: 6, fontWeight: 750, color: '#0F172A' }}>
+              <Title level={3} style={{ marginTop: 16, marginBottom: 6, fontWeight: 650, color: '#0F172A' }}>
                 {t('ai.welcome')}
               </Title>
               <Text style={{ color: '#64748B', maxWidth: 520, lineHeight: 1.65 }}>
@@ -377,8 +374,8 @@ export function AiCenter() {
                     className="nx-ai-prompt-card"
                     onClick={() => !ask.isPending && ask.mutate(s.question)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650, color: '#0F172A', fontSize: 13.5 }}>
-                      <ThunderboltOutlined style={{ color: '#4F46E5', fontSize: 13 }} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, color: '#0F172A', fontSize: 13.5 }}>
+                      <ThunderboltOutlined style={{ color: '#2563EB', fontSize: 13 }} />
                       {t(s.titleKey)}
                     </div>
                     <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>{t(s.descKey)}</div>

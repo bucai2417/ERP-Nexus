@@ -85,6 +85,8 @@ export const PERMISSIONS = {
   FINANCE_PAYMENT_VIEW: 'finance:payment:view',
   FINANCE_PAYMENT_MANAGE: 'finance:payment:manage',
   FINANCE_JOURNAL_POST: 'finance:journal:post',
+  FINANCE_CONSOLIDATION_VIEW: 'finance:consolidation:view',
+  FINANCE_CONSOLIDATION_MANAGE: 'finance:consolidation:manage',
   SYSTEM_AUDIT_VIEW: 'system:audit:view',
   AI_ASSISTANT_USE: 'ai:assistant:use',
   AI_PROPOSAL_CONFIRM: 'ai:proposal:confirm',

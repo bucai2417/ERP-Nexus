@@ -481,6 +481,36 @@ docker compose -f docker-compose.production.yml logs bootstrap api backup
 - 验证：`packages/shared` 重新编译；shared / API / web `tsc --noEmit` 通过；`settings.test.ts` 6 项通过（新增管理员重置密码用例：强制改密、清空失败次数与锁定、禁止自我重置与默认密码、不存在的用户返回 404、Argon2id 校验、审计记录）；API 全量回归 59 个测试文件、289 项通过（`--testTimeout=20000 --hookTimeout=30000 --maxWorkers=1`）；OpenAPI 重新生成 203 paths 并同步前端生成物。在 3001/5173（API 用临时构建运行最新代码）以 Playwright 完成 25 项浏览器端验证：管理员重置探针用户密码（随机生成的两个密码一致、提交成功）、新建角色 → 权限弹窗搜索筛选（34 组 → 1 组、无匹配空态）→ 全选/清空（83 项）→ 勾选 1 项保存 → 删除角色、系统默认模板只读（0 个可编辑输入、无保存按钮）→ 设计器新增明细行并自动补全「行号 · lineNo」→ 保存并删除自定义模板、自定义字段 SELECT 1 个选项被拦截（「请填写至少 2 个选项」）→ 2 个选项创建并删除、集成配置 / 调度任务编辑与运行记录 / 组织单元（上级下拉 3 个选项）/ 法人账套 / 报表订阅快捷间隔（60 分钟）弹窗分区与联动。控制台仅有 2 条 antd 5.29.3 开发模式内部告警「There may be circular references」（未在项目源码中找到来源，非业务错误；生产构建下是否出现未验证），无 page error。测试创建的探针用户、角色、模板与字段均已删除，开发库保留原有 admin / zhangsan 用户（探针用户相关的 5 条审计事件按审计只追加原则保留）。
 - 边界：重置密码不发送邮件或短信，也不要求知晓原密码；密码策略仍为至少 8 位且非演示默认密码，未增加复杂度或历史密码校验；打印模板设计器仅编辑既有 JSON 结构（标题、公司抬头、抬头/明细/页脚字段、备注），不支持自定义列宽、字体样式或新增实体类型；本批无新数据库迁移；未执行 build 与部署。
 
+### 跨法人合并抵销报表与集团内往来对账（已完成）
+
+- 迁移 `0047_consolidation_elimination`：新增 `consolidation_elimination` 表（tenant_id、period、description、debit_account_code、credit_account_code、amount、created_by、created_at，启用租户 RLS）；`journal_entry` 增加可空 `counterparty_legal_entity_id`（往来法人）；新增权限 `finance:consolidation:view` / `finance:consolidation:manage` 并写入 seed。
+- 新增 `GET /finance/consolidation/report?period=YYYY-MM`：对全部启用法人账套按科目编码汇总资产负债表与利润表（entities[] 每法人 totalAssets / totalLiabilities / totalEquity / totalRevenue / totalExpense / netProfit / balanced，preElimination 为抵销前合计，consolidated 为抵销后明细行与合计，eliminations / eliminationCount）。抵销分录仅在合并层面按科目编码调整（借增贷减），不改写任何单一账套凭证。
+- 新增 `GET /finance/consolidation/eliminations?period=`、`POST /finance/consolidation/eliminations`（需 `finance:consolidation:manage`，校验科目存在、借贷不同、金额大于 0）、`DELETE /finance/consolidation/eliminations/:id`；写审计 `finance.consolidation.elimination.create` / `.delete`。
+- 新增 `GET /finance/consolidation/intercompany?period=`：按 `journal_entry.counterparty_legal_entity_id` 标记的已过账凭证汇总往来类科目（应收 / 应付 / 预收 / 预付）两侧净额，返回 pairs[]（entityA / entityB、aBalance、bBalance、difference、reconciled、aLines、bLines）与 summary。手工凭证创建支持可选 `counterpartyLegalEntityId`（须为同租户 ACTIVE 法人且非当前账套），凭证详情返回 counterparty。
+- 前端：财务页新增「合并报表」页签（ConsolidationTab）：期间选择、统计卡、法人汇总表、抵销后合并资产负债表 / 利润表、抵销分录列表（新建弹窗、删除）、集团内往来对账表（可展开科目明细）；手工凭证弹窗新增「集团内往来法人（可选）」；中英双语；OpenAPI 207 paths 已同步。
+- 验证：新增 consolidation.test.ts 4 项（合并汇总、抵销创建应用删除与校验、集团内往来对账、租户隔离与权限常量）；API 全量回归 60 个文件、293 项通过；shared / API / web `tsc --noEmit` 通过；开发库与验收库已应用 0047 并重新 seed；3001 已重启为临时构建，Playwright 验证合并报表页签加载与新建抵销分录成功（已清理测试数据）。
+- 边界：合并汇总按科目编码直接相加，不做外币折算、不自动生成抵销建议（抵销分录需手工录入），未实现合并现金流量表；集团内往来对账仅统计手工凭证的往来法人标记，按科目编码/名称识别往来类科目。
+
+### 全量缺口补齐：资产减值、联产品返工、制造费用、合同预算项目、HR/零售/SaaS 与合并现金流量表（已完成）
+
+- 迁移 `0048_gap_closure`：新增 18 张表（`production_output`、`manufacturing_overhead`、`production_rework`、`project_task`、`project_cost`、`contract_change`、`budget_occupation`、`attendance_record`、`payroll_record`、`performance_review`、`recruitment_request`、`recruitment_candidate`、`retail_member`、`pos_order`、`retail_daily_closing`、`saas_plan`、`saas_bill`、`industry_plugin`，均启用租户 RLS）；`fixed_asset` 增加 `impairment_amount / impairment_date / impairment_reason / impairment_entry_id`，`production_order` 增加 `rework_cost`；默认科目新增 `1604 固定资产减值准备`、`5101 制造费用`、`6701 资产减值损失`；新增权限 `saas:view/manage`、`plugin:view/manage` 并写入 seed；`EXTENDED_ENTITIES` 扩至 26 个（新增 13 个实体）。
+- **资产减值**：`POST /extended/assets/:id/impair`（`asset:manage` + `finance:ledger:manage`）生成 `6701` / `1604` 凭证，减值后 `depreciableBase = 原值 − 残值 − 累计减值`，超过账面价值或早于购置日期被拒。
+- **生产**：`GET/PUT /extended/production-orders/:id/outputs` 维护联产品 / 副产品产出物（`allocatedCost` 超完工成本时完工被拒）；`POST .../rework` 返工成本借 `5001` / 贷 `2241` 并累加 `reworkCost`；`GET .../variance` 标准 vs 实际成本差异分析；`GET/POST /extended/manufacturing-overheads` 制造费用归集（借 `5101` / 贷 `2241`）与 `POST .../:id/allocate` 分摊（借 `5001` / 贷 `5101`，回写工单 `overheadCost`）。
+- **合同 / 预算 / 项目**：`GET/POST /extended/contracts/:id/changes` 合同变更回写合同金额并留变更记录；`GET /extended/budgets/:id/occupations`、`POST .../occupy`、`POST /extended/budgets/occupations/:id/release` 预算占用与释放（超额被拒）；`GET /extended/projects/:id/settlement` 项目结算按类别汇总成本并对比预算（`totalCost / remaining / overBudget / taskCount / completedTaskCount / categories`）。
+- **新增 13 个扩展实体 CRUD**：考勤、薪酬、绩效、招聘需求、招聘候选人、零售会员、POS 订单、零售日结、项目任务、项目成本、SaaS 套餐、SaaS 账单、行业插件（各配权限与双语字段）。
+- **合并现金流量表**：`GET /finance/consolidation/cash-flow?period=YYYY-MM` 按经营 / 投资 / 筹资汇总各启用法人的现金流并核对期末现金（`totalOperating / totalInvesting / totalFinancing / netCashFlow / openingCash / endingCash / reconciled` 与 `entities[].netCashFlow`）。
+- **前端**：ExtendedPage 新增 7 类业务弹窗（减值、联产品/副产品、返工、成本差异、合同变更、预算占用、项目结算）及操作列按钮；新增 `ManufacturingOverheadPage` 制造费用归集与分摊页；App 路由与 AppShell 菜单新增 HR / 零售 / 项目任务 / SaaS / 插件入口；ConsolidationTab 新增合并现金流量表卡片；中英双语各 3253 个 key 无重复、key 集一致；OpenAPI 219 paths 并同步前端生成物。
+- 验证：新增 `gap-closure.test.ts` 8 项（资产减值、联产品/返工/差异、制造费用、合同变更、预算占用、项目结算、13 实体 CRUD、合并现金流量表），`extended.test.ts` 实体数断言更新为 26；API 全量回归 61 个文件、301 项通过；shared / API / web `tsc --noEmit` 通过；开发库与验收库均已应用 0048 并重新 seed；3001 已重启为临时构建，HTTP 冒烟通过（attendance-records、manufacturing-overheads、consolidation/cash-flow、saas-plans、project-tasks 均 200）。
+- 边界：本轮未做浏览器端 Playwright 验证；未执行 build、未部署、未提交 git；PGlite 单连接无法证明真实 PostgreSQL 多连接并发锁；费用分摊按归集金额直接分摊，未按工时分摊。
+
+### 手机端界面适配（已完成）
+
+- 新增 `hooks/useIsMobile.ts`（matchMedia 断点 768px）与 `layouts/MobileTabBar.tsx`：≤768px 时 AppShell 不渲染桌面 Sider，顶栏左侧显示汉堡按钮，打开左侧抽屉菜单（完整菜单树、账套切换、语言切换、退出登录）；底部固定 5 个 Tab（工作台 / 销售 / 库存 / 财务 / 更多，按权限显隐），「更多」打开抽屉。桌面端 1440px 布局不变（侧栏保留、底部 Tab 隐藏）。
+- `styles.css` 追加 ≤768px 响应式块：内容区安全区留白、顶栏紧凑（隐藏搜索框/账套选择/租户胶囊/用户文字，保留通知与头像）、表格内部横向滑动（`ant-table-content` overflow-x）、Modal 全宽（`calc(100vw - 16px)`）且表单栅格单列、`nx-modal-kv` 单列、卡片内边距收紧、Dashboard hero/指标/快捷入口、BI、AI 工作台与登录页（含 320px 小屏 grid `minmax(0,1fr)` 修复）适配；`NotificationBell` 弹层宽度加 `maxWidth`，并加 `rootClassName="nx-notif-popover"` 在手机端改为左右各 8px 贴边、隐藏箭头（修复 390px 下弹层 left=-54 左溢）。
+- 二轮全路由审计修复（根因两类）：① antd Tabs 的 `tabBarExtraContent`（财务搜索框 240px）把 `.ant-tabs-nav-wrap` 挤到 59px，且 antd 给 `.ant-tabs-nav-list` 写了负 `transform` 导致首个页签被裁切不可点 → 手机端 `.ant-tabs-nav` flex-wrap、`.ant-tabs-nav-wrap` 100% 宽可横滑、`.ant-tabs-nav-list` `transform:none!important`、`.ant-tabs-nav-operations` 隐藏、`.ant-tabs-extra-content` 独占一行 100% 宽；② 上版误设 `.ant-table-wrapper .ant-table { min-width:560px }` 使 45 个带表格路由的 `content.scrollWidth` 全是 583 → 删除该规则，改 `.ant-table-wrapper { max-width:100% }` + `.ant-table-content { overflow-x:auto }` 内部横滑。
+- i18n 新增 7 个 `mobile.*` 键（zh / en 各 3260 项，无重复）；无新 API 路由、无新数据库迁移。
+- 验证：web `tsc --noEmit` 通过；Playwright 390×844 手机视口登录后：无桌面侧栏、汉堡按钮可见、底部 Tab 5 个、抽屉 23 个菜单项可展开「销售与 CRM → 销售订单」并关闭、底部 Tab 跳转库存成功；新建销售订单弹窗宽 374px（视口 390）无溢出；1440 桌面视口回归 sider 仍存在、底部 Tab 隐藏；320px 小屏登录页无溢出。二轮复测：390 / 360 / 320 三档宽度 × 48 条路由 `content.scrollWidth > clientWidth` 与越界元素扫描均为 0 溢出；财务 9 页签、设置 9 页签、库存 7 页签逐一点击 0 溢出（销售订单页表格容器 344px、内部 scrollWidth 541px 可横滑）。未执行 build、未部署、未提交；未在真机/触屏手势上验证。
+
 ### 数据库与多人部署建议
 
 - 本地 PGlite 是开发/测试回退：可以通过单个 API 为多用户提供服务，但数据库单连接、资源与进程耦合，不应作为大数据或多实例生产方案。
@@ -489,7 +519,7 @@ docker compose -f docker-compose.production.yml logs bootstrap api backup
 
 ### 外部系统对接说明（需第三方凭据）
 
-- 银行 API 直连、电子签章、发票 OCR 识别、企业微信/钉钉正式应用授权（当前通知通过群机器人 Webhook 对接）、多组织合并报表等属于依赖第三方凭证或特定会计政策的集成项，可在上述模块边界上按需接入。
+- 银行 API 直连、电子签章、发票 OCR 识别、企业微信/钉钉正式应用授权（当前通知通过群机器人 Webhook 对接）等属于依赖第三方凭证或特定会计政策的集成项，可在上述模块边界上按需接入。
 
 
 RLS 说明：策略迁移已就绪；PGlite 本地以超级用户运行不触发 RLS（服务层过滤仍生效并有测试覆盖），在真实 PostgreSQL + 非 owner 应用账号环境下自动生效。

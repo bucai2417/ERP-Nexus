@@ -11,6 +11,7 @@ import { AutomationPage } from './pages/automation/AutomationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DataPage } from './pages/data/DataPage';
 import { ExtendedPage } from './pages/extended/ExtendedPage';
+import { ManufacturingOverheadPage } from './pages/extended/ManufacturingOverheadPage';
 import { ExpensePage } from './pages/expense/ExpensePage';
 import { FinancePage } from './pages/finance/FinancePage';
 import { FundsPage } from './pages/funds/FundsPage';
@@ -85,13 +86,27 @@ export function App() {
         <Route path="quality" element={<ExtendedPage entity="inspections" />} />
         <Route path="assets" element={<ExtendedPage entity="assets" />} />
         <Route path="hr" element={<ExtendedPage entity="employees" />} />
+        <Route path="hr/attendance" element={<ExtendedPage entity="attendance-records" />} />
+        <Route path="hr/payroll" element={<ExtendedPage entity="payroll-records" />} />
+        <Route path="hr/performance" element={<ExtendedPage entity="performance-reviews" />} />
+        <Route path="hr/recruitment" element={<ExtendedPage entity="recruitment-requests" />} />
+        <Route path="hr/candidates" element={<ExtendedPage entity="recruitment-candidates" />} />
         <Route path="manufacturing/boms" element={<ExtendedPage entity="boms" />} />
         <Route path="manufacturing/orders" element={<ExtendedPage entity="production-orders" />} />
+        <Route path="manufacturing/overheads" element={<ManufacturingOverheadPage />} />
         <Route path="retail" element={<ExtendedPage entity="stores" />} />
+        <Route path="retail/members" element={<ExtendedPage entity="retail-members" />} />
+        <Route path="retail/pos-orders" element={<ExtendedPage entity="pos-orders" />} />
+        <Route path="retail/daily-closings" element={<ExtendedPage entity="retail-daily-closings" />} />
         <Route path="ecommerce" element={<ExtendedPage entity="ecommerce-orders" />} />
         <Route path="crm/leads" element={<ExtendedPage entity="crm-leads" />} />
         <Route path="crm/opportunities" element={<ExtendedPage entity="crm-opportunities" />} />
         <Route path="crm/activities" element={<ExtendedPage entity="crm-activities" />} />
+        <Route path="projects/tasks" element={<ExtendedPage entity="project-tasks" />} />
+        <Route path="projects/costs" element={<ExtendedPage entity="project-costs" />} />
+        <Route path="saas/plans" element={<ExtendedPage entity="saas-plans" />} />
+        <Route path="saas/bills" element={<ExtendedPage entity="saas-bills" />} />
+        <Route path="plugins" element={<ExtendedPage entity="industry-plugins" />} />
         <Route path="data" element={<DataPage />} />
         <Route path="attachments" element={<AttachmentsPage />} />
         <Route path="settings" element={<SettingsPage />} />

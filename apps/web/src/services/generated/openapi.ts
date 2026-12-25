@@ -1984,6 +1984,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/consolidation/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ConsolidationController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/consolidation/intercompany": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ConsolidationController_intercompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/consolidation/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ConsolidationController_cashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/consolidation/eliminations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ConsolidationController_eliminations"];
+        put?: never;
+        post: operations["ConsolidationController_createElimination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/consolidation/eliminations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ConsolidationController_deleteElimination"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase/orders/{id}/receipts": {
         parameters: {
             query?: never;
@@ -2218,6 +2298,182 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ExtendedController_disposeInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/assets/{id}/impair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_impairAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_productionOutputs"];
+        put: operations["ExtendedController_replaceProductionOutputs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/rework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_recordProductionRework"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/production-orders/{id}/variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_productionCostVariance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/manufacturing-overheads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_listManufacturingOverheads"];
+        put?: never;
+        post: operations["ExtendedController_createManufacturingOverhead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/manufacturing-overheads/{id}/allocate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_allocateManufacturingOverhead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/contracts/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_listContractChanges"];
+        put?: never;
+        post: operations["ExtendedController_addContractChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/budgets/{id}/occupations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_listBudgetOccupations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/budgets/{id}/occupy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_occupyBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/budgets/occupations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExtendedController_releaseBudgetOccupation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extended/projects/{id}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExtendedController_projectSettlement"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12240,6 +12496,7 @@ export interface operations {
                             /** Format: date-time */
                             reviewedAt: string | null;
                             reviewedBy: string | null;
+                            counterpartyLegalEntityId: string | null;
                         }[];
                         page: number;
                         size: number;
@@ -12284,6 +12541,8 @@ export interface operations {
                         debit?: string;
                         credit?: string;
                     }[];
+                    /** Format: uuid */
+                    counterpartyLegalEntityId?: string | null;
                 };
             };
         };
@@ -12320,6 +12579,7 @@ export interface operations {
                         /** Format: date-time */
                         reviewedAt: string | null;
                         reviewedBy: string | null;
+                        counterpartyLegalEntityId: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -12329,6 +12589,12 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             voucherNo: string;
+                        } | null;
+                        counterparty: {
+                            /** Format: uuid */
+                            id: string;
+                            entityCode: string;
+                            entityName: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -12402,6 +12668,7 @@ export interface operations {
                         /** Format: date-time */
                         reviewedAt: string | null;
                         reviewedBy: string | null;
+                        counterpartyLegalEntityId: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -12411,6 +12678,12 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             voucherNo: string;
+                        } | null;
+                        counterparty: {
+                            /** Format: uuid */
+                            id: string;
+                            entityCode: string;
+                            entityName: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -12535,6 +12808,7 @@ export interface operations {
                         /** Format: date-time */
                         reviewedAt: string | null;
                         reviewedBy: string | null;
+                        counterpartyLegalEntityId: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -12544,6 +12818,12 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             voucherNo: string;
+                        } | null;
+                        counterparty: {
+                            /** Format: uuid */
+                            id: string;
+                            entityCode: string;
+                            entityName: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -12620,6 +12900,7 @@ export interface operations {
                         /** Format: date-time */
                         reviewedAt: string | null;
                         reviewedBy: string | null;
+                        counterpartyLegalEntityId: string | null;
                         original: {
                             /** Format: uuid */
                             id: string;
@@ -12629,6 +12910,12 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             voucherNo: string;
+                        } | null;
+                        counterparty: {
+                            /** Format: uuid */
+                            id: string;
+                            entityCode: string;
+                            entityName: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -13255,6 +13542,404 @@ export interface operations {
                         /** Format: uuid */
                         reversalId: string;
                         voucherNo: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_report: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        asOfDate: string;
+                        entities: {
+                            /** Format: uuid */
+                            legalEntityId: string;
+                            entityCode: string;
+                            entityName: string;
+                            baseCurrency: string;
+                            totalAssets: string;
+                            totalLiabilities: string;
+                            totalEquity: string;
+                            totalRevenue: string;
+                            totalExpense: string;
+                            netProfit: string;
+                            balanced: boolean;
+                        }[];
+                        preElimination: {
+                            totalAssets: string;
+                            totalLiabilities: string;
+                            totalEquity: string;
+                            totalRevenue: string;
+                            totalExpense: string;
+                            netProfit: string;
+                            balanced: boolean;
+                        };
+                        eliminations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                            period: string;
+                            description: string;
+                            debitAccountCode: string;
+                            creditAccountCode: string;
+                            amount: string;
+                            createdBy: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            debitAccountName: string | null;
+                            creditAccountName: string | null;
+                        }[];
+                        eliminationCount: number;
+                        consolidated: {
+                            assets: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            totalAssets: string;
+                            liabilities: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            totalLiabilities: string;
+                            equity: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            unclosedProfit: string;
+                            totalEquity: string;
+                            totalLiabilitiesAndEquity: string;
+                            balanced: boolean;
+                            revenue: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            totalRevenue: string;
+                            expense: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            totalExpense: string;
+                            netProfit: string;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_intercompany: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        pairs: {
+                            entityA: {
+                                /** Format: uuid */
+                                id: string;
+                                entityCode: string;
+                                entityName: string;
+                            };
+                            entityB: {
+                                /** Format: uuid */
+                                id: string;
+                                entityCode: string;
+                                entityName: string;
+                            };
+                            aBalance: string;
+                            bBalance: string;
+                            difference: string;
+                            reconciled: boolean;
+                            aLines: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                            bLines: {
+                                accountCode: string;
+                                accountName: string;
+                                amount: string;
+                            }[];
+                        }[];
+                        summary: {
+                            pairCount: number;
+                            reconciledCount: number;
+                            unreconciledCount: number;
+                            differenceTotal: string;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_cashFlow: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        period: string;
+                        asOfDate: string;
+                        entities: {
+                            /** Format: uuid */
+                            legalEntityId: string;
+                            entityCode: string;
+                            entityName: string;
+                            netCashFlow: string;
+                        }[];
+                        operating: {
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalOperating: string;
+                        investing: {
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalInvesting: string;
+                        financing: {
+                            accountCode: string;
+                            accountName: string;
+                            amount: string;
+                        }[];
+                        totalFinancing: string;
+                        netCashFlow: string;
+                        openingCash: string;
+                        endingCash: string;
+                        reconciled: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_eliminations: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        period: string;
+                        description: string;
+                        debitAccountCode: string;
+                        creditAccountCode: string;
+                        amount: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        debitAccountName: string | null;
+                        creditAccountName: string | null;
+                    }[];
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_createElimination: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    period: string;
+                    description: string;
+                    debitAccountCode: string;
+                    creditAccountCode: string;
+                    amount: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        period: string;
+                        description: string;
+                        debitAccountCode: string;
+                        creditAccountCode: string;
+                        amount: string;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        debitAccountName: string | null;
+                        creditAccountName: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ConsolidationController_deleteElimination: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -14468,6 +15153,683 @@ export interface operations {
                         transactionId: string | null;
                         entryId: string | null;
                         voucherNo: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_impairAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    impairmentDate: string;
+                    amount: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        asset: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        impairmentAmount: string;
+                        netBookValue: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_productionOutputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_replaceProductionOutputs: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    outputs: {
+                        /** @enum {string} */
+                        outputType: "CO_PRODUCT" | "BY_PRODUCT";
+                        productName: string;
+                        materialId?: (unknown | string) | "";
+                        quantity: string;
+                        /** @default 0 */
+                        allocatedCost?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        productionOrderId: string;
+                        outputs: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_recordProductionRework: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quantity: string;
+                    reason: string;
+                    /** @default 0 */
+                    cost?: string;
+                    businessDate?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rework: {
+                            [key: string]: unknown;
+                        };
+                        entryId: string | null;
+                        voucherNo: string;
+                        reworkCost: string;
+                        order: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_productionCostVariance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        productionNo: string;
+                        status: string;
+                        plannedQuantity: string;
+                        completedQty: string;
+                        standardMaterialCost: string;
+                        actualMaterialCost: string;
+                        materialVariance: string;
+                        laborCost: string;
+                        overheadCost: string;
+                        reworkCost: string;
+                        totalActualCost: string;
+                        completedCost: string;
+                        unitCost: string;
+                        unfavorable: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_listManufacturingOverheads: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_createManufacturingOverhead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    period: string;
+                    description: string;
+                    amount: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        overhead: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_allocateManufacturingOverhead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allocations: {
+                        /** Format: uuid */
+                        productionOrderId: string;
+                        amount: string;
+                    }[];
+                    businessDate?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        overhead: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        entryId: string;
+                        voucherNo: string;
+                        allocatedAmount: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_listContractChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_addContractChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    changeNo: string;
+                    changeDate?: (unknown | string) | "";
+                    changeAmount: string;
+                    description?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        change: {
+                            [key: string]: unknown;
+                        };
+                        contract: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_listBudgetOccupations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_occupyBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount: string;
+                    description?: (unknown | string) | "";
+                    occurredDate?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        occupation: {
+                            [key: string]: unknown;
+                        };
+                        budget: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_releaseBudgetOccupation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        occupation: {
+                            [key: string]: unknown;
+                        };
+                        budget: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExtendedController_projectSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        project: {
+                            /** Format: uuid */
+                            id: string;
+                            projectCode: string;
+                            projectName: string;
+                            status: string;
+                            budgetAmount: string;
+                        };
+                        totalCost: string;
+                        remaining: string;
+                        overBudget: boolean;
+                        categories: {
+                            category: string;
+                            amount: string;
+                        }[];
+                        taskCount: number;
+                        completedTaskCount: number;
                     };
                 };
             };

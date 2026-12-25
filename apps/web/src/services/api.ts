@@ -1215,6 +1215,17 @@ export const financeApi = {
   balanceSheet: (period?: string) => apiFetch<BalanceSheetResult>(`/finance/reports/balance-sheet${qs({ period })}`),
   incomeStatement: (period?: string) => apiFetch<IncomeStatementResult>(`/finance/reports/income-statement${qs({ period })}`),
   cashFlow: (period?: string) => apiFetch<CashFlowResult>(`/finance/reports/cash-flow${qs({ period })}`),
+  consolidationReport: (period: string) => apiFetch<ConsolidationReport>(`/finance/consolidation/report${qs({ period })}`),
+  consolidationIntercompany: (period: string) =>
+    apiFetch<ConsolidationIntercompanyResult>(`/finance/consolidation/intercompany${qs({ period })}`),
+  consolidationCashFlow: (period: string) =>
+    apiFetch<ConsolidationCashFlowResult>(`/finance/consolidation/cash-flow${qs({ period })}`),
+  consolidationEliminations: (period?: string) =>
+    apiFetch<ConsolidationEliminationItem[]>(`/finance/consolidation/eliminations${qs({ period })}`),
+  createConsolidationElimination: (body: Record<string, unknown>) =>
+    apiFetch<ConsolidationEliminationItem>('/finance/consolidation/eliminations', { method: 'POST', body: JSON.stringify(body) }),
+  deleteConsolidationElimination: (id: string) =>
+    apiFetch<{ ok: true }>(`/finance/consolidation/eliminations/${id}`, { method: 'DELETE' }),
   invoices: (params: { page?: number; size?: number; keyword?: string; invoiceType?: string }) =>
     apiFetch<PagedResult<InvoiceItem>>(`/finance/invoices${qs(params)}`),
   createInvoice: (body: Record<string, unknown>) =>
@@ -1270,6 +1281,7 @@ export interface JournalEntryItem {
   reviewedAt: string | null;
   reviewedBy: string | null;
   createdBy: string | null;
+  counterpartyLegalEntityId?: string | null;
   status: string;
   totalDebit: string;
   totalCredit: string;
@@ -1291,6 +1303,7 @@ export interface JournalEntryDetail extends JournalEntryItem {
   lines: JournalLineItem[];
   original: { id: string; voucherNo: string } | null;
   reversal: { id: string; voucherNo: string } | null;
+  counterparty: { id: string; entityCode: string; entityName: string } | null;
 }
 
 export interface TrialBalanceItem {
@@ -1353,6 +1366,123 @@ export interface CashFlowResult {
   openingCash: string;
   endingCash: string;
   reconciled: boolean;
+}
+
+export interface ConsolidationStatementLine {
+  accountCode: string;
+  accountName: string;
+  amount: string;
+}
+
+export interface ConsolidationEntitySummary {
+  legalEntityId: string;
+  entityCode: string;
+  entityName: string;
+  baseCurrency: string;
+  totalAssets: string;
+  totalLiabilities: string;
+  totalEquity: string;
+  totalRevenue: string;
+  totalExpense: string;
+  netProfit: string;
+  balanced: boolean;
+}
+
+export interface ConsolidationEliminationItem {
+  id: string;
+  tenantId: string;
+  period: string;
+  description: string;
+  debitAccountCode: string;
+  creditAccountCode: string;
+  amount: string;
+  createdBy: string | null;
+  createdAt: string;
+  debitAccountName: string | null;
+  creditAccountName: string | null;
+}
+
+export interface ConsolidationReport {
+  period: string;
+  asOfDate: string;
+  entities: ConsolidationEntitySummary[];
+  preElimination: {
+    totalAssets: string;
+    totalLiabilities: string;
+    totalEquity: string;
+    totalRevenue: string;
+    totalExpense: string;
+    netProfit: string;
+    balanced: boolean;
+  };
+  eliminations: ConsolidationEliminationItem[];
+  eliminationCount: number;
+  consolidated: {
+    assets: ConsolidationStatementLine[];
+    totalAssets: string;
+    liabilities: ConsolidationStatementLine[];
+    totalLiabilities: string;
+    equity: ConsolidationStatementLine[];
+    unclosedProfit: string;
+    totalEquity: string;
+    totalLiabilitiesAndEquity: string;
+    balanced: boolean;
+    revenue: ConsolidationStatementLine[];
+    totalRevenue: string;
+    expense: ConsolidationStatementLine[];
+    totalExpense: string;
+    netProfit: string;
+  };
+}
+
+export interface ConsolidationIntercompanyPair {
+  entityA: { id: string; entityCode: string; entityName: string };
+  entityB: { id: string; entityCode: string; entityName: string };
+  aBalance: string;
+  bBalance: string;
+  difference: string;
+  reconciled: boolean;
+  aLines: ConsolidationStatementLine[];
+  bLines: ConsolidationStatementLine[];
+}
+
+export interface ConsolidationIntercompanyResult {
+  period: string;
+  pairs: ConsolidationIntercompanyPair[];
+  summary: { pairCount: number; reconciledCount: number; unreconciledCount: number; differenceTotal: string };
+}
+
+export interface ConsolidationCashFlowResult {
+  period: string;
+  asOfDate: string;
+  entities: { legalEntityId: string; entityCode: string; entityName: string; netCashFlow: string }[];
+  operating: ConsolidationStatementLine[];
+  totalOperating: string;
+  investing: ConsolidationStatementLine[];
+  totalInvesting: string;
+  financing: ConsolidationStatementLine[];
+  totalFinancing: string;
+  netCashFlow: string;
+  openingCash: string;
+  endingCash: string;
+  reconciled: boolean;
+}
+
+export interface ProductionCostVariance {
+  productionNo: string;
+  status: string;
+  plannedQuantity: string;
+  completedQty: string;
+  standardMaterialCost: string;
+  actualMaterialCost: string;
+  materialVariance: string;
+  laborCost: string;
+  overheadCost: string;
+  reworkCost: string;
+  totalActualCost: string;
+  completedCost: string;
+  unitCost: string;
+  unfavorable: boolean;
 }
 
 export interface InvoiceItem {
@@ -1644,6 +1774,60 @@ export const extendedApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  impairAsset: (id: string, body: { impairmentDate: string; amount: string; reason: string }) =>
+    apiFetch<{ asset: Record<string, unknown>; entryId: string; voucherNo: string; impairmentAmount: string; netBookValue: string }>(`/extended/assets/${id}/impair`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  productionOutputs: (id: string) => apiFetch<{ items: Record<string, unknown>[] }>(`/extended/production-orders/${id}/outputs`),
+  replaceProductionOutputs: (id: string, outputs: { outputType: 'CO_PRODUCT' | 'BY_PRODUCT'; productName: string; materialId?: string; quantity: string; allocatedCost?: string }[]) =>
+    apiFetch<{ productionOrderId: string; outputs: Record<string, unknown>[] }>(`/extended/production-orders/${id}/outputs`, {
+      method: 'PUT',
+      body: JSON.stringify({ outputs }),
+    }),
+  recordProductionRework: (id: string, body: { quantity: string; reason: string; cost?: string; businessDate?: string }) =>
+    apiFetch<{ rework: Record<string, unknown>; entryId: string | null; voucherNo: string; reworkCost: string; order: Record<string, unknown> }>(`/extended/production-orders/${id}/rework`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  productionCostVariance: (id: string) =>
+    apiFetch<ProductionCostVariance>(`/extended/production-orders/${id}/variance`),
+  manufacturingOverheads: (period?: string) =>
+    apiFetch<{ items: Record<string, unknown>[] }>(`/extended/manufacturing-overheads${qs({ period })}`),
+  createManufacturingOverhead: (body: { period: string; description: string; amount: string }) =>
+    apiFetch<{ overhead: Record<string, unknown>; entryId: string; voucherNo: string }>('/extended/manufacturing-overheads', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  allocateManufacturingOverhead: (id: string, body: { allocations: { productionOrderId: string; amount: string }[]; businessDate?: string }) =>
+    apiFetch<{ overhead: Record<string, unknown>; entryId: string; voucherNo: string; allocatedAmount: string }>(`/extended/manufacturing-overheads/${id}/allocate`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  contractChanges: (id: string) => apiFetch<{ items: Record<string, unknown>[] }>(`/extended/contracts/${id}/changes`),
+  addContractChange: (id: string, body: { changeNo: string; changeAmount: string; changeDate?: string; description?: string }) =>
+    apiFetch<{ change: Record<string, unknown>; contract: Record<string, unknown> }>(`/extended/contracts/${id}/changes`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  budgetOccupations: (id: string) => apiFetch<{ items: Record<string, unknown>[] }>(`/extended/budgets/${id}/occupations`),
+  occupyBudget: (id: string, body: { amount: string; description?: string; occurredDate?: string }) =>
+    apiFetch<{ occupation: Record<string, unknown>; budget: Record<string, unknown> }>(`/extended/budgets/${id}/occupy`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  releaseBudgetOccupation: (id: string) =>
+    apiFetch<{ occupation: Record<string, unknown>; budget: Record<string, unknown> }>(`/extended/budgets/occupations/${id}/release`, {
+      method: 'POST',
+      body: '{}',
+    }),
+  projectSettlement: (id: string) =>
+    apiFetch<{
+      project: { id: string; projectCode: string; projectName: string; status: string; budgetAmount: string };
+      totalCost: string; remaining: string; overBudget: boolean;
+      categories: { category: string; amount: string }[];
+      taskCount: number; completedTaskCount: number;
+    }>(`/extended/projects/${id}/settlement`),
 };
 
 

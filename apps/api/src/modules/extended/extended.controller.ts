@@ -4,11 +4,18 @@ import {
   PERMISSIONS,
   accountingPeriodSchema,
   assetDisposalSchema,
+  assetImpairmentSchema,
   bomLinesReplaceSchema,
+  budgetOccupationCreateSchema,
+  contractChangeCreateSchema,
   inspectionDispositionSchema,
+  manufacturingOverheadAllocateSchema,
+  manufacturingOverheadCreateSchema,
   productionOrderCompleteSchema,
   productionOrderCostSchema,
   productionOrderIssueSchema,
+  productionOutputsSchema,
+  productionReworkSchema,
 } from '@nexus/shared';
 import { z } from 'zod';
 import { parsePageQuery } from '../../common/pagination';
@@ -149,6 +156,141 @@ export class ExtendedController {
       { requestId: req.id, clientIp: req.ip },
       req.session!.legalEntityId ?? null,
     );
+  }
+
+  @Post('assets/:id/impair')
+  impairAsset(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('assets', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.impairAsset(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      id,
+      parseOrThrow(assetImpairmentSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Get('production-orders/:id/outputs')
+  productionOutputs(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'production-orders', 'view');
+    return this.extendedService.listProductionOutputs(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
+  }
+
+  @Put('production-orders/:id/outputs')
+  replaceProductionOutputs(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.check(req, 'production-orders', 'manage');
+    return this.extendedService.replaceProductionOutputs(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(productionOutputsSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('production-orders/:id/rework')
+  recordProductionRework(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.recordProductionRework(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(productionReworkSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Get('production-orders/:id/variance')
+  productionCostVariance(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'production-orders', 'view');
+    return this.extendedService.productionCostVariance(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
+  }
+
+  @Get('manufacturing-overheads')
+  listManufacturingOverheads(@Req() req: AuthenticatedRequest, @Query('period') period?: string) {
+    this.check(req, 'production-orders', 'view');
+    return this.extendedService.listManufacturingOverheads(req.session!.tenantId, period || undefined, req.session!.legalEntityId ?? null);
+  }
+
+  @Post('manufacturing-overheads')
+  createManufacturingOverhead(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.createManufacturingOverhead(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      parseOrThrow(manufacturingOverheadCreateSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('manufacturing-overheads/:id/allocate')
+  allocateManufacturingOverhead(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.allocateManufacturingOverhead(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(manufacturingOverheadAllocateSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Get('contracts/:id/changes')
+  listContractChanges(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'contracts', 'view');
+    return this.extendedService.listContractChanges(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
+  }
+
+  @Post('contracts/:id/changes')
+  addContractChange(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.check(req, 'contracts', 'manage');
+    return this.extendedService.addContractChange(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      id,
+      parseOrThrow(contractChangeCreateSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Get('budgets/:id/occupations')
+  listBudgetOccupations(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'budgets', 'view');
+    return this.extendedService.listBudgetOccupations(req.session!.tenantId, id);
+  }
+
+  @Post('budgets/:id/occupy')
+  occupyBudget(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.check(req, 'budgets', 'manage');
+    return this.extendedService.occupyBudget(
+      req.session!.tenantId,
+      req.session!.userId,
+      req.session!.legalEntityId ?? null,
+      id,
+      parseOrThrow(budgetOccupationCreateSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+    );
+  }
+
+  @Post('budgets/occupations/:id/release')
+  releaseBudgetOccupation(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'budgets', 'manage');
+    return this.extendedService.releaseBudgetOccupation(req.session!.tenantId, req.session!.userId, id, {
+      requestId: req.id,
+      clientIp: req.ip,
+    });
+  }
+
+  @Get('projects/:id/settlement')
+  projectSettlement(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.check(req, 'projects', 'view');
+    return this.extendedService.projectSettlement(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
   }
 
   @Get(':entity')

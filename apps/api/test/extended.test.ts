@@ -29,8 +29,8 @@ beforeAll(async () => {
 });
 
 describe('扩展业务模块（合同/项目/预算/质量/资产/HR/制造/零售/电商/CRM）', () => {
-  it('十三个业务实体（含 CRM）与权限点均已注册', () => {
-    expect(Object.keys(EXTENDED_ENTITIES).length).toBe(13);
+  it('二十六个业务实体（含 CRM）与权限点均已注册', () => {
+    expect(Object.keys(EXTENDED_ENTITIES).length).toBe(26);
     expect(extendedPermission('contracts', 'view')).toBe('contract:view');
     expect(extendedPermission('ecommerce-orders', 'manage')).toBe('ecommerce:manage');
     expect(extendedPermission('crm-leads', 'view')).toBe('crm:view');

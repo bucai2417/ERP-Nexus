@@ -175,7 +175,7 @@ export function InventoryPage() {
       <div className="nx-stat">
         <div className="nx-stat-top">
           <span className="nx-stat-label">{t('inventory.stat.warehouses')}</span>
-          <span className="nx-stat-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}><BankOutlined /></span>
+          <span className="nx-stat-icon" style={{ background: '#EFF4FF', color: '#2563EB' }}><BankOutlined /></span>
         </div>
         <div className="nx-stat-value num">{data?.warehouseCount ?? '—'}</div>
         <div className="nx-stat-sub">{t('inventory.stat.warehousesSub')}</div>
@@ -183,7 +183,7 @@ export function InventoryPage() {
       <div className="nx-stat">
         <div className="nx-stat-top">
           <span className="nx-stat-label">{t('inventory.stat.combinations')}</span>
-          <span className="nx-stat-icon" style={{ background: '#ECFEFF', color: '#0891B2' }}><InboxOutlined /></span>
+          <span className="nx-stat-icon" style={{ background: '#F0F9FF', color: '#0891B2' }}><InboxOutlined /></span>
         </div>
         <div className="nx-stat-value num">{data?.balanceCount ?? '—'}</div>
         <div className="nx-stat-sub">{t('inventory.stat.combinationsSub')}</div>
@@ -191,7 +191,7 @@ export function InventoryPage() {
       <div className="nx-stat">
         <div className="nx-stat-top">
           <span className="nx-stat-label">{t('inventory.stat.transactions')}</span>
-          <span className="nx-stat-icon" style={{ background: '#F5F3FF', color: '#7C3AED' }}><SwapOutlined /></span>
+          <span className="nx-stat-icon" style={{ background: '#F3F4F6', color: '#475569' }}><SwapOutlined /></span>
         </div>
         <div className="nx-stat-value num">{data?.transactionCount ?? '—'}</div>
         <div className="nx-stat-sub">{t('inventory.stat.transactionsSub')}</div>

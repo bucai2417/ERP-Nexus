@@ -13,6 +13,7 @@ import {
   LineChartOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
+  MenuOutlined,
   MenuUnfoldOutlined,
   PaperClipOutlined,
   ProfileOutlined,
@@ -28,7 +29,7 @@ import {
   ToolOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Avatar, Button, Dropdown, Layout, Menu, Select, Tooltip } from 'antd';
+import { App, Avatar, Button, Drawer, Dropdown, Layout, Menu, Select, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PERMISSIONS } from '@nexus/shared';
@@ -36,7 +37,9 @@ import { ChangePassword } from '../components/ChangePassword';
 import { CommandPalette, type PalettePage } from '../components/CommandPalette';
 import { MfaModal } from '../components/MfaModal';
 import { useI18n } from '../i18n';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { ApiError, authApi, orgApi } from '../services/api';
+import { MobileTabBar } from './MobileTabBar';
 import { NotificationBell } from './NotificationBell';
 
 const { Sider, Header, Content } = Layout;
@@ -68,13 +71,27 @@ const PAGE_TITLES: Record<string, string> = {
   '/quality': 'nav.quality',
   '/assets': 'nav.assets',
   '/hr': 'nav.hr',
+  '/hr/attendance': 'ext.attendance-records',
+  '/hr/payroll': 'ext.payroll-records',
+  '/hr/performance': 'ext.performance-reviews',
+  '/hr/recruitment': 'ext.recruitment-requests',
+  '/hr/candidates': 'ext.recruitment-candidates',
   '/manufacturing/boms': 'nav.boms',
   '/manufacturing/orders': 'nav.productionOrders',
+  '/manufacturing/overheads': 'ext.mfgOverhead',
   '/retail': 'nav.retail',
+  '/retail/members': 'ext.retail-members',
+  '/retail/pos-orders': 'ext.pos-orders',
+  '/retail/daily-closings': 'ext.retail-daily-closings',
   '/ecommerce': 'nav.ecommerce',
   '/crm/leads': 'nav.crmLeads',
   '/crm/opportunities': 'nav.crmOpportunities',
   '/crm/activities': 'nav.crmActivities',
+  '/projects/tasks': 'ext.project-tasks',
+  '/projects/costs': 'ext.project-costs',
+  '/saas/plans': 'ext.saas-plans',
+  '/saas/bills': 'ext.saas-bills',
+  '/plugins': 'ext.industry-plugins',
   '/data': 'nav.data',
   '/attachments': 'nav.attachments',
   '/settings': 'nav.settings',
@@ -95,10 +112,11 @@ function leaf(key: string, labelKey: string, icon: React.ReactNode, permissions:
 const SUBMENU_PATHS: Record<string, string[]> = {
   'sales-root': ['/sales/orders', '/sales/quotations', '/crm/leads', '/crm/opportunities', '/crm/activities'],
   'supply-root': ['/purchase/orders', '/purchase/requisitions', '/inventory'],
-  'ext-biz': ['/contracts', '/projects', '/budgets'],
-  'ext-mfg': ['/manufacturing/boms', '/manufacturing/orders', '/quality'],
-  'ext-hr': ['/hr', '/assets'],
-  'ext-commerce': ['/retail', '/ecommerce'],
+  'ext-biz': ['/contracts', '/projects', '/budgets', '/projects/tasks', '/projects/costs'],
+  'ext-mfg': ['/manufacturing/boms', '/manufacturing/orders', '/quality', '/manufacturing/overheads'],
+  'ext-hr': ['/hr', '/assets', '/hr/attendance', '/hr/payroll', '/hr/performance', '/hr/recruitment', '/hr/candidates'],
+  'ext-commerce': ['/retail', '/ecommerce', '/retail/members', '/retail/pos-orders', '/retail/daily-closings'],
+  'ext-saas': ['/saas/plans', '/saas/bills', '/plugins'],
 };
 
 function parentKeysFor(pathname: string): string[] {
@@ -195,19 +213,35 @@ function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t:
           plain('/contracts', 'nav.contracts', 'contract:view'),
           plain('/projects', 'nav.projects', 'project:view'),
           plain('/budgets', 'nav.budgets', 'budget:view'),
+          plain('/projects/tasks', 'ext.project-tasks', 'project:view'),
+          plain('/projects/costs', 'ext.project-costs', 'project:view'),
         ]),
         ...submenu('ext-mfg', <ToolOutlined />, 'nav.extMfg', [
           plain('/manufacturing/boms', 'nav.boms', 'manufacturing:view'),
           plain('/manufacturing/orders', 'nav.productionOrders', 'manufacturing:view'),
+          plain('/manufacturing/overheads', 'ext.mfgOverhead', 'manufacturing:view'),
           plain('/quality', 'nav.quality', 'quality:view'),
         ]),
         ...submenu('ext-hr', <TeamOutlined />, 'nav.extHr', [
           plain('/hr', 'nav.hr', 'hr:view'),
+          plain('/hr/attendance', 'ext.attendance-records', 'hr:view'),
+          plain('/hr/payroll', 'ext.payroll-records', 'hr:view'),
+          plain('/hr/performance', 'ext.performance-reviews', 'hr:view'),
+          plain('/hr/recruitment', 'ext.recruitment-requests', 'hr:view'),
+          plain('/hr/candidates', 'ext.recruitment-candidates', 'hr:view'),
           plain('/assets', 'nav.assets', 'asset:view'),
         ]),
         ...submenu('ext-commerce', <ShopOutlined />, 'nav.extCommerce', [
           plain('/retail', 'nav.retail', 'retail:view'),
+          plain('/retail/members', 'ext.retail-members', 'retail:view'),
+          plain('/retail/pos-orders', 'ext.pos-orders', 'retail:view'),
+          plain('/retail/daily-closings', 'ext.retail-daily-closings', 'retail:view'),
           plain('/ecommerce', 'nav.ecommerce', 'ecommerce:view'),
+        ]),
+        ...submenu('ext-saas', <AppstoreOutlined />, 'nav.saasRoot', [
+          plain('/saas/plans', 'ext.saas-plans', 'saas:view'),
+          plain('/saas/bills', 'ext.saas-bills', 'saas:view'),
+          plain('/plugins', 'ext.industry-plugins', 'plugin:view'),
         ]),
       ],
     },
@@ -231,8 +265,10 @@ export function AppShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: ['me'], queryFn: authApi.me, retry: false });
+  const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem(SIDER_KEY) === '1');
   const [openKeys, setOpenKeys] = useState<string[]>(() => parentKeysFor(location.pathname));
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mfaOpen, setMfaOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -264,6 +300,10 @@ export function AppShell() {
   useEffect(() => {
     const parents = parentKeysFor(location.pathname);
     if (parents.length) setOpenKeys((prev) => [...new Set([...prev, ...parents])]);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
   }, [location.pathname]);
 
   const logout = useMutation({
@@ -321,6 +361,7 @@ export function AppShell() {
 
   return (
     <Layout className="nx-shell">
+      {!isMobile && (
       <Sider
         className="nx-sider"
         theme="light"
@@ -380,9 +421,20 @@ export function AppShell() {
           </Tooltip>
         </div>
       </Sider>
+      )}
 
       <Layout style={{ background: 'transparent', minWidth: 0 }}>
         <Header className="nx-header">
+          {isMobile && (
+            <button
+              type="button"
+              className="nx-mobile-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label={t('mobile.menu')}
+            >
+              <MenuOutlined />
+            </button>
+          )}
           <div className="nx-header-title">
             <span className="nx-header-eyebrow">{t('header.workspace')}</span>
             <span className="nx-header-page">{pageTitle}</span>
@@ -413,6 +465,7 @@ export function AppShell() {
           <Tooltip title={t('books.switchLabel')}>
             <Select
               size="small"
+              className="nx-header-book"
               value={user?.legalEntityId ?? ''}
               loading={books.isLoading || switchBook.isPending}
               onChange={(value: string) => switchBook.mutate(value === '' ? null : value)}
@@ -491,14 +544,13 @@ export function AppShell() {
               <Avatar
                 size={32}
                 style={{
-                  background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
-                  fontWeight: 700,
-                  boxShadow: '0 3px 10px rgba(79, 70, 229, 0.24)',
+                  background: '#2563EB',
+                  fontWeight: 600,
                 }}
               >
                 {user?.displayName?.slice(0, 1) ?? 'U'}
               </Avatar>
-              <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+              <div className="nx-user-meta" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{user?.displayName ?? ''}</span>
                 <span style={{ fontSize: 11, color: '#94A3B8' }}>{user?.roles?.[0] ?? ''}</span>
               </div>
@@ -514,6 +566,70 @@ export function AppShell() {
         </Content>
       </Layout>
 
+      {isMobile && (
+        <Drawer
+          open={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+          placement="left"
+          width="min(86vw, 320px)"
+          className="nx-mobile-drawer"
+          title={
+            <div className="nx-mobile-drawer-title">
+              <span className="nx-brand-mark">N</span>
+              <span className="nx-brand-name">
+                Nexus <span className="nx-brand-badge">ERP</span>
+              </span>
+            </div>
+          }
+          styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}
+        >
+          <div className="nx-mobile-drawer-body">
+            <div className="nx-mobile-drawer-book">
+              <span className="nx-mobile-drawer-label">{t('books.switchLabel')}</span>
+              <Select
+                value={user?.legalEntityId ?? ''}
+                loading={books.isLoading || switchBook.isPending}
+                onChange={(value: string) => switchBook.mutate(value === '' ? null : value)}
+                options={(books.data?.items ?? [
+                  { id: null, entityCode: '', entityName: t('books.shared'), baseCurrency: null, shared: true },
+                ]).map((item) => ({
+                  value: item.id ?? '',
+                  label: item.shared ? t('books.shared') : `${item.entityCode} · ${item.entityName}`,
+                }))}
+                style={{ width: '100%' }}
+                popupMatchSelectWidth={false}
+                aria-label={t('books.switchLabel')}
+              />
+            </div>
+            <div className="nx-mobile-drawer-menu">
+              <Menu
+                mode="inline"
+                theme="light"
+                selectedKeys={[location.pathname]}
+                openKeys={openKeys}
+                onOpenChange={(keys: string[]) => setOpenKeys(keys)}
+                items={menuItems}
+                onClick={({ key }) => {
+                  if (key.startsWith('/')) {
+                    navigate(key);
+                    setMobileNavOpen(false);
+                  }
+                }}
+                style={{ borderInlineEnd: 'none' }}
+              />
+            </div>
+            <div className="nx-mobile-drawer-foot">
+              <Button onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}>
+                {locale === 'zh-CN' ? 'English' : '中文'}
+              </Button>
+              <Button danger loading={logout.isPending} onClick={() => logout.mutate()}>
+                {t('header.logout')}
+              </Button>
+            </div>
+          </div>
+        </Drawer>
+      )}
+      <MobileTabBar permissions={permissions} onMore={() => setMobileNavOpen(true)} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={palettePages} />
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
       {mfaOpen && <MfaModal onClose={() => setMfaOpen(false)} />}

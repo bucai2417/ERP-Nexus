@@ -330,6 +330,20 @@
       "when": 1797945000000,
       "tag": "0046_quality_inspection_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797946000000,
+      "tag": "0047_consolidation_elimination",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797947000000,
+      "tag": "0048_gap_closure",
+      "breakpoints": true
     }
   ]
 }

@@ -992,15 +992,15 @@ export function WorkflowCenter() {
         <StatCard
           label={summary.data?.delegatedTaskCount ? t('workflow.stat.todoDelegated', { n: summary.data.delegatedTaskCount }) : t('workflow.stat.todo')}
           value={summary.data?.pendingTaskCount ?? 0}
-          color="#4F46E5"
+          color="#2563EB"
           icon={<AuditOutlined />}
-          tint={{ background: '#EEF2FF', color: '#4F46E5' }}
+          tint={{ background: '#EFF4FF', color: '#2563EB' }}
         />
         <StatCard
           label={t('workflow.stat.mine')}
           value={summary.data?.myInstanceTotal ?? 0}
           icon={<SendOutlined />}
-          tint={{ background: '#ECFEFF', color: '#0891B2' }}
+          tint={{ background: '#F0F9FF', color: '#0891B2' }}
         />
         <StatCard
           label={t('workflow.stat.approved')}

@@ -401,6 +401,22 @@ export const API_PATHS = {
   "/api/v1/finance/years/{year}/close/reverse": [
     "POST"
   ],
+  "/api/v1/finance/consolidation/report": [
+    "GET"
+  ],
+  "/api/v1/finance/consolidation/intercompany": [
+    "GET"
+  ],
+  "/api/v1/finance/consolidation/cash-flow": [
+    "GET"
+  ],
+  "/api/v1/finance/consolidation/eliminations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/finance/consolidation/eliminations/{id}": [
+    "DELETE"
+  ],
   "/api/v1/purchase/orders/{id}/receipts": [
     "GET",
     "POST"
@@ -449,6 +465,42 @@ export const API_PATHS = {
   ],
   "/api/v1/extended/inspections/{id}/dispose": [
     "POST"
+  ],
+  "/api/v1/extended/assets/{id}/impair": [
+    "POST"
+  ],
+  "/api/v1/extended/production-orders/{id}/outputs": [
+    "GET",
+    "PUT"
+  ],
+  "/api/v1/extended/production-orders/{id}/rework": [
+    "POST"
+  ],
+  "/api/v1/extended/production-orders/{id}/variance": [
+    "GET"
+  ],
+  "/api/v1/extended/manufacturing-overheads": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/manufacturing-overheads/{id}/allocate": [
+    "POST"
+  ],
+  "/api/v1/extended/contracts/{id}/changes": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/extended/budgets/{id}/occupations": [
+    "GET"
+  ],
+  "/api/v1/extended/budgets/{id}/occupy": [
+    "POST"
+  ],
+  "/api/v1/extended/budgets/occupations/{id}/release": [
+    "POST"
+  ],
+  "/api/v1/extended/projects/{id}/settlement": [
+    "GET"
   ],
   "/api/v1/extended/{entity}": [
     "GET",

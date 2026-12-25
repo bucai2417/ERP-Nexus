@@ -11,6 +11,7 @@ import {
   ApiError,
   authApi,
   financeApi,
+  orgApi,
   type InvoiceItem,
   type JournalEntryItem,
   type JournalLineItem,
@@ -39,11 +40,16 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const accounts = useQuery({ queryKey: ['finance', 'accounts'], queryFn: financeApi.accounts });
+  const accessible = useQuery({ queryKey: ['org', 'accessible-legal-entities'], queryFn: orgApi.accessibleLegalEntities });
+  const counterpartyOptions = (accessible.data?.items ?? [])
+    .filter((item) => item.id && item.id !== accessible.data?.currentLegalEntityId)
+    .map((item) => ({ value: item.id as string, label: `${item.entityCode} ${item.entityName}` }));
   const create = useMutation({
     mutationFn: (values: Record<string, unknown>) =>
       financeApi.createJournalEntry({
         voucherDate: values.voucherDate,
         description: values.description,
+        counterpartyLegalEntityId: values.counterpartyLegalEntityId || undefined,
         lines: (values.lines as Record<string, unknown>[]).map((l) => ({
           accountId: l.accountId,
           summary: l.summary ?? '',
@@ -80,6 +86,9 @@ function CreateJournalModal({ onClose }: { onClose: () => void }) {
             <Input maxLength={300} placeholder={t('journal.create.descriptionPlaceholder')} />
           </Form.Item>
         </Space>
+        <Form.Item name="counterpartyLegalEntityId" label={t('journal.create.counterparty')} style={{ maxWidth: 360 }}>
+          <Select allowClear showSearch optionFilterProp="label" placeholder={t('journal.create.counterpartyPlaceholder')} options={counterpartyOptions} />
+        </Form.Item>
         <Form.List name="lines">
           {(fields, { add, remove }) => (
             <>
@@ -171,6 +180,11 @@ function EntryDetailModal({ id, onClose, onNavigate }: { id: string; onClose: ()
             {q.data.reversal && <Button type="link" onClick={() => onNavigate(q.data!.reversal!.id)}>{t('journal.detail.reversal', { no: q.data.reversal.voucherNo })}</Button>}
           </Space>
           {q.data.reversalReason && <Alert type="info" message={t('journal.detail.reversalReason', { reason: q.data.reversalReason })} style={{ marginBottom: 10 }} />}
+          {q.data.counterparty && (
+            <div style={{ marginBottom: 8 }}>
+              <Text type="secondary">{t('journal.detail.counterparty', { name: `${q.data.counterparty.entityCode} ${q.data.counterparty.entityName}` })}</Text>
+            </div>
+          )}
           <div style={{ marginBottom: 10 }}>{q.data.description}</div>
           <Table<JournalLineItem>
             size="small"

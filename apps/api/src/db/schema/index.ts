@@ -24,3 +24,4 @@ export * from './platform-extras';
 export * from './custom-fields';
 export * from './backup';
 export * from './automation';
+export * from './gap-closure';

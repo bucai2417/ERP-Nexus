@@ -1,5 +1,17 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { BomLinesReplaceInput, InspectionDispositionInput, ProductionOrderCompleteInput, ProductionOrderIssueInput } from '@nexus/shared';
+import type {
+  AssetImpairmentInput,
+  BomLinesReplaceInput,
+  BudgetOccupationCreateInput,
+  ContractChangeCreateInput,
+  InspectionDispositionInput,
+  ManufacturingOverheadAllocateInput,
+  ManufacturingOverheadCreateInput,
+  ProductionOrderCompleteInput,
+  ProductionOrderIssueInput,
+  ProductionOutputsInput,
+  ProductionReworkInput,
+} from '@nexus/shared';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { PageQuery } from '../../common/pagination';
@@ -7,10 +19,13 @@ import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
 import {
   assetDepreciationPosting,
+  attendanceRecord,
   bom,
   bomLine,
   budget,
+  budgetOccupation,
   contract,
+  contractChange,
   crmActivity,
   crmLead,
   crmOpportunity,
@@ -18,13 +33,28 @@ import {
   ecOrder,
   employee,
   fixedAsset,
+  industryPlugin,
   inventoryBatch,
   journalEntry,
+  manufacturingOverhead,
   material,
+  payrollRecord,
+  performanceReview,
+  posOrder,
   productionOrder,
+  productionOutput,
+  productionRework,
   project,
+  projectCost,
+  projectTask,
   qualityInspection,
+  recruitmentCandidate,
+  recruitmentRequest,
+  retailDailyClosing,
+  retailMember,
   retailStore,
+  saasBill,
+  saasPlan,
   warehouse,
 } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
@@ -34,10 +64,14 @@ import {
   ACCUMULATED_DEPRECIATION_CODE,
   ASSET_CLEARING_CODE,
   ASSET_DISPOSAL_SOURCE,
+  ASSET_IMPAIRMENT_LOSS_CODE,
+  ASSET_IMPAIRMENT_PROVISION_CODE,
+  ASSET_IMPAIRMENT_SOURCE,
   CASH_CODE,
   DEPRECIATION_EXPENSE_CODE,
   FINISHED_GOODS_CODE,
   FIXED_ASSET_CODE,
+  MANUFACTURING_OVERHEAD_CODE,
   NON_OPERATING_EXPENSE_CODE,
   NON_OPERATING_INCOME_CODE,
   OTHER_PAYABLE_CODE,
@@ -91,11 +125,14 @@ interface DepreciableAsset {
   residualValue?: string | null;
   depreciationMethod?: string | null;
   disposalDate?: string | null;
+  impairmentAmount?: string | null;
 }
 
-/** 可折旧基数 = 原值 − 残值，不为负。 */
+/** 可折旧基数 = 原值 − 残值 − 已计提减值准备，不为负。 */
 function depreciableBase(asset: DepreciableAsset): Decimal {
-  const base = new Decimal(asset.originalValue).minus(new Decimal(asset.residualValue ?? 0));
+  const base = new Decimal(asset.originalValue)
+    .minus(new Decimal(asset.residualValue ?? 0))
+    .minus(new Decimal(asset.impairmentAmount ?? 0));
   return base.lt(0) ? new Decimal(0) : base;
 }
 
@@ -295,6 +332,116 @@ export const EXTENDED_ENTITIES: Record<string, EntityDef> = {
       s('remark', false, 1000),
     ],
   },
+  'attendance-records': {
+    key: 'attendance-records', permission: 'hr', table: attendanceRecord, codeField: 'employeeNo',
+    keywordFields: ['employeeNo', 'employeeName'],
+    fields: [
+      s('employeeNo', true, 50), s('employeeName', false, 100), { name: 'workDate', type: 'date', required: true },
+      e('status', ['PRESENT', 'ABSENT', 'LEAVE', 'LATE'], 'PRESENT'),
+      dec('workHours', '8'), dec('overtimeHours'), s('remark', false, 1000),
+    ],
+  },
+  'payroll-records': {
+    key: 'payroll-records', permission: 'hr', table: payrollRecord, codeField: 'employeeNo',
+    keywordFields: ['employeeNo', 'employeeName', 'period'],
+    fields: [
+      s('employeeNo', true, 50), s('employeeName', false, 100), s('period', true, 7),
+      dec('baseSalary'), dec('allowance'), dec('overtimePay'), dec('deduction'), dec('socialInsurance'), dec('tax'), dec('netPay'),
+      e('status', ['DRAFT', 'PAID'], 'DRAFT'), dt('paidDate'), s('remark', false, 1000),
+    ],
+  },
+  'performance-reviews': {
+    key: 'performance-reviews', permission: 'hr', table: performanceReview, codeField: 'employeeNo',
+    keywordFields: ['employeeNo', 'employeeName', 'period'],
+    fields: [
+      s('employeeNo', true, 50), s('employeeName', false, 100), s('period', true, 7),
+      int('score'), s('grade', false, 20), s('reviewerName', false, 100), dt('reviewDate'), s('remark', false, 1000),
+    ],
+  },
+  'recruitment-requests': {
+    key: 'recruitment-requests', permission: 'hr', table: recruitmentRequest, codeField: 'requestNo',
+    keywordFields: ['requestNo', 'position', 'department'],
+    fields: [
+      s('requestNo', true, 50), s('position', true, 200), s('department', false, 100), int('headcount', 1),
+      e('status', ['OPEN', 'CLOSED'], 'OPEN'), s('remark', false, 1000),
+    ],
+  },
+  'recruitment-candidates': {
+    key: 'recruitment-candidates', permission: 'hr', table: recruitmentCandidate, codeField: 'candidateName',
+    keywordFields: ['candidateName', 'position', 'phone'],
+    fields: [
+      s('candidateName', true, 100), s('position', false, 200), s('phone', false, 50),
+      e('stage', ['APPLIED', 'INTERVIEW', 'OFFERED', 'HIRED', 'REJECTED'], 'APPLIED'),
+      dt('interviewDate'), s('remark', false, 1000),
+    ],
+  },
+  'retail-members': {
+    key: 'retail-members', permission: 'retail', table: retailMember, codeField: 'memberNo',
+    keywordFields: ['memberNo', 'memberName', 'phone'],
+    fields: [
+      s('memberNo', true, 50), s('memberName', true, 100), s('phone', false, 50),
+      e('level', ['NORMAL', 'SILVER', 'GOLD'], 'NORMAL'), int('points'), dec('totalSpent'), dt('joinDate'),
+      e('status', ['ACTIVE', 'DISABLED'], 'ACTIVE'), s('remark', false, 1000),
+    ],
+  },
+  'pos-orders': {
+    key: 'pos-orders', permission: 'retail', table: posOrder, codeField: 'orderNo',
+    keywordFields: ['orderNo', 'storeName', 'memberName'],
+    fields: [
+      s('orderNo', true, 50), s('storeName', false, 200), s('memberName', false, 100), dec('amount'),
+      e('paymentMethod', ['CASH', 'WECHAT', 'ALIPAY', 'CARD'], 'CASH'), dt('orderDate'),
+      e('status', ['COMPLETED', 'REFUNDED'], 'COMPLETED'), s('remark', false, 1000),
+    ],
+  },
+  'retail-daily-closings': {
+    key: 'retail-daily-closings', permission: 'retail', table: retailDailyClosing, codeField: 'storeName',
+    keywordFields: ['storeName'],
+    fields: [
+      s('storeName', true, 200), { name: 'closeDate', type: 'date', required: true },
+      dec('totalSales'), dec('totalRefund'), dec('cashTotal'),
+      e('status', ['OPEN', 'CLOSED'], 'OPEN'), s('remark', false, 1000),
+    ],
+  },
+  'project-tasks': {
+    key: 'project-tasks', permission: 'project', table: projectTask, codeField: 'taskName',
+    keywordFields: ['taskName', 'assignee'],
+    fields: [
+      uid('projectId'), s('taskName', true, 200), s('assignee', false, 100), dt('startDate'), dt('dueDate'),
+      e('status', ['TODO', 'IN_PROGRESS', 'DONE'], 'TODO'), int('progress'), s('remark', false, 1000),
+    ],
+  },
+  'project-costs': {
+    key: 'project-costs', permission: 'project', table: projectCost, codeField: 'description',
+    keywordFields: ['description', 'category'],
+    fields: [
+      uid('projectId'), e('category', ['LABOR', 'MATERIAL', 'EXPENSE', 'OTHER'], 'OTHER'),
+      dec('amount'), dt('costDate'), s('description', false, 500),
+    ],
+  },
+  'saas-plans': {
+    key: 'saas-plans', permission: 'saas', table: saasPlan, codeField: 'planCode',
+    keywordFields: ['planCode', 'planName'],
+    fields: [
+      s('planCode', true, 50), s('planName', true, 100), dec('monthlyPrice'), int('userLimit'),
+      e('status', ['ACTIVE', 'ARCHIVED'], 'ACTIVE'), s('remark', false, 1000),
+    ],
+  },
+  'saas-bills': {
+    key: 'saas-bills', permission: 'saas', table: saasBill, codeField: 'billNo',
+    keywordFields: ['billNo', 'customerName', 'period'],
+    fields: [
+      s('billNo', true, 50), s('customerName', false, 200), s('period', true, 7), dec('amount'),
+      e('status', ['UNPAID', 'PAID'], 'UNPAID'), dt('dueDate'), s('remark', false, 1000),
+    ],
+  },
+  'industry-plugins': {
+    key: 'industry-plugins', permission: 'plugin', table: industryPlugin, codeField: 'pluginCode',
+    keywordFields: ['pluginCode', 'pluginName', 'category'],
+    fields: [
+      s('pluginCode', true, 50), s('pluginName', true, 100), s('category', false, 50), s('version', false, 20),
+      e('status', ['AVAILABLE', 'ENABLED', 'DISABLED'], 'AVAILABLE'), s('description', false, 500),
+    ],
+  },
 };
 
 export function extendedPermission(entity: string, action: 'view' | 'manage'): string {
@@ -343,7 +490,8 @@ export class ExtendedService {
         const accumulated = accumulatedDepreciation(asset, year, month);
         // 本期应计提 = 截至本月末累计 − 截至上月末累计（month 传 0 即上年 12 月）
         const monthly = accumulated.minus(accumulatedDepreciation(asset, year, month - 1));
-        const net = original.minus(accumulated);
+        const impairment = new Decimal(asset.impairmentAmount ?? 0);
+        const net = original.minus(accumulated).minus(impairment);
         return {
           id: asset.id, assetCode: asset.assetCode, assetName: asset.assetName, category: asset.category,
           status: asset.status, originalValue: original.toFixed(6), purchaseDate: asset.purchaseDate,
@@ -353,6 +501,8 @@ export class ExtendedService {
           depreciableBase: base.toFixed(6),
           monthlyDepreciation: monthly.toFixed(6),
           accumulatedDepreciation: accumulated.toFixed(6),
+          impairmentAmount: impairment.toFixed(6),
+          impairmentDate: asset.impairmentDate,
           netValue: net.toFixed(6),
           disposalDate: asset.disposalDate,
           disposalAmount: new Decimal(asset.disposalAmount ?? 0).toFixed(6),
@@ -610,6 +760,553 @@ export class ExtendedService {
         netBookValue: netBook.toFixed(6),
         disposalAmount: proceeds.toFixed(6),
         gainOrLoss: gain.toFixed(6),
+      };
+    });
+  }
+
+  /** 资产减值：借 6701 资产减值损失 / 贷 1604 固定资产减值准备，减值后折旧基数相应减少。 */
+  async impairAsset(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    assetId: string,
+    input: AssetImpairmentInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [asset] = await tx.select().from(fixedAsset)
+        .where(and(eq(fixedAsset.tenantId, tenantId), legalEntityCond(fixedAsset.legalEntityId, legalEntityId), eq(fixedAsset.id, assetId)))
+        .for('update');
+      if (!asset) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.asset.notFound') });
+      if (asset.status === 'DISPOSED') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.asset.alreadyDisposed', { code: asset.assetCode }) });
+      }
+      if (!asset.purchaseDate) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.purchaseDateRequired') });
+      }
+      if (input.impairmentDate < asset.purchaseDate) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.impairmentBeforePurchase') });
+      }
+      const [year, month] = input.impairmentDate.split('-').map(Number);
+      const accumulated = accumulatedDepreciation(asset, year, month);
+      const original = new Decimal(asset.originalValue);
+      const previous = new Decimal(asset.impairmentAmount ?? '0');
+      const carrying = original.minus(accumulated).minus(previous);
+      const amount = new Decimal(input.amount);
+      if (carrying.lte(0) || amount.gt(carrying)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.impairmentExceedsCarrying') });
+      }
+      const entryId = await postAutoJournal(tx, tenantId, asset.legalEntityId ?? null, {
+        voucherDate: input.impairmentDate,
+        description: `${asset.assetCode} ${asset.assetName} 计提资产减值`,
+        sourceType: ASSET_IMPAIRMENT_SOURCE,
+        sourceId: asset.id,
+        sourceNo: asset.assetCode,
+        createdBy: actorId,
+        lines: [
+          { accountCode: ASSET_IMPAIRMENT_LOSS_CODE, summary: `资产减值损失 ${asset.assetCode}`, debit: amount.toFixed(6) },
+          { accountCode: ASSET_IMPAIRMENT_PROVISION_CODE, summary: `固定资产减值准备 ${asset.assetCode}`, credit: amount.toFixed(6) },
+        ],
+      });
+      const totalImpairment = previous.plus(amount);
+      const [updated] = await tx.update(fixedAsset).set({
+        impairmentAmount: totalImpairment.toFixed(6),
+        impairmentDate: input.impairmentDate,
+        impairmentReason: input.reason,
+        impairmentEntryId: entryId,
+        updatedAt: new Date(),
+      }).where(and(eq(fixedAsset.tenantId, tenantId), eq(fixedAsset.id, assetId))).returning();
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'asset.impair',
+        resourceType: 'fixed_asset',
+        resourceId: assetId,
+        payload: {
+          assetCode: asset.assetCode,
+          impairmentDate: input.impairmentDate,
+          amount: amount.toFixed(6),
+          reason: input.reason,
+          voucherNo: entry?.voucherNo ?? null,
+          totalImpairment: totalImpairment.toFixed(6),
+        },
+        ...meta,
+      });
+      return {
+        asset: updated,
+        entryId,
+        voucherNo: entry?.voucherNo ?? '',
+        impairmentAmount: totalImpairment.toFixed(6),
+        netBookValue: carrying.minus(amount).toFixed(6),
+      };
+    });
+  }
+
+  /** 联产品 / 副产品：整单替换某工单的产出物与分摊成本。 */
+  async replaceProductionOutputs(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ProductionOutputsInput,
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx.select().from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), legalEntityCond(productionOrder.legalEntityId, legalEntityId), eq(productionOrder.id, id)))
+        .for('update');
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
+      if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.production.outputsLocked') });
+      }
+      for (const row of input.outputs) {
+        if (row.materialId) {
+          const [mat] = await tx.select().from(material)
+            .where(and(eq(material.tenantId, tenantId), eq(material.id, row.materialId)));
+          if (!mat || mat.status !== 'ACTIVE') {
+            throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.production.outputMaterialInvalid') });
+          }
+        }
+      }
+      await tx.delete(productionOutput)
+        .where(and(eq(productionOutput.tenantId, tenantId), eq(productionOutput.productionOrderId, id)));
+      if (input.outputs.length) {
+        await tx.insert(productionOutput).values(input.outputs.map((row) => ({
+          tenantId,
+          legalEntityId: order.legalEntityId ?? null,
+          productionOrderId: id,
+          outputType: row.outputType,
+          productName: row.productName,
+          materialId: row.materialId || null,
+          quantity: new Decimal(row.quantity).toFixed(6),
+          allocatedCost: new Decimal(row.allocatedCost || '0').toFixed(6),
+        })));
+      }
+      const rows = await tx.select().from(productionOutput)
+        .where(and(eq(productionOutput.tenantId, tenantId), eq(productionOutput.productionOrderId, id)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.production-orders.outputs',
+        resourceType: 'production-orders',
+        resourceId: id,
+        payload: { productionNo: order.productionNo, count: rows.length },
+        ...meta,
+      });
+      return { productionOrderId: id, outputs: rows };
+    });
+  }
+
+  async listProductionOutputs(tenantId: string, id: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rows = await tx.select().from(productionOutput)
+        .where(and(eq(productionOutput.tenantId, tenantId), eq(productionOutput.productionOrderId, id)))
+        .orderBy(desc(productionOutput.createdAt));
+      return { items: rows };
+    });
+  }
+
+  /** 生产返工：返工成本计入工单 reworkCost，参与完工成本分摊。 */
+  async recordProductionRework(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ProductionReworkInput,
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx.select().from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), legalEntityCond(productionOrder.legalEntityId, legalEntityId), eq(productionOrder.id, id)))
+        .for('update');
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
+      if (order.status !== 'IN_PROGRESS') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.production.reworkOnlyInProgress') });
+      }
+      const cost = new Decimal(input.cost || '0');
+      const businessDate = input.businessDate || new Date().toISOString().slice(0, 10);
+      let entryId: string | null = null;
+      if (cost.gt(0)) {
+        entryId = await postAutoJournal(tx, tenantId, order.legalEntityId ?? null, {
+          voucherDate: businessDate,
+          description: `生产返工 ${order.productionNo}`,
+          sourceType: 'PRODUCTION_REWORK',
+          sourceId: order.id,
+          sourceNo: order.productionNo,
+          createdBy: actorId,
+          lines: [
+            { accountCode: PRODUCTION_COST_CODE, summary: `生产返工 ${order.productionNo}`, debit: cost.toFixed(6) },
+            { accountCode: OTHER_PAYABLE_CODE, summary: `生产返工 ${order.productionNo}`, credit: cost.toFixed(6) },
+          ],
+        });
+      } else {
+        await assertOpenPeriod(tx, tenantId, businessDate, order.legalEntityId ?? null);
+      }
+      const [row] = await tx.insert(productionRework).values({
+        tenantId,
+        legalEntityId: order.legalEntityId ?? null,
+        productionOrderId: id,
+        quantity: new Decimal(input.quantity).toFixed(6),
+        reason: input.reason,
+        cost: cost.toFixed(6),
+        businessDate,
+        createdBy: actorId,
+      }).returning();
+      const totalRework = new Decimal(order.reworkCost ?? '0').plus(cost);
+      const [updated] = await tx.update(productionOrder)
+        .set({ reworkCost: totalRework.toFixed(6), updatedAt: new Date() })
+        .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, id)))
+        .returning();
+      const [entry] = entryId
+        ? await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+          .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)))
+        : [];
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'extended.production-orders.rework',
+        resourceType: 'production-orders',
+        resourceId: id,
+        payload: { productionNo: order.productionNo, quantity: input.quantity, reason: input.reason, cost: cost.toFixed(6), voucherNo: entry?.voucherNo ?? null },
+        ...meta,
+      });
+      return { rework: row, entryId, voucherNo: entry?.voucherNo ?? '', reworkCost: totalRework.toFixed(6), order: updated };
+    });
+  }
+
+  /** 工单级成本差异分析：标准材料成本（BOM 用量 × 标准价）对比实际成本。 */
+  async productionCostVariance(tenantId: string, id: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [order] = await tx.select().from(productionOrder)
+        .where(and(eq(productionOrder.tenantId, tenantId), legalEntityCond(productionOrder.legalEntityId, legalEntityId), eq(productionOrder.id, id)));
+      if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
+      let standardMaterialCost = new Decimal(0);
+      if (order.bomCode) {
+        const [bomRow] = await tx.select().from(bom)
+          .where(and(eq(bom.tenantId, tenantId), legalEntityCond(bom.legalEntityId, order.legalEntityId ?? null), eq(bom.bomCode, order.bomCode)));
+        if (bomRow) {
+          const lines = await tx.select({ quantity: bomLine.quantity, standardPrice: material.standardPrice })
+            .from(bomLine)
+            .leftJoin(material, and(eq(bomLine.materialId, material.id), eq(material.tenantId, tenantId)))
+            .where(and(eq(bomLine.tenantId, tenantId), eq(bomLine.bomId, bomRow.id)));
+          for (const line of lines) {
+            standardMaterialCost = standardMaterialCost.plus(
+              new Decimal(line.quantity).mul(order.quantity).mul(new Decimal(line.standardPrice ?? '0')),
+            );
+          }
+        }
+      }
+      const actualMaterial = new Decimal(order.materialCost ?? '0');
+      const laborCost = new Decimal(order.laborCost ?? '0');
+      const overheadCost = new Decimal(order.overheadCost ?? '0');
+      const reworkCost = new Decimal(order.reworkCost ?? '0');
+      const totalActualCost = actualMaterial.plus(laborCost).plus(overheadCost).plus(reworkCost);
+      const variance = actualMaterial.minus(standardMaterialCost);
+      return {
+        productionNo: order.productionNo,
+        status: order.status,
+        plannedQuantity: order.quantity,
+        completedQty: order.completedQty ?? '0',
+        standardMaterialCost: standardMaterialCost.toFixed(6),
+        actualMaterialCost: actualMaterial.toFixed(6),
+        materialVariance: variance.toFixed(6),
+        laborCost: laborCost.toFixed(6),
+        overheadCost: overheadCost.toFixed(6),
+        reworkCost: reworkCost.toFixed(6),
+        totalActualCost: totalActualCost.toFixed(6),
+        completedCost: new Decimal(order.completedCost ?? '0').toFixed(6),
+        unitCost: new Decimal(order.unitCost ?? '0').toFixed(6),
+        unfavorable: variance.gt(0),
+      };
+    });
+  }
+
+  async listManufacturingOverheads(tenantId: string, period?: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conds: any[] = [eq(manufacturingOverhead.tenantId, tenantId), legalEntityCond(manufacturingOverhead.legalEntityId, legalEntityId)];
+      if (period) conds.push(eq(manufacturingOverhead.period, period));
+      const items = await tx.select().from(manufacturingOverhead).where(and(...conds)).orderBy(desc(manufacturingOverhead.createdAt));
+      return { items };
+    });
+  }
+
+  /** 制造费用归集：借 5101 制造费用 / 贷 2241 其他应付款。 */
+  async createManufacturingOverhead(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    input: ManufacturingOverheadCreateInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const amount = new Decimal(input.amount).toFixed(6);
+      const voucherDate = periodEndDate(input.period);
+      const entryId = await postAutoJournal(tx, tenantId, legalEntityId, {
+        voucherDate,
+        description: `制造费用归集 ${input.period}：${input.description}`,
+        sourceType: 'MANUFACTURING_OVERHEAD',
+        sourceNo: input.period,
+        createdBy: actorId,
+        lines: [
+          { accountCode: MANUFACTURING_OVERHEAD_CODE, summary: `制造费用归集 ${input.period}`, debit: amount },
+          { accountCode: OTHER_PAYABLE_CODE, summary: `制造费用归集 ${input.period}`, credit: amount },
+        ],
+      });
+      const [row] = await tx.insert(manufacturingOverhead).values({
+        tenantId,
+        legalEntityId,
+        period: input.period,
+        description: input.description,
+        amount,
+        createdBy: actorId,
+      }).returning();
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'manufacturing.overhead.create',
+        resourceType: 'manufacturing_overhead',
+        resourceId: row.id,
+        payload: { period: input.period, amount, voucherNo: entry?.voucherNo ?? null },
+        ...meta,
+      });
+      return { overhead: row, entryId, voucherNo: entry?.voucherNo ?? '' };
+    });
+  }
+
+  /** 制造费用分摊：按明细转入各在产工单的 overheadCost，借 5001 生产成本 / 贷 5101 制造费用。 */
+  async allocateManufacturingOverhead(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ManufacturingOverheadAllocateInput,
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [pool] = await tx.select().from(manufacturingOverhead)
+        .where(and(eq(manufacturingOverhead.tenantId, tenantId), legalEntityCond(manufacturingOverhead.legalEntityId, legalEntityId), eq(manufacturingOverhead.id, id)))
+        .for('update');
+      if (!pool) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.manufacturing.overheadNotFound') });
+      if (pool.status === 'ALLOCATED') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.manufacturing.overheadAllocated') });
+      }
+      const remaining = new Decimal(pool.amount).minus(new Decimal(pool.allocatedAmount));
+      const total = input.allocations.reduce((sum, row) => sum.plus(new Decimal(row.amount)), new Decimal(0));
+      if (total.lte(0) || total.gt(remaining)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.manufacturing.overheadExceeds', { remaining: remaining.toFixed(6) }) });
+      }
+      const businessDate = input.businessDate || periodEndDate(pool.period);
+      const details: { productionOrderId: string; amount: string }[] = [];
+      for (const alloc of input.allocations) {
+        const [order] = await tx.select().from(productionOrder)
+          .where(and(eq(productionOrder.tenantId, tenantId), legalEntityCond(productionOrder.legalEntityId, legalEntityId), eq(productionOrder.id, alloc.productionOrderId)))
+          .for('update');
+        if (!order) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-production-order-does-not-exist') });
+        if (order.status !== 'IN_PROGRESS') {
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.manufacturing.overheadOrderInProgress') });
+        }
+        const nextOverhead = new Decimal(order.overheadCost ?? '0').plus(new Decimal(alloc.amount));
+        await tx.update(productionOrder).set({ overheadCost: nextOverhead.toFixed(6), updatedAt: new Date() })
+          .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, alloc.productionOrderId)));
+        details.push({ productionOrderId: alloc.productionOrderId, amount: new Decimal(alloc.amount).toFixed(6) });
+      }
+      const entryId = await postAutoJournal(tx, tenantId, pool.legalEntityId ?? null, {
+        voucherDate: businessDate,
+        description: `制造费用分摊 ${pool.period}：${pool.description}`,
+        sourceType: 'MANUFACTURING_OVERHEAD_ALLOC',
+        sourceNo: pool.period,
+        createdBy: actorId,
+        lines: [
+          { accountCode: PRODUCTION_COST_CODE, summary: `制造费用分摊 ${pool.period}`, debit: total.toFixed(6) },
+          { accountCode: MANUFACTURING_OVERHEAD_CODE, summary: `制造费用分摊 ${pool.period}`, credit: total.toFixed(6) },
+        ],
+      });
+      const newAllocated = new Decimal(pool.allocatedAmount).plus(total);
+      const [updated] = await tx.update(manufacturingOverhead).set({
+        allocatedAmount: newAllocated.toFixed(6),
+        status: newAllocated.gte(new Decimal(pool.amount)) ? 'ALLOCATED' : 'COLLECTED',
+        allocations: [...(pool.allocations ?? []), ...details],
+        allocatedAt: new Date(),
+      }).where(and(eq(manufacturingOverhead.tenantId, tenantId), eq(manufacturingOverhead.id, id))).returning();
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'manufacturing.overhead.allocate',
+        resourceType: 'manufacturing_overhead',
+        resourceId: id,
+        payload: { period: pool.period, total: total.toFixed(6), allocations: details, voucherNo: entry?.voucherNo ?? null },
+        ...meta,
+      });
+      return { overhead: updated, entryId, voucherNo: entry?.voucherNo ?? '', allocatedAmount: newAllocated.toFixed(6) };
+    });
+  }
+
+  /** 合同变更：登记变更金额并回写合同金额。 */
+  async addContractChange(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    contractId: string,
+    input: ContractChangeCreateInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.select().from(contract)
+        .where(and(eq(contract.tenantId, tenantId), legalEntityCond(contract.legalEntityId, legalEntityId), eq(contract.id, contractId)))
+        .for('update');
+      if (!row) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.contract.notFound') });
+      const changeAmount = new Decimal(input.changeAmount);
+      const nextAmount = new Decimal(row.amount).plus(changeAmount);
+      if (nextAmount.lt(0)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.contract.changeNegative') });
+      }
+      const [change] = await tx.insert(contractChange).values({
+        tenantId,
+        legalEntityId: row.legalEntityId ?? null,
+        contractId,
+        changeNo: input.changeNo,
+        changeDate: input.changeDate || null,
+        changeAmount: changeAmount.toFixed(6),
+        description: input.description || null,
+        createdBy: actorId,
+      }).returning();
+      const [updated] = await tx.update(contract).set({ amount: nextAmount.toFixed(6), updatedAt: new Date() })
+        .where(and(eq(contract.tenantId, tenantId), eq(contract.id, contractId))).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'contract.change.create',
+        resourceType: 'contract',
+        resourceId: contractId,
+        payload: { contractCode: row.contractCode, changeNo: input.changeNo, changeAmount: changeAmount.toFixed(6), newAmount: nextAmount.toFixed(6) },
+        ...meta,
+      });
+      return { change, contract: updated };
+    });
+  }
+
+  async listContractChanges(tenantId: string, contractId: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rows = await tx.select().from(contractChange)
+        .where(and(eq(contractChange.tenantId, tenantId), eq(contractChange.contractId, contractId), legalEntityCond(contractChange.legalEntityId, legalEntityId)))
+        .orderBy(desc(contractChange.createdAt));
+      return { items: rows };
+    });
+  }
+
+  /** 预算占用：不得超过预算总额，回写已用金额。 */
+  async occupyBudget(
+    tenantId: string,
+    actorId: string,
+    legalEntityId: string | null,
+    budgetId: string,
+    input: BudgetOccupationCreateInput,
+    meta: ExtendedRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.select().from(budget)
+        .where(and(eq(budget.tenantId, tenantId), legalEntityCond(budget.legalEntityId, legalEntityId), eq(budget.id, budgetId)))
+        .for('update');
+      if (!row) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.budget.notFound') });
+      const amount = new Decimal(input.amount);
+      const used = new Decimal(row.usedAmount);
+      if (used.plus(amount).gt(new Decimal(row.totalAmount))) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.budget.overLimit') });
+      }
+      const [occupation] = await tx.insert(budgetOccupation).values({
+        tenantId,
+        legalEntityId: row.legalEntityId ?? null,
+        budgetId,
+        amount: amount.toFixed(6),
+        description: input.description || null,
+        occurredDate: input.occurredDate || null,
+        createdBy: actorId,
+      }).returning();
+      const [updated] = await tx.update(budget).set({ usedAmount: used.plus(amount).toFixed(6), updatedAt: new Date() })
+        .where(and(eq(budget.tenantId, tenantId), eq(budget.id, budgetId))).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'budget.occupation.create',
+        resourceType: 'budget',
+        resourceId: budgetId,
+        payload: { budgetCode: row.budgetCode, amount: amount.toFixed(6), usedAmount: used.plus(amount).toFixed(6) },
+        ...meta,
+      });
+      return { occupation, budget: updated };
+    });
+  }
+
+  async listBudgetOccupations(tenantId: string, budgetId: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rows = await tx.select().from(budgetOccupation)
+        .where(and(eq(budgetOccupation.tenantId, tenantId), eq(budgetOccupation.budgetId, budgetId)))
+        .orderBy(desc(budgetOccupation.createdAt));
+      return { items: rows };
+    });
+  }
+
+  async releaseBudgetOccupation(tenantId: string, actorId: string, id: string, meta: ExtendedRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [occupation] = await tx.select().from(budgetOccupation)
+        .where(and(eq(budgetOccupation.tenantId, tenantId), eq(budgetOccupation.id, id)))
+        .for('update');
+      if (!occupation) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.budget.occupationNotFound') });
+      if (occupation.status === 'RELEASED') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.budget.occupationReleased') });
+      }
+      const [budgetRow] = await tx.select().from(budget).where(and(eq(budget.tenantId, tenantId), eq(budget.id, occupation.budgetId))).for('update');
+      if (!budgetRow) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.budget.notFound') });
+      const nextUsed = Decimal.max(0, new Decimal(budgetRow.usedAmount).minus(new Decimal(occupation.amount)));
+      await tx.update(budget).set({ usedAmount: nextUsed.toFixed(6), updatedAt: new Date() })
+        .where(and(eq(budget.tenantId, tenantId), eq(budget.id, occupation.budgetId)));
+      const [updated] = await tx.update(budgetOccupation).set({ status: 'RELEASED' })
+        .where(and(eq(budgetOccupation.tenantId, tenantId), eq(budgetOccupation.id, id))).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'budget.occupation.release',
+        resourceType: 'budget',
+        resourceId: occupation.budgetId,
+        payload: { occupationId: id, amount: occupation.amount },
+        ...meta,
+      });
+      return { occupation: updated, budget: { ...budgetRow, usedAmount: nextUsed.toFixed(6) } };
+    });
+  }
+
+  /** 项目成本结算：按类别汇总项目成本，对比预算给出差额。 */
+  async projectSettlement(tenantId: string, projectId: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.select().from(project)
+        .where(and(eq(project.tenantId, tenantId), legalEntityCond(project.legalEntityId, legalEntityId), eq(project.id, projectId)));
+      if (!row) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.project.notFound') });
+      const costs = await tx.select().from(projectCost)
+        .where(and(eq(projectCost.tenantId, tenantId), eq(projectCost.projectId, projectId)));
+      const categories = new Map<string, Decimal>();
+      let total = new Decimal(0);
+      for (const cost of costs) {
+        const amount = new Decimal(cost.amount ?? '0');
+        total = total.plus(amount);
+        categories.set(cost.category, (categories.get(cost.category) ?? new Decimal(0)).plus(amount));
+      }
+      const tasks = await tx.select({ status: projectTask.status }).from(projectTask)
+        .where(and(eq(projectTask.tenantId, tenantId), eq(projectTask.projectId, projectId)));
+      const budget = new Decimal(row.budgetAmount ?? '0');
+      return {
+        project: { id: row.id, projectCode: row.projectCode, projectName: row.projectName, status: row.status, budgetAmount: budget.toFixed(6) },
+        totalCost: total.toFixed(6),
+        remaining: budget.minus(total).toFixed(6),
+        overBudget: total.gt(budget),
+        categories: [...categories.entries()].map(([category, amount]) => ({ category, amount: amount.toFixed(6) })),
+        taskCount: tasks.length,
+        completedTaskCount: tasks.filter((task) => task.status === 'DONE').length,
       };
     });
   }
@@ -1333,7 +2030,8 @@ export class ExtendedService {
       // 本次结转 = 累计应分摊 − 已分摊；未完工部分留在生产成本（在产品）。
       const totalCost = new Decimal(order.materialCost ?? '0')
         .plus(new Decimal(order.laborCost ?? '0'))
-        .plus(new Decimal(order.overheadCost ?? '0'));
+        .plus(new Decimal(order.overheadCost ?? '0'))
+        .plus(new Decimal(order.reworkCost ?? '0'));
       const planned = new Decimal(order.quantity);
       const completedBefore = new Decimal(order.completedQty ?? '0');
       const completed = new Decimal(qty);
@@ -1354,8 +2052,18 @@ export class ExtendedService {
       if (closing) cumulativeCost = totalCost;
       let completedCost = cumulativeCost.minus(allocatedBefore);
       if (completedCost.lt(0)) completedCost = new Decimal(0);
+      const outputRows = await tx.select().from(productionOutput)
+        .where(and(eq(productionOutput.tenantId, tenantId), eq(productionOutput.productionOrderId, id)));
+      if (outputRows.length > 0 && !closing) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.production.outputsOnlyOnClosing') });
+      }
+      const outputCost = outputRows.reduce((sum, row) => sum.plus(new Decimal(row.allocatedCost ?? '0')), new Decimal(0));
+      if (outputCost.gt(completedCost)) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.production.outputsCostExceeds') });
+      }
+      const mainCompletedCost = completedCost.minus(outputCost);
       const unitCost = completed.gt(0)
-        ? completedCost.div(completed).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
+        ? mainCompletedCost.div(completed).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
         : new Decimal(0);
       await this.inventory.postMovementInTx(
         tx,
@@ -1377,6 +2085,31 @@ export class ExtendedService {
         },
         meta,
       );
+      for (const output of outputRows) {
+        if (!output.materialId) continue;
+        const outputQty = new Decimal(output.quantity);
+        const outputUnitCost = outputQty.gt(0)
+          ? new Decimal(output.allocatedCost).div(outputQty).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
+          : new Decimal(0);
+        await this.inventory.postMovementInTx(
+          tx,
+          tenantId,
+          actorId,
+          {
+            warehouseId: order.warehouseId,
+            materialId: output.materialId,
+            direction: 'IN',
+            quantity: outputQty.toFixed(6),
+            unitCost: outputUnitCost.toFixed(6),
+            businessType: 'PRODUCTION_IN',
+            businessDate,
+            sourceType: 'PRODUCTION_COMPLETE',
+            sourceId: order.id,
+            remark: `联产品/副产品入库 ${output.productName}`,
+          },
+          meta,
+        );
+      }
       if (completedCost.gt(0)) {
         await postAutoJournal(tx, tenantId, order.legalEntityId ?? null, {
           voucherDate: businessDate,
@@ -1423,6 +2156,8 @@ export class ExtendedService {
           completedCost: completedCost.toFixed(6),
           cumulativeCost: cumulativeCost.toFixed(6),
           unitCost: unitCost.toFixed(6),
+          reworkCost: new Decimal(order.reworkCost ?? '0').toFixed(6),
+          outputCost: outputCost.toFixed(6),
           closed: closing,
         },
         ...meta,
@@ -1430,6 +2165,12 @@ export class ExtendedService {
       return {
         order: updated,
         completedCost: completedCost.toFixed(6),
+        mainCompletedCost: mainCompletedCost.toFixed(6),
+        outputCost: outputCost.toFixed(6),
+        outputs: outputRows.map((row) => ({
+          id: row.id, outputType: row.outputType, productName: row.productName,
+          quantity: row.quantity, allocatedCost: row.allocatedCost,
+        })),
         unitCost: unitCost.toFixed(6),
         cumulativeQty: cumulativeQty.toFixed(6),
         cumulativeCost: cumulativeCost.toFixed(6),

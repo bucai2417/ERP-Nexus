@@ -68,9 +68,7 @@ function BarChart({
                 className={`nx-bars-bar${v === 0 ? ' muted' : ''}`}
                 style={{
                   height: `${pct}%`,
-                  ...(tone === 'violet' && v > 0
-                    ? { background: 'linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%)' }
-                    : {}),
+                  ...(tone === 'violet' && v > 0 ? { background: '#0f766e' } : {}),
                 }}
               />
               <span className="nx-bars-label">{t('reports.monthLabel', { n: Number(m.slice(5)) })}</span>
@@ -90,14 +88,14 @@ function StatusDistribution({ metric }: { metric: OrderMetricData }) {
   const other = Math.max(metric.count - metric.drafts - metric.pending - metric.approved, 0);
   const segments = [
     { label: t('reports.seg.draft'), count: metric.drafts, color: '#CBD5E1' },
-    { label: t('reports.seg.pending'), count: metric.pending, color: '#818CF8' },
+    { label: t('reports.seg.pending'), count: metric.pending, color: '#60A5FA' },
     { label: t('reports.seg.approved'), count: metric.approved, color: '#34D399' },
     { label: t('reports.seg.other'), count: other, color: '#FCA5A5' },
   ];
   const total = Math.max(metric.count, 1);
   return (
     <div>
-      <div style={{ display: 'flex', height: 12, borderRadius: 999, overflow: 'hidden', background: '#F1F5F9' }}>
+      <div style={{ display: 'flex', height: 12, borderRadius: 999, overflow: 'hidden', background: '#F1F2F4' }}>
         {segments.map((seg) =>
           seg.count > 0 ? (
             <div
@@ -175,7 +173,7 @@ export function ReportsPage() {
         <div className="nx-stat">
           <div className="nx-stat-top">
             <span className="nx-stat-label">{t('reports.stat.salesCount')}</span>
-            <span className="nx-stat-icon" style={{ background: '#EEF2FF', color: '#4F46E5' }}>¥</span>
+            <span className="nx-stat-icon" style={{ background: '#EFF4FF', color: '#2563EB' }}>¥</span>
           </div>
           <div className="nx-stat-value">{salesData ? salesData.count : '—'}</div>
           <div className="nx-stat-sub">
@@ -185,7 +183,7 @@ export function ReportsPage() {
         <div className="nx-stat">
           <div className="nx-stat-top">
             <span className="nx-stat-label">{t('reports.stat.salesAmount', { month: salesData?.month ?? t('reports.thisMonth') })}</span>
-            <span className="nx-stat-icon" style={{ background: '#E7F7EE', color: '#16A34A' }}>↑</span>
+            <span className="nx-stat-icon" style={{ background: '#ECFDF5', color: '#059669' }}>↑</span>
           </div>
           <div className="nx-stat-value">
             {decimalText(salesMonth.toFixed(2))}
@@ -196,7 +194,7 @@ export function ReportsPage() {
         <div className="nx-stat">
           <div className="nx-stat-top">
             <span className="nx-stat-label">{t('reports.stat.purchaseCount')}</span>
-            <span className="nx-stat-icon" style={{ background: '#F1EBFF', color: '#7C3AED' }}>⇄</span>
+            <span className="nx-stat-icon" style={{ background: '#F3F4F6', color: '#475569' }}>⇄</span>
           </div>
           <div className="nx-stat-value">{purchaseData ? purchaseData.count : '—'}</div>
           <div className="nx-stat-sub">
@@ -206,7 +204,7 @@ export function ReportsPage() {
         <div className="nx-stat">
           <div className="nx-stat-top">
             <span className="nx-stat-label">{t('reports.stat.purchaseAmount', { month: purchaseData?.month ?? t('reports.thisMonth') })}</span>
-            <span className="nx-stat-icon" style={{ background: '#FFF6E6', color: '#D97706' }}>↓</span>
+            <span className="nx-stat-icon" style={{ background: '#FFFBEB', color: '#D97706' }}>↓</span>
           </div>
           <div className="nx-stat-value">
             {decimalText(purchaseMonth.toFixed(2))}
@@ -216,12 +214,12 @@ export function ReportsPage() {
         </div>
       </div>
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[14, 14]}>
         <Col xs={24} lg={12}>
           <Card
             size="small"
             title={<span style={{ fontWeight: 600 }}>{t('reports.salesTrend')}</span>}
-            extra={<Tag color="geekblue" bordered={false}>{t('reports.exclTax')}</Tag>}
+            extra={<Tag bordered={false}>{t('reports.exclTax')}</Tag>}
           >
             {salesData ? <BarChart metric={salesData} tone="indigo" /> : <Empty description={t('reports.noSalesPermission')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
@@ -230,7 +228,7 @@ export function ReportsPage() {
           <Card
             size="small"
             title={<span style={{ fontWeight: 600 }}>{t('reports.purchaseTrend')}</span>}
-            extra={<Tag color="purple" bordered={false}>{t('reports.exclTax')}</Tag>}
+            extra={<Tag bordered={false}>{t('reports.exclTax')}</Tag>}
           >
             {purchaseData ? <BarChart metric={purchaseData} tone="violet" /> : <Empty description={t('reports.noPurchasePermission')} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           </Card>
@@ -288,7 +286,7 @@ export function ReportsPage() {
                   </Col>
                   <Col span={8}>
                     <Text type="secondary">{t(tax.data.credit !== '0.000000' ? 'reports.tax.credit' : 'reports.tax.payable')}</Text>
-                    <div className="num" style={{ fontSize: 20, fontWeight: 600, color: '#4F46E5' }}>
+                    <div className="num" style={{ fontSize: 20, fontWeight: 600, color: '#2563EB' }}>
                       {decimalText(tax.data.credit !== '0.000000' ? tax.data.credit : tax.data.payable)}
                     </div>
                   </Col>

@@ -140,7 +140,7 @@ function BriefingPointList({
   const navigate = useNavigate();
   return (
     <div className={`nx-briefing-col ${variant}`} style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12, fontWeight: 650, color: '#475569', marginBottom: 8 }}>{title}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 8 }}>{title}</div>
       {points.length === 0 ? (
         <div style={{ fontSize: 12, color: '#94A3B8', padding: '6px 0' }}>{empty}</div>
       ) : (
@@ -151,7 +151,7 @@ function BriefingPointList({
             style={{
               padding: '6px 4px',
               cursor: 'pointer',
-              borderBottom: '1px solid rgba(226, 232, 240, 0.7)',
+              borderBottom: '1px solid #EEF0F3',
               borderRadius: 6,
             }}
             title={p.detail}
@@ -174,15 +174,15 @@ function BriefingCard({ data }: { data: BriefingData }) {
   const { t } = useI18n();
   const fmt = (v: string) => decimalText(Number(v).toFixed(2));
   const tone = (rate: string | null) => (rate === null ? '#94A3B8' : Number(rate) >= 0 ? '#15803D' : '#B91C1C');
-  const pointColor = (p: BriefingPoint) => ({ CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#4F46E5' })[p.severity];
+  const pointColor = (p: BriefingPoint) => ({ CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#2563EB' })[p.severity];
   return (
     <Card
       size="small"
       className="nx-briefing-card"
-      style={{ marginTop: 16 }}
+      style={{ marginBottom: 14 }}
       title={
-        <span style={{ fontWeight: 650, color: '#0F172A' }}>
-          <ThunderboltOutlined style={{ color: '#4F46E5', marginRight: 7 }} />
+        <span style={{ fontWeight: 600, color: '#0F172A' }}>
+          <ThunderboltOutlined style={{ color: '#2563EB', marginRight: 7 }} />
           {t('dashboard.briefing.title', { period: data.period })}
         </span>
       }
@@ -193,7 +193,7 @@ function BriefingCard({ data }: { data: BriefingData }) {
           <Col xs={12} md={6} key={m.label}>
             <div className="nx-briefing-metric">
               <div style={{ fontSize: 12, color: '#64748B' }}>{m.label}</div>
-              <div className="num" style={{ fontSize: 20, fontWeight: 750, color: '#0F172A', marginTop: 3 }}>
+              <div className="num" style={{ fontSize: 20, fontWeight: 650, color: '#0F172A', marginTop: 3 }}>
                 {fmt(m.current)} <span style={{ fontSize: 12, fontWeight: 450, color: '#94A3B8' }}>{m.unit}</span>
               </div>
               <div className="num" style={{ fontSize: 12, color: tone(m.changeRate), marginTop: 3, fontWeight: 500 }}>
@@ -213,7 +213,7 @@ function BriefingCard({ data }: { data: BriefingData }) {
           <BriefingPointList title={t('dashboard.briefing.risks')} variant="is-risk" points={data.risks} empty={t('dashboard.briefing.noRisks')} colorOf={pointColor} />
         </Col>
         <Col xs={24} md={8}>
-     <BriefingPointList title={t('dashboard.briefing.todos')} variant="is-action" points={data.todos} empty={t('dashboard.briefing.noTodos')} colorOf={() => '#4F46E5'} />
+     <BriefingPointList title={t('dashboard.briefing.todos')} variant="is-action" points={data.todos} empty={t('dashboard.briefing.noTodos')} colorOf={() => '#2563EB'} />
         </Col>
       </Row>
     </Card>
@@ -279,30 +279,30 @@ export function Dashboard() {
   const salesMonth = sales ? monthSum(sales.amounts, sales.month) : null;
   const lowStockCount = inventory.data?.lowStockCount ?? 0;
   const alertItems = alerts.data?.items ?? [];
-  const severityColor: Record<string, string> = { CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#4F46E5' };
+  const severityColor: Record<string, string> = { CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#2563EB' };
 
   const quickTiles = [
     ...(canSales
-      ? [{ label: t('dashboard.quick.sales'), sub: t('dashboard.quick.salesSub'), path: '/sales/orders', icon: <ShoppingCartOutlined />, bg: '#EEF2FF', color: '#4F46E5' }]
+      ? [{ label: t('dashboard.quick.sales'), sub: t('dashboard.quick.salesSub'), path: '/sales/orders', icon: <ShoppingCartOutlined /> }]
       : []),
     ...(canPurchase
-      ? [{ label: t('dashboard.quick.purchase'), sub: t('dashboard.quick.purchaseSub'), path: '/purchase/orders', icon: <InboxOutlined />, bg: '#ECFEFF', color: '#0891B2' }]
+      ? [{ label: t('dashboard.quick.purchase'), sub: t('dashboard.quick.purchaseSub'), path: '/purchase/orders', icon: <InboxOutlined /> }]
       : []),
     ...(canInventory
-      ? [{ label: t('dashboard.quick.inventory'), sub: t('dashboard.quick.inventorySub'), path: '/inventory', icon: <InboxOutlined />, bg: '#ECFDF5', color: '#059669' }]
+      ? [{ label: t('dashboard.quick.inventory'), sub: t('dashboard.quick.inventorySub'), path: '/inventory', icon: <InboxOutlined /> }]
       : []),
     ...(canFinanceAny
-      ? [{ label: t('dashboard.quick.finance'), sub: t('dashboard.quick.financeSub'), path: '/finance', icon: <DollarOutlined />, bg: '#F5F3FF', color: '#7C3AED' }]
+      ? [{ label: t('dashboard.quick.finance'), sub: t('dashboard.quick.financeSub'), path: '/finance', icon: <DollarOutlined /> }]
       : []),
-    { label: t('dashboard.quick.workflow'), sub: t('dashboard.quick.workflowSub'), path: '/workflow', icon: <AuditOutlined />, bg: '#FFFBEB', color: '#D97706' },
+    { label: t('dashboard.quick.workflow'), sub: t('dashboard.quick.workflowSub'), path: '/workflow', icon: <AuditOutlined /> },
     ...(canMasterdata
-      ? [{ label: t('dashboard.quick.masterdata'), sub: t('dashboard.quick.masterdataSub'), path: '/masterdata', icon: <ProfileOutlined />, bg: '#F0F9FF', color: '#0284C7' }]
+      ? [{ label: t('dashboard.quick.masterdata'), sub: t('dashboard.quick.masterdataSub'), path: '/masterdata', icon: <ProfileOutlined /> }]
       : []),
     ...(canReports
-      ? [{ label: t('dashboard.quick.bi'), sub: t('dashboard.quick.biSub'), path: '/bi', icon: <LineChartOutlined />, bg: '#EEF2FF', color: '#4338CA' }]
+      ? [{ label: t('dashboard.quick.bi'), sub: t('dashboard.quick.biSub'), path: '/bi', icon: <LineChartOutlined /> }]
       : []),
     ...(canAlerts
-      ? [{ label: t('dashboard.quick.alerts'), sub: t('dashboard.quick.alertsSub'), path: '/alerts', icon: <WarningOutlined />, bg: '#FEF2F2', color: '#DC2626' }]
+      ? [{ label: t('dashboard.quick.alerts'), sub: t('dashboard.quick.alertsSub'), path: '/alerts', icon: <WarningOutlined /> }]
       : []),
   ].slice(0, 8);
 
@@ -334,7 +334,7 @@ export function Dashboard() {
         </div>
         <div className="nx-hero-chips">
           <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/workflow')}>
-            <span style={{ width: 6, height: 6, borderRadius: 999, background: '#4F46E5' }} />
+            <span style={{ width: 6, height: 6, borderRadius: 999, background: '#2563EB' }} />
             {t('dashboard.chip.pending')} <strong className="num">{summary.data?.pendingTaskCount ?? 0}</strong> {t('dashboard.chip.pendingUnit')}
           </span>
           {canAlerts && (
@@ -344,7 +344,7 @@ export function Dashboard() {
                   width: 6,
                   height: 6,
                   borderRadius: 999,
-                  background: (alerts.data?.counts.critical ?? 0) > 0 ? '#DC2626' : '#10B981',
+                  background: (alerts.data?.counts.critical ?? 0) > 0 ? '#DC2626' : '#059669',
                 }}
               />
               {t('dashboard.chip.alerts')} <strong className="num">{alerts.data?.total ?? 0}</strong> {t('dashboard.chip.alertsUnit')}
@@ -352,7 +352,7 @@ export function Dashboard() {
           )}
           {canFinance && finance.data && (
             <span className="nx-hero-chip" style={{ cursor: 'pointer' }} onClick={() => navigate('/finance')}>
-              <span style={{ width: 6, height: 6, borderRadius: 999, background: '#06B6D4' }} />
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: '#0F766E' }} />
               {t('dashboard.chip.collectionRate')} <strong className="num">{finance.data.collectionRate}%</strong>
             </span>
           )}
@@ -363,7 +363,7 @@ export function Dashboard() {
         {canReports && (
           <StatCard
             icon={<RiseOutlined />}
-            tint={{ background: '#EEF2FF', color: '#4F46E5' }}
+            tint={{ background: '#EFF4FF', color: '#2563EB' }}
             label={t('dashboard.stat.sales')}
             value={salesMonth === null ? '—' : decimalText(salesMonth.toFixed(2))}
             suffix="CNY"
@@ -381,7 +381,7 @@ export function Dashboard() {
         )}
         <StatCard
           icon={<AuditOutlined />}
-          tint={{ background: '#F5F3FF', color: '#7C3AED' }}
+          tint={{ background: '#EFF4FF', color: '#1D4ED8' }}
           label={t('dashboard.stat.pending')}
           value={summary.data?.pendingTaskCount ?? '—'}
           sub={t('dashboard.stat.pendingSub')}
@@ -398,15 +398,13 @@ export function Dashboard() {
       </div>
 
       {quickTiles.length > 0 && (
-        <Card size="small" style={{ marginBottom: 16 }} title={<span style={{ fontWeight: 650 }}>{t('dashboard.quick.title')}</span>}>
+        <Card size="small" style={{ marginBottom: 14 }} title={<span style={{ fontWeight: 600 }}>{t('dashboard.quick.title')}</span>}>
           <div className="nx-quick-grid">
             {quickTiles.map((item) => (
               <div key={item.path} className="nx-quick-tile" onClick={() => navigate(item.path)}>
-                <span className="nx-quick-icon" style={{ background: item.bg, color: item.color }}>
-                  {item.icon}
-                </span>
+                <span className="nx-quick-icon">{item.icon}</span>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 650, color: '#0F172A' }}>{item.label}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0F172A' }}>{item.label}</div>
                   <div style={{ fontSize: 12, color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {item.sub}
                   </div>
@@ -420,12 +418,12 @@ export function Dashboard() {
 
       {briefing.data && briefing.data.metrics.length > 0 && <BriefingCard data={briefing.data} />}
 
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+      <Row gutter={[14, 14]} style={{ marginTop: 14 }}>
         {canReports && (
         <Col xs={24} lg={16}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 650 }}>{t('dashboard.salesTrend')}</span>}
+            title={<span style={{ fontWeight: 600 }}>{t('dashboard.salesTrend')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/reports')}>
                 {t('dashboard.briefing.viewReports')}
@@ -440,7 +438,7 @@ export function Dashboard() {
           <Card
             size="small"
             style={{ height: '100%' }}
-            title={<span style={{ fontWeight: 650 }}>{t('dashboard.myApprovals')}</span>}
+            title={<span style={{ fontWeight: 600 }}>{t('dashboard.myApprovals')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/workflow')}>
                 {t('common.viewAll')}
@@ -456,9 +454,9 @@ export function Dashboard() {
                     onClick={() => navigate('/workflow')}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: 999, background: '#6366F1', flexShrink: 0 }} />
+                      <span style={{ width: 7, height: 7, borderRadius: 999, background: '#2563EB', flexShrink: 0 }} />
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 550, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {task.instance.title}
                         </div>
                         <div style={{ fontSize: 12, color: '#94A3B8' }}>
@@ -466,7 +464,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </div>
-                    <Tag style={{ margin: 0, border: 'none', background: '#EEF2FF', color: '#4338CA' }}>{t('dashboard.myApprovals.pending')}</Tag>
+                    <Tag style={{ margin: 0, border: 'none', background: '#EFF4FF', color: '#1D4ED8' }}>{t('dashboard.myApprovals.pending')}</Tag>
                   </div>
                 ))}
                 <div style={{ fontSize: 12, marginTop: 8, paddingLeft: 10 }}>
@@ -483,13 +481,13 @@ export function Dashboard() {
       </Row>
 
       {(canSales || canAlerts) && (
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+      <Row gutter={[14, 14]} style={{ marginTop: 14 }}>
         {canSales && (
         <Col xs={24} lg={canSales && canAlerts ? 16 : 24}>
           <Card
             size="small"
             className="nx-table"
-            title={<span style={{ fontWeight: 650 }}>{t('dashboard.recentOrders')}</span>}
+            title={<span style={{ fontWeight: 600 }}>{t('dashboard.recentOrders')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/sales/orders')}>
                 {t('common.viewAll')}
@@ -531,7 +529,7 @@ export function Dashboard() {
         <Col xs={24} lg={canSales ? 8 : 24}>
           <Card
             size="small"
-            title={<span style={{ fontWeight: 650 }}>{t('dashboard.riskAlerts')}</span>}
+            title={<span style={{ fontWeight: 600 }}>{t('dashboard.riskAlerts')}</span>}
             extra={
               <a className="nx-link" onClick={() => navigate('/alerts')}>
                 {t('common.viewAll')}
@@ -548,13 +546,13 @@ export function Dashboard() {
                     onClick={() => navigate(a.link)}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 550, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span
                           style={{
                             width: 7,
                             height: 7,
                             borderRadius: 999,
-                            background: severityColor[a.severity] ?? '#4F46E5',
+                            background: severityColor[a.severity] ?? '#2563EB',
                             flexShrink: 0,
                           }}
                         />
@@ -589,7 +587,7 @@ export function Dashboard() {
               </div>
             ) : (
               <div style={{ textAlign: 'center', padding: '22px 0', color: '#64748B' }}>
-                <CheckCircleOutlined style={{ fontSize: 26, color: '#16A34A' }} />
+                <CheckCircleOutlined style={{ fontSize: 26, color: '#059669' }} />
                 <div style={{ marginTop: 8, fontSize: 13 }}>{t('dashboard.riskAlerts.healthy')}</div>
                 <div style={{ marginTop: 4, fontSize: 12, color: '#94A3B8' }}>
                   {t('dashboard.riskAlerts.currentStock')}

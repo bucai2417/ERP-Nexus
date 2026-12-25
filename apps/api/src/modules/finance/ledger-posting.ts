@@ -19,7 +19,9 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '1602': { name: '累计折旧', type: 'ASSET' },
   '1601': { name: '固定资产', type: 'ASSET' },
   '1603': { name: '固定资产清理', type: 'ASSET' },
+  '1604': { name: '固定资产减值准备', type: 'ASSET' },
   '5001': { name: '生产成本', type: 'ASSET' },
+  '5101': { name: '制造费用', type: 'EXPENSE' },
   '2202': { name: '应付账款', type: 'LIABILITY' },
   '2211': { name: '应付职工薪酬', type: 'LIABILITY' },
   '2221': { name: '应交税费', type: 'LIABILITY' },
@@ -29,6 +31,7 @@ export const DEFAULT_ACCOUNTS: Record<string, { name: string; type: string }> = 
   '6001': { name: '主营业务收入', type: 'REVENUE' },
   '6301': { name: '营业外收入', type: 'REVENUE' },
   '6602': { name: '管理费用', type: 'EXPENSE' },
+  '6701': { name: '资产减值损失', type: 'EXPENSE' },
   '6711': { name: '营业外支出', type: 'EXPENSE' },
 };
 
@@ -53,6 +56,10 @@ export const QUALITY_INSPECTION_SOURCE = 'QUALITY_INSPECTION';
 export const PAYROLL_PAYABLE_CODE = '2211';
 export const OTHER_PAYABLE_CODE = '2241';
 export const PRODUCTION_COST_SOURCE = 'PRODUCTION_COST';
+export const ASSET_IMPAIRMENT_LOSS_CODE = '6701';
+export const ASSET_IMPAIRMENT_PROVISION_CODE = '1604';
+export const MANUFACTURING_OVERHEAD_CODE = '5101';
+export const ASSET_IMPAIRMENT_SOURCE = 'ASSET_IMPAIRMENT';
 
 export async function ensureDefaultAccounts(tx: Database, tenantId: string, legalEntityId: string | null = null) {
   const bookId = legalEntityId ?? null;

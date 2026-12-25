@@ -55,14 +55,14 @@ export function PortalPublicPage() {
 
   if (overview.isLoading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8FC' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F6F8' }}>
         <Spin size="large" />
       </div>
     );
   }
   if (overview.isError || !overview.data) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F8FC' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F6F8' }}>
         <Result status="404" title={t('portalPublic.invalidTitle')} subTitle={t('portalPublic.invalidSub')} />
       </div>
     );
@@ -71,14 +71,14 @@ export function PortalPublicPage() {
   const isSupplier = data.partyType === 'SUPPLIER';
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F6F8FC', padding: '32px 16px' }}>
+    <div style={{ minHeight: '100vh', background: '#F5F6F8', padding: '32px 16px' }}>
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <span className="nx-brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>
             N
           </span>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16, color: '#0F172A' }}>{t('portalPublic.brand')}</div>
+            <div style={{ fontWeight: 600, fontSize: 16, color: '#0F172A' }}>{t('portalPublic.brand')}</div>
             <Text type="secondary" style={{ fontSize: 12 }}>
               {t(isSupplier ? 'portalPublic.supplierTagline' : 'portalPublic.customerTagline')}
             </Text>
@@ -184,7 +184,7 @@ export function PortalPublicPage() {
         <Card size="small" title={t('portalPublic.recordsTitle')} style={{ marginTop: 16 }}>
           {data.records.length ? (
             data.records.map((r) => (
-              <div key={r.id} style={{ padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
+              <div key={r.id} style={{ padding: '8px 0', borderBottom: '1px solid #F1F2F4' }}>
                 <Space wrap>
                   <Tag bordered={false}>{RECORD_CODES.has(r.action) ? t('portalPublic.record.' + r.action) : r.action}</Tag>
                   {r.orderNo && <Text strong>{r.orderNo}</Text>}

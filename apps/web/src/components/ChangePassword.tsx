@@ -96,8 +96,7 @@ export function ChangePassword({ required = false, onClose }: { required?: boole
       style={{
         minHeight: '100vh',
         padding: 24,
-        background:
-          'radial-gradient(circle at 12% 0%, rgba(79,70,229,0.08), transparent 38%), radial-gradient(circle at 88% 8%, rgba(6,182,212,0.08), transparent 36%), #F6F8FC',
+        background: '#F5F6F8',
         display: 'grid',
         placeItems: 'center',
       }}
@@ -108,14 +107,14 @@ export function ChangePassword({ required = false, onClose }: { required?: boole
           maxWidth: 480,
           background: '#fff',
           padding: '28px 30px 26px',
-          borderRadius: 20,
-          border: '1px solid #E8EEF6',
-          boxShadow: '0 24px 60px -18px rgba(15,23,42,0.18), 0 10px 26px -10px rgba(79,70,229,0.12)',
+          borderRadius: 12,
+          border: '1px solid #E5E7EB',
+          boxShadow: '0 8px 24px rgba(16, 24, 40, 0.08)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <span className="nx-brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>N</span>
-          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: '#0F172A', letterSpacing: -0.3 }}>
+          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 650, color: '#0F172A', letterSpacing: -0.3 }}>
             {t('password.title')}
           </h2>
         </div>

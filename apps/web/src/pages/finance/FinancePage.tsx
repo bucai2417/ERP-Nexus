@@ -45,6 +45,7 @@ import { useI18n } from '../../i18n';
 import { InvoiceTab, JournalTab, TrialBalanceTab } from './LedgerPanels';
 import { AccountingPeriodsTab } from './AccountingPeriodsTab';
 import { FinancialStatementsTab } from './FinancialStatementsTab';
+import { ConsolidationTab } from './ConsolidationTab';
 
 const { Title, Text } = Typography;
 
@@ -251,7 +252,8 @@ export function FinancePage() {
   const canLedger = has(PERMISSIONS.FINANCE_LEDGER_VIEW);
   const canInvoice = has(PERMISSIONS.FINANCE_INVOICE_VIEW);
   const canPeriod = has(PERMISSIONS.FINANCE_PERIOD_VIEW);
-  const canView = canPayment || canLedger || canInvoice || canPeriod;
+  const canConsolidation = has(PERMISSIONS.FINANCE_CONSOLIDATION_VIEW);
+  const canView = canPayment || canLedger || canInvoice || canPeriod || canConsolidation;
   const canManage = has(PERMISSIONS.FINANCE_PAYMENT_MANAGE);
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -276,6 +278,7 @@ export function FinancePage() {
       : []),
     ...(canInvoice ? [{ key: 'invoices', label: t('finance.tab.invoices') }] : []),
     ...(canPeriod ? [{ key: 'periods', label: t('finance.tab.periods') }] : []),
+    ...(canConsolidation ? [{ key: 'consolidation', label: t('finance.tab.consolidation') }] : []),
   ];
   const activeTab = tabItems.some((item) => item.key === tabParam) ? tabParam! : (tabItems[0]?.key ?? 'receivables');
   const [page, setPage] = useState(1);
@@ -383,7 +386,7 @@ export function FinancePage() {
       <div className="nx-metrics">
         <FinanceStat
           icon={<WalletOutlined />}
-          tint={{ background: '#EEF2FF', color: '#4F46E5' }}
+          tint={{ background: '#EFF4FF', color: '#2563EB' }}
           label={t('finance.stat.receivable')}
           value={s ? decimalText(s.receivableTotal) : '—'}
           currency="CNY"
@@ -391,7 +394,7 @@ export function FinancePage() {
         />
         <FinanceStat
           icon={<ClockCircleOutlined />}
-          tint={{ background: '#FFF6E6', color: '#D97706' }}
+          tint={{ background: '#FFFBEB', color: '#D97706' }}
           label={t('finance.stat.receivableOutstanding')}
           value={s ? decimalText(s.receivableOutstanding) : '—'}
           currency="CNY"
@@ -399,7 +402,7 @@ export function FinancePage() {
         />
         <FinanceStat
           icon={<AccountBookOutlined />}
-          tint={{ background: '#F1EBFF', color: '#7C3AED' }}
+          tint={{ background: '#EFF4FF', color: '#1D4ED8' }}
           label={t('finance.stat.payable')}
           value={s ? decimalText(s.payableTotal) : '—'}
           currency="CNY"
@@ -407,7 +410,7 @@ export function FinancePage() {
         />
         <FinanceStat
           icon={<ArrowDownOutlined />}
-          tint={{ background: '#E7F7EE', color: '#16A34A' }}
+          tint={{ background: '#ECFDF5', color: '#059669' }}
           label={t('finance.stat.payableOutstanding')}
           value={s ? decimalText(s.payableOutstanding) : '—'}
           currency="CNY"
@@ -558,6 +561,8 @@ export function FinancePage() {
           <FinancialStatementsTab />
         ) : activeTab === 'periods' ? (
           <AccountingPeriodsTab />
+        ) : activeTab === 'consolidation' ? (
+          <ConsolidationTab />
         ) : (
           <InvoiceTab />
         )}

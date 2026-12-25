@@ -8,7 +8,7 @@ import { journalSequenceScope, legalEntityCond } from '../../common/books';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation, parseOrThrow } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { accountingPeriod, journalEntry, journalLine, ledgerAccount, periodClosing, yearClosing } from '../../db/schema';
+import { accountingPeriod, journalEntry, journalLine, ledgerAccount, legalEntity, periodClosing, yearClosing } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -168,6 +168,17 @@ export class LedgerService {
       if (accounts.length !== ids.length) {
         throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-entry-contains-an-account-that-does-not-ex') });
       }
+      const counterpartyLegalEntityId = input.counterpartyLegalEntityId ?? null;
+      if (counterpartyLegalEntityId) {
+        if (counterpartyLegalEntityId === bookId) {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.consolidation.counterpartySelf') });
+        }
+        const [counterparty] = await tx.select({ id: legalEntity.id, status: legalEntity.status }).from(legalEntity)
+          .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, counterpartyLegalEntityId)));
+        if (!counterparty || counterparty.status !== 'ACTIVE') {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.consolidation.counterpartyInvalid') });
+        }
+      }
       const voucherNo = await nextDocumentNo(tx, tenantId, journalSequenceScope(bookId), 'JE');
       const [entry] = await tx
         .insert(journalEntry)
@@ -180,6 +191,7 @@ export class LedgerService {
           sourceType: 'MANUAL',
           sourceId: actorId,
           status: 'DRAFT',
+          counterpartyLegalEntityId,
           totalDebit: totalDebit.toFixed(6),
           totalCredit: totalCredit.toFixed(6),
           createdBy: actorId,
@@ -202,7 +214,7 @@ export class LedgerService {
         action: 'finance.journal.create',
         resourceType: 'journal_entry',
         resourceId: entry.id,
-        payload: { totalDebit: totalDebit.toFixed(6), lines: lines.length, status: 'DRAFT', legalEntityId: bookId },
+        payload: { totalDebit: totalDebit.toFixed(6), lines: lines.length, status: 'DRAFT', legalEntityId: bookId, counterpartyLegalEntityId },
         ...meta,
       });
       return this.getJournalEntryInTx(tx, tenantId, entry.id, bookId);
@@ -1027,6 +1039,10 @@ export class LedgerService {
       .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.reversalOfId, id)));
     const [original] = entry.reversalOfId ? await tx.select({ id: journalEntry.id, voucherNo: journalEntry.voucherNo }).from(journalEntry)
       .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entry.reversalOfId))) : [];
-    return { ...entry, lines, reversal: reversal ?? null, original: original ?? null };
+    const [counterparty] = entry.counterpartyLegalEntityId ? await tx.select({
+      id: legalEntity.id, entityCode: legalEntity.entityCode, entityName: legalEntity.entityName,
+    }).from(legalEntity)
+      .where(and(eq(legalEntity.tenantId, tenantId), eq(legalEntity.id, entry.counterpartyLegalEntityId))) : [];
+    return { ...entry, lines, reversal: reversal ?? null, original: original ?? null, counterparty: counterparty ?? null };
   }
 }

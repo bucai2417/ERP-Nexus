@@ -1,6 +1,6 @@
 import { pgTable, index, uniqueIndex, varchar, uuid, timestamp, numeric, integer, date, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
-import { tenant } from './tenant';
+import { tenant, legalEntity } from './tenant';
 
 export const ledgerAccount = pgTable(
   'ledger_account',
@@ -59,6 +59,7 @@ export const journalEntry = pgTable(
     reversedBy: uuid('reversed_by'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     reviewedBy: uuid('reviewed_by'),
+    counterpartyLegalEntityId: uuid('counterparty_legal_entity_id').references(() => legalEntity.id),
     totalDebit: numeric('total_debit', { precision: 20, scale: 6 }).notNull().default('0'),
     totalCredit: numeric('total_credit', { precision: 20, scale: 6 }).notNull().default('0'),
     createdBy: uuid('created_by'),
@@ -121,4 +122,21 @@ export const periodClosing = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('uk_period_closing').on(t.tenantId, t.legalEntityId, t.period)],
+);
+
+// 跨法人合并抵销分录：按科目编码在合并汇总层面调整，不写入任何单一账套的凭证。
+export const consolidationElimination = pgTable(
+  'consolidation_elimination',
+  {
+    id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    period: varchar('period', { length: 7 }).notNull(),
+    description: varchar('description', { length: 300 }).notNull(),
+    debitAccountCode: varchar('debit_account_code', { length: 20 }).notNull(),
+    creditAccountCode: varchar('credit_account_code', { length: 20 }).notNull(),
+    amount: numeric('amount', { precision: 20, scale: 6 }).notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_consolidation_elimination_period').on(t.tenantId, t.period)],
 );

@@ -656,6 +656,7 @@ export const journalEntryCreateSchema = z.object({
   voucherDate: z.string().date(),
   description: z.string().trim().min(1).max(300),
   lines: z.array(journalLineInputSchema).min(2).max(200),
+  counterpartyLegalEntityId: z.string().uuid().nullable().optional(),
 });
 export type JournalEntryCreateInput = z.infer<typeof journalEntryCreateSchema>;
 
@@ -671,12 +672,80 @@ export const journalReverseSchema = z.object({
 }).strict();
 export type JournalReverseInput = z.infer<typeof journalReverseSchema>;
 
+export const consolidationEliminationCreateSchema = z.object({
+  period: accountingPeriodSchema,
+  description: z.string().trim().min(1, '请填写抵销说明').max(300),
+  debitAccountCode: z.string().trim().min(1, '请填写借方科目编码').max(20),
+  creditAccountCode: z.string().trim().min(1, '请填写贷方科目编码').max(20),
+  amount: decimalString.refine((v) => Number(v) > 0, '金额必须大于 0'),
+}).strict().refine((v) => v.debitAccountCode !== v.creditAccountCode, {
+  path: ['creditAccountCode'],
+  message: '借贷科目不能相同',
+});
+export type ConsolidationEliminationCreateInput = z.infer<typeof consolidationEliminationCreateSchema>;
+
 export const assetDisposalSchema = z.object({
   disposalDate: z.string().date(),
   disposalAmount: decimalString.default('0'),
   reason: z.string().trim().min(1, '请填写处置原因').max(500),
 }).strict();
 export type AssetDisposalInput = z.infer<typeof assetDisposalSchema>;
+
+export const assetImpairmentSchema = z.object({
+  impairmentDate: z.string().date(),
+  amount: decimalString.refine((v) => Number(v) > 0, '减值金额必须大于 0'),
+  reason: z.string().trim().min(1, '请填写减值原因').max(500),
+}).strict();
+export type AssetImpairmentInput = z.infer<typeof assetImpairmentSchema>;
+
+export const productionOutputInputSchema = z.object({
+  outputType: z.enum(['CO_PRODUCT', 'BY_PRODUCT']),
+  productName: z.string().trim().min(1).max(200),
+  materialId: z.string().uuid().optional().or(z.literal('')),
+  quantity: quantityInput,
+  allocatedCost: decimalString.default('0'),
+});
+export const productionOutputsSchema = z.object({ outputs: z.array(productionOutputInputSchema).max(50) }).strict();
+export type ProductionOutputsInput = z.infer<typeof productionOutputsSchema>;
+
+export const manufacturingOverheadCreateSchema = z.object({
+  period: accountingPeriodSchema,
+  description: z.string().trim().min(1).max(300),
+  amount: decimalString.refine((v) => Number(v) > 0, '金额必须大于 0'),
+}).strict();
+export type ManufacturingOverheadCreateInput = z.infer<typeof manufacturingOverheadCreateSchema>;
+
+export const manufacturingOverheadAllocateSchema = z.object({
+  allocations: z.array(z.object({
+    productionOrderId: z.string().uuid(),
+    amount: decimalString.refine((v) => Number(v) > 0, '分摊金额必须大于 0'),
+  })).min(1).max(200),
+  businessDate: z.string().date().optional().or(z.literal('')),
+}).strict();
+export type ManufacturingOverheadAllocateInput = z.infer<typeof manufacturingOverheadAllocateSchema>;
+
+export const productionReworkSchema = z.object({
+  quantity: quantityInput,
+  reason: z.string().trim().min(1).max(500),
+  cost: decimalString.default('0'),
+  businessDate: z.string().date().optional().or(z.literal('')),
+}).strict();
+export type ProductionReworkInput = z.infer<typeof productionReworkSchema>;
+
+export const contractChangeCreateSchema = z.object({
+  changeNo: z.string().trim().min(1).max(50),
+  changeDate: z.string().date().optional().or(z.literal('')),
+  changeAmount: z.string().regex(/^-?\d{1,14}(\.\d{1,6})?$/, '请输入最多 14 位整数和 6 位小数的金额'),
+  description: z.string().trim().max(500).optional().or(z.literal('')),
+}).strict();
+export type ContractChangeCreateInput = z.infer<typeof contractChangeCreateSchema>;
+
+export const budgetOccupationCreateSchema = z.object({
+  amount: decimalString.refine((v) => Number(v) > 0, '占用金额必须大于 0'),
+  description: z.string().trim().max(500).optional().or(z.literal('')),
+  occurredDate: z.string().date().optional().or(z.literal('')),
+}).strict();
+export type BudgetOccupationCreateInput = z.infer<typeof budgetOccupationCreateSchema>;
 
 export const ledgerAccountCreateSchema = z.object({
   accountCode: z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9.-]+$/, '科目编码格式不正确'),

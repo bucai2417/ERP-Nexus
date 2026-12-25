@@ -25,7 +25,7 @@ interface Option {
 interface UiField {
   name: string;
   label: string;
-  kind?: 'text' | 'textarea' | 'decimal' | 'int' | 'date' | 'select' | 'material' | 'warehouse' | 'bom';
+  kind?: 'text' | 'textarea' | 'decimal' | 'int' | 'date' | 'select' | 'material' | 'warehouse' | 'bom' | 'project';
   required?: boolean;
   options?: Option[];
   defaultValue?: string;
@@ -264,6 +264,167 @@ const buildConfigs = (t: Translate): Record<string, UiConfig> => ({
       { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
     ],
   },
+  'attendance-records': {
+    title: t('ext.attendance-records'), subtitle: t('ext.attendance-records-sub'), entity: 'attendance-records', permission: 'hr',
+    fields: [
+      { name: 'employeeNo', label: t('ext.employee-no'), required: true },
+      { name: 'employeeName', label: t('ext.name') },
+      { name: 'workDate', label: t('ext.work-date'), kind: 'date', required: true },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'PRESENT', options: o([['PRESENT', t('ext.att-present'), 'success'], ['ABSENT', t('ext.att-absent'), 'danger'], ['LEAVE', t('ext.att-leave'), 'warning'], ['LATE', t('ext.att-late'), 'warning']]) },
+      { name: 'workHours', label: t('ext.work-hours'), kind: 'decimal', defaultValue: '8' },
+      { name: 'overtimeHours', label: t('ext.overtime-hours'), kind: 'decimal' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'payroll-records': {
+    title: t('ext.payroll-records'), subtitle: t('ext.payroll-records-sub'), entity: 'payroll-records', permission: 'hr',
+    fields: [
+      { name: 'employeeNo', label: t('ext.employee-no'), required: true },
+      { name: 'employeeName', label: t('ext.name') },
+      { name: 'period', label: t('ext.period'), required: true },
+      { name: 'baseSalary', label: t('ext.base-salary'), kind: 'decimal' },
+      { name: 'allowance', label: t('ext.allowance'), kind: 'decimal' },
+      { name: 'overtimePay', label: t('ext.overtime-pay'), kind: 'decimal' },
+      { name: 'deduction', label: t('ext.deduction'), kind: 'decimal' },
+      { name: 'socialInsurance', label: t('ext.social-insurance'), kind: 'decimal' },
+      { name: 'tax', label: t('ext.tax'), kind: 'decimal' },
+      { name: 'netPay', label: t('ext.net-pay'), kind: 'decimal' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'DRAFT', options: o([['DRAFT', t('ext.payroll-draft'), 'neutral'], ['PAID', t('ext.payroll-paid'), 'success']]) },
+      { name: 'paidDate', label: t('ext.paid-date'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'performance-reviews': {
+    title: t('ext.performance-reviews'), subtitle: t('ext.performance-reviews-sub'), entity: 'performance-reviews', permission: 'hr',
+    fields: [
+      { name: 'employeeNo', label: t('ext.employee-no'), required: true },
+      { name: 'employeeName', label: t('ext.name') },
+      { name: 'period', label: t('ext.period'), required: true },
+      { name: 'score', label: t('ext.score'), kind: 'int' },
+      { name: 'grade', label: t('ext.grade') },
+      { name: 'reviewerName', label: t('ext.reviewer-name') },
+      { name: 'reviewDate', label: t('ext.review-date'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'recruitment-requests': {
+    title: t('ext.recruitment-requests'), subtitle: t('ext.recruitment-requests-sub'), entity: 'recruitment-requests', permission: 'hr',
+    fields: [
+      { name: 'requestNo', label: t('ext.request-no'), required: true },
+      { name: 'position', label: t('ext.position'), required: true },
+      { name: 'department', label: t('ext.department') },
+      { name: 'headcount', label: t('ext.headcount'), kind: 'int', defaultValue: '1' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'OPEN', options: o([['OPEN', t('ext.recruitment-open'), 'success'], ['CLOSED', t('ext.recruitment-closed'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'recruitment-candidates': {
+    title: t('ext.recruitment-candidates'), subtitle: t('ext.recruitment-candidates-sub'), entity: 'recruitment-candidates', permission: 'hr',
+    fields: [
+      { name: 'candidateName', label: t('ext.candidate-name'), required: true },
+      { name: 'position', label: t('ext.position') },
+      { name: 'phone', label: t('ext.phone') },
+      { name: 'stage', label: t('ext.stage'), kind: 'select', defaultValue: 'APPLIED', options: o([['APPLIED', t('ext.stage-applied'), 'neutral'], ['INTERVIEW', t('ext.stage-interview'), 'info'], ['OFFERED', t('ext.stage-offered'), 'warning'], ['HIRED', t('ext.stage-hired'), 'success'], ['REJECTED', t('ext.stage-rejected'), 'danger']]) },
+      { name: 'interviewDate', label: t('ext.interview-date'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'retail-members': {
+    title: t('ext.retail-members'), subtitle: t('ext.retail-members-sub'), entity: 'retail-members', permission: 'retail',
+    fields: [
+      { name: 'memberNo', label: t('ext.member-no'), required: true },
+      { name: 'memberName', label: t('ext.member-name'), required: true },
+      { name: 'phone', label: t('ext.phone') },
+      { name: 'level', label: t('ext.level'), kind: 'select', defaultValue: 'NORMAL', options: o([['NORMAL', t('ext.level-normal'), 'neutral'], ['SILVER', t('ext.level-silver'), 'info'], ['GOLD', t('ext.level-gold'), 'warning']]) },
+      { name: 'points', label: t('ext.points'), kind: 'int' },
+      { name: 'totalSpent', label: t('ext.total-spent'), kind: 'decimal' },
+      { name: 'joinDate', label: t('ext.join-date'), kind: 'date' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', t('ext.active'), 'success'], ['DISABLED', t('ext.disabled'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'pos-orders': {
+    title: t('ext.pos-orders'), subtitle: t('ext.pos-orders-sub'), entity: 'pos-orders', permission: 'retail',
+    fields: [
+      { name: 'orderNo', label: t('ext.order-no'), required: true },
+      { name: 'storeName', label: t('ext.store-name') },
+      { name: 'memberName', label: t('ext.member-name') },
+      { name: 'amount', label: t('ext.order-amount'), kind: 'decimal' },
+      { name: 'paymentMethod', label: t('ext.payment-method'), kind: 'select', defaultValue: 'CASH', options: o([['CASH', t('ext.pay-cash'), 'neutral'], ['WECHAT', t('ext.pay-wechat'), 'success'], ['ALIPAY', t('ext.pay-alipay'), 'info'], ['CARD', t('ext.pay-card'), 'info']]) },
+      { name: 'orderDate', label: t('ext.order-date'), kind: 'date' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'COMPLETED', options: o([['COMPLETED', t('ext.completed'), 'success'], ['REFUNDED', t('ext.refunded'), 'danger']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'retail-daily-closings': {
+    title: t('ext.retail-daily-closings'), subtitle: t('ext.retail-daily-closings-sub'), entity: 'retail-daily-closings', permission: 'retail',
+    fields: [
+      { name: 'storeName', label: t('ext.store-name'), required: true },
+      { name: 'closeDate', label: t('ext.close-date'), kind: 'date', required: true },
+      { name: 'totalSales', label: t('ext.total-sales'), kind: 'decimal' },
+      { name: 'totalRefund', label: t('ext.total-refund'), kind: 'decimal' },
+      { name: 'cashTotal', label: t('ext.cash-total'), kind: 'decimal' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'OPEN', options: o([['OPEN', t('ext.closing-open'), 'warning'], ['CLOSED', t('ext.closing-closed'), 'success']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'project-tasks': {
+    title: t('ext.project-tasks'), subtitle: t('ext.project-tasks-sub'), entity: 'project-tasks', permission: 'project',
+    fields: [
+      { name: 'projectId', label: t('ext.project'), kind: 'project', required: true },
+      { name: 'taskName', label: t('ext.task-name'), required: true },
+      { name: 'assignee', label: t('ext.assignee') },
+      { name: 'startDate', label: t('ext.start-date'), kind: 'date' },
+      { name: 'dueDate', label: t('ext.due-date'), kind: 'date' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'TODO', options: o([['TODO', t('ext.task-todo'), 'neutral'], ['IN_PROGRESS', t('ext.task-in-progress'), 'info'], ['DONE', t('ext.task-done'), 'success']]) },
+      { name: 'progress', label: t('ext.progress'), kind: 'int' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'project-costs': {
+    title: t('ext.project-costs'), subtitle: t('ext.project-costs-sub'), entity: 'project-costs', permission: 'project',
+    fields: [
+      { name: 'projectId', label: t('ext.project'), kind: 'project', required: true },
+      { name: 'category', label: t('ext.cost-category'), kind: 'select', defaultValue: 'OTHER', options: o([['LABOR', t('ext.cost-labor'), 'info'], ['MATERIAL', t('ext.cost-material'), 'warning'], ['EXPENSE', t('ext.cost-expense'), 'neutral'], ['OTHER', t('ext.cost-other'), 'neutral']]) },
+      { name: 'amount', label: t('ext.amount'), kind: 'decimal' },
+      { name: 'costDate', label: t('ext.cost-date'), kind: 'date' },
+      { name: 'description', label: t('ext.description') },
+    ],
+  },
+  'saas-plans': {
+    title: t('ext.saas-plans'), subtitle: t('ext.saas-plans-sub'), entity: 'saas-plans', permission: 'saas',
+    fields: [
+      { name: 'planCode', label: t('ext.plan-code'), required: true },
+      { name: 'planName', label: t('ext.plan-name'), required: true },
+      { name: 'monthlyPrice', label: t('ext.monthly-price'), kind: 'decimal' },
+      { name: 'userLimit', label: t('ext.user-limit'), kind: 'int' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'ACTIVE', options: o([['ACTIVE', t('ext.plan-active'), 'success'], ['ARCHIVED', t('ext.plan-archived'), 'neutral']]) },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'saas-bills': {
+    title: t('ext.saas-bills'), subtitle: t('ext.saas-bills-sub'), entity: 'saas-bills', permission: 'saas',
+    fields: [
+      { name: 'billNo', label: t('ext.bill-no'), required: true },
+      { name: 'customerName', label: t('ext.customer-name') },
+      { name: 'period', label: t('ext.period'), required: true },
+      { name: 'amount', label: t('ext.amount'), kind: 'decimal' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'UNPAID', options: o([['UNPAID', t('ext.bill-unpaid'), 'warning'], ['PAID', t('ext.bill-paid'), 'success']]) },
+      { name: 'dueDate', label: t('ext.due-date'), kind: 'date' },
+      { name: 'remark', label: t('ext.remark'), kind: 'textarea', hideInTable: true },
+    ],
+  },
+  'industry-plugins': {
+    title: t('ext.industry-plugins'), subtitle: t('ext.industry-plugins-sub'), entity: 'industry-plugins', permission: 'plugin',
+    fields: [
+      { name: 'pluginCode', label: t('ext.plugin-code'), required: true },
+      { name: 'pluginName', label: t('ext.plugin-name'), required: true },
+      { name: 'category', label: t('ext.category') },
+      { name: 'version', label: t('ext.version'), defaultValue: '1.0.0' },
+      { name: 'status', label: t('ext.status'), kind: 'select', defaultValue: 'AVAILABLE', options: o([['AVAILABLE', t('ext.plugin-available'), 'info'], ['ENABLED', t('ext.plugin-enabled'), 'success'], ['DISABLED', t('ext.plugin-disabled'), 'neutral']]) },
+      { name: 'description', label: t('ext.description'), kind: 'textarea', hideInTable: true },
+    ],
+  },
 });
 
 function decimalText(value: string) {
@@ -334,6 +495,7 @@ function RecordModal({
   const needsMaterials = formFields.some((f) => f.kind === 'material');
   const needsWarehouses = formFields.some((f) => f.kind === 'warehouse');
   const needsBoms = formFields.some((f) => f.kind === 'bom');
+  const needsProjects = formFields.some((f) => f.kind === 'project');
   const materialsQ = useQuery({
     queryKey: ['extended', 'options', 'materials'],
     queryFn: () => masterdataApi.materials({ page: 1, size: 100 }),
@@ -348,6 +510,11 @@ function RecordModal({
     queryKey: ['extended', 'options', 'boms'],
     queryFn: () => extendedApi.list('boms', { page: 1, size: 100 }),
     enabled: needsBoms,
+  });
+  const projectsQ = useQuery({
+    queryKey: ['extended', 'options', 'projects'],
+    queryFn: () => extendedApi.list('projects', { page: 1, size: 100 }),
+    enabled: needsProjects,
   });
   const save = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
@@ -410,6 +577,10 @@ function RecordModal({
         .filter((b) => b.status === 'ACTIVE')
         .map((b) => ({ value: String(b.bomCode ?? ''), label: `${String(b.bomCode ?? '')} · ${String(b.productName ?? '')}` }));
     }
+    if (f.kind === 'project') {
+      return (projectsQ.data?.items ?? [])
+        .map((p) => ({ value: String(p.id ?? ''), label: `${String(p.projectCode ?? '')} · ${String(p.projectName ?? '')}` }));
+    }
     return undefined;
   };
 
@@ -417,6 +588,7 @@ function RecordModal({
     if (f.kind === 'material') return materialsQ.isLoading;
     if (f.kind === 'warehouse') return warehousesQ.isLoading;
     if (f.kind === 'bom') return bomsQ.isLoading;
+    if (f.kind === 'project') return projectsQ.isLoading;
     return false;
   };
 
@@ -440,7 +612,7 @@ function RecordModal({
   const disposedInspection = config.entity === 'inspections' && Boolean(editing?.postedAt);
 
   const inputNode = (f: UiField, disabled = false) => {
-    if (f.kind === 'select' || f.kind === 'material' || f.kind === 'warehouse' || f.kind === 'bom') {
+    if (f.kind === 'select' || f.kind === 'material' || f.kind === 'warehouse' || f.kind === 'bom' || f.kind === 'project') {
       return (
         <Select
           disabled={disabled}
@@ -632,6 +804,416 @@ function DisposalModal({ asset, onClose }: { asset: Record<string, unknown>; onC
           <Input.TextArea maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Form.Item>
       </Form>
+    </Modal>
+  );
+}
+
+function AssetImpairmentModal({ asset, onClose }: { asset: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [impairmentDate, setImpairmentDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const impair = useMutation({
+    mutationFn: () => extendedApi.impairAsset(String(asset.id), { impairmentDate, amount: amount.trim(), reason: reason.trim() }),
+    onSuccess: async (result) => {
+      message.success(t('ext.impairDone', { no: result.voucherNo }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'assets'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.impairFailed')),
+  });
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(impairmentDate)
+    && /^\d{1,14}(\.\d{1,6})?$/.test(amount.trim()) && Number(amount) > 0
+    && reason.trim().length > 0;
+  return (
+    <Modal
+      open
+      title={t('ext.impairTitle', { code: String(asset.assetCode ?? '') })}
+      onCancel={onClose}
+      destroyOnHidden
+      okText={t('ext.impairOk')}
+      cancelText={t('common.back')}
+      okButtonProps={{ loading: impair.isPending, disabled: !valid }}
+      onOk={() => impair.mutate()}
+    >
+      <Alert type="warning" showIcon message={t('ext.impairHint')} style={{ marginBottom: 12 }} />
+      <Form layout="vertical">
+        <Form.Item label={t('ext.impairDate')} required>
+          <Input type="date" value={impairmentDate} onChange={(e) => setImpairmentDate(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.impairAmount')} required>
+          <Input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Form.Item>
+        <Form.Item label={t('ext.impairReason')} required>
+          <Input.TextArea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+interface OutputDraft {
+  key: string;
+  outputType: 'CO_PRODUCT' | 'BY_PRODUCT';
+  productName: string;
+  materialId?: string;
+  quantity: string;
+  allocatedCost: string;
+}
+
+function ProductionOutputsModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const orderId = String(order.id);
+  const [rows, setRows] = useState<OutputDraft[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const outputsQ = useQuery({
+    queryKey: ['extended', 'production-orders', orderId, 'outputs'],
+    queryFn: () => extendedApi.productionOutputs(orderId),
+  });
+  const materialsQ = useQuery({
+    queryKey: ['extended', 'options', 'materials'],
+    queryFn: () => masterdataApi.materials({ page: 1, size: 100 }),
+  });
+  useEffect(() => {
+    if (outputsQ.data && !hydrated) {
+      setRows(outputsQ.data.items.map((item) => ({
+        key: String(item.id),
+        outputType: (item.outputType === 'BY_PRODUCT' ? 'BY_PRODUCT' : 'CO_PRODUCT') as 'CO_PRODUCT' | 'BY_PRODUCT',
+        productName: String(item.productName ?? ''),
+        materialId: item.materialId ? String(item.materialId) : undefined,
+        quantity: String(item.quantity ?? '0'),
+        allocatedCost: String(item.allocatedCost ?? '0'),
+      })));
+      setHydrated(true);
+    }
+  }, [outputsQ.data, hydrated]);
+  const materialOptions = (materialsQ.data?.items ?? [])
+    .filter((m) => m.status === 'ACTIVE' && m.materialType !== 'SERVICE')
+    .map((m) => ({ value: m.id, label: `${m.materialCode} · ${m.materialName}` }));
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = rows.map((row) => ({
+        outputType: row.outputType,
+        productName: row.productName.trim(),
+        materialId: row.materialId || undefined,
+        quantity: row.quantity.trim(),
+        allocatedCost: row.allocatedCost.trim() || '0',
+      }));
+      if (payload.some((row) => !row.productName)) throw new Error(t('ext.outputsFailed'));
+      if (payload.some((row) => !/^\d{1,14}(\.\d{1,6})?$/.test(row.quantity) || !/[1-9]/.test(row.quantity))) {
+        throw new Error(t('ext.outputsFailed'));
+      }
+      return extendedApi.replaceProductionOutputs(orderId, payload);
+    },
+    onSuccess: async (res) => {
+      message.success(t('ext.outputsSaved', { n: res.outputs.length }));
+      await qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] });
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('ext.outputsFailed')),
+  });
+  return (
+    <Modal
+      open
+      title={t('ext.outputsTitle', { no: String(order.productionNo ?? '') })}
+      width={900}
+      onCancel={onClose}
+      destroyOnHidden
+      footer={[
+        <Button key="cancel" onClick={onClose}>{t('common.close')}</Button>,
+        <Button key="add" icon={<PlusOutlined />} onClick={() => setRows((prev) => [...prev, {
+          key: `new-${Date.now()}-${prev.length}`, outputType: 'CO_PRODUCT', productName: '', quantity: '1', allocatedCost: '0',
+        }])}>{t('ext.outputsAdd')}</Button>,
+        <Button key="save" type="primary" loading={save.isPending} disabled={!hydrated} onClick={() => save.mutate()}>{t('common.save')}</Button>,
+      ]}
+    >
+      <Alert type="info" showIcon message={t('ext.outputsHint')} style={{ marginBottom: 12 }} />
+      {outputsQ.isError && <Alert type="error" showIcon message={t('ext.outputsFailed')} style={{ marginBottom: 12 }} />}
+      <Table<OutputDraft>
+        size="small"
+        rowKey="key"
+        loading={outputsQ.isLoading || !hydrated}
+        dataSource={rows}
+        pagination={false}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.outputsEmpty')} /> }}
+        columns={[
+          {
+            title: t('ext.outputType'), width: 120,
+            render: (_: unknown, row: OutputDraft) => (
+              <Select
+                style={{ width: '100%' }}
+                value={row.outputType}
+                options={[{ value: 'CO_PRODUCT', label: t('ext.outputType-co') }, { value: 'BY_PRODUCT', label: t('ext.outputType-by') }]}
+                onChange={(value) => setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, outputType: value } : item)))}
+              />
+            ),
+          },
+          {
+            title: t('ext.outputName'),
+            render: (_: unknown, row: OutputDraft) => (
+              <Input value={row.productName} maxLength={200} onChange={(e) => setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, productName: e.target.value } : item)))} />
+            ),
+          },
+          {
+            title: t('ext.outputMaterial'), width: 260,
+            render: (_: unknown, row: OutputDraft) => (
+              <Select
+                style={{ width: '100%' }} allowClear showSearch optionFilterProp="label"
+                value={row.materialId} options={materialOptions}
+                onChange={(value) => setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, materialId: value } : item)))}
+              />
+            ),
+          },
+          {
+            title: t('ext.outputQuantity'), width: 130,
+            render: (_: unknown, row: OutputDraft) => (
+              <Input className="num" inputMode="decimal" value={row.quantity} onChange={(e) => setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, quantity: e.target.value } : item)))} />
+            ),
+          },
+          {
+            title: t('ext.allocatedCost'), width: 130,
+            render: (_: unknown, row: OutputDraft) => (
+              <Input className="num" inputMode="decimal" value={row.allocatedCost} onChange={(e) => setRows((prev) => prev.map((item) => (item.key === row.key ? { ...item, allocatedCost: e.target.value } : item)))} />
+            ),
+          },
+          {
+            title: t('common.actions'), width: 50,
+            render: (_: unknown, row: OutputDraft) => (
+              <Button size="small" type="link" danger icon={<DeleteOutlined />} onClick={() => setRows((prev) => prev.filter((item) => item.key !== row.key))} />
+            ),
+          },
+        ]}
+      />
+    </Modal>
+  );
+}
+
+function ProductionReworkModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [quantity, setQuantity] = useState('1');
+  const [reason, setReason] = useState('');
+  const [cost, setCost] = useState('0');
+  const [businessDate, setBusinessDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const rework = useMutation({
+    mutationFn: () => extendedApi.recordProductionRework(String(order.id), { quantity: quantity.trim(), reason: reason.trim(), cost: cost.trim() || '0', businessDate }),
+    onSuccess: async (result) => {
+      message.success(t('ext.reworkSaved', { cost: result.reworkCost }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.reworkFailed')),
+  });
+  const valid = /^\d{1,14}(\.\d{1,6})?$/.test(quantity.trim()) && reason.trim().length > 0 && /^\d{1,14}(\.\d{1,6})?$/.test(cost.trim() || '0');
+  return (
+    <Modal
+      open title={t('ext.reworkTitle', { no: String(order.productionNo ?? '') })} onCancel={onClose} destroyOnHidden
+      okText={t('common.save')} cancelText={t('common.back')}
+      okButtonProps={{ loading: rework.isPending, disabled: !valid }} onOk={() => rework.mutate()}
+    >
+      <Form layout="vertical">
+        <Form.Item label={t('ext.reworkQuantity')} required><Input className="num" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Form.Item>
+        <Form.Item label={t('ext.reworkReason')} required><Input.TextArea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Form.Item>
+        <Form.Item label={t('ext.reworkCost')}><Input className="num" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} /></Form.Item>
+        <Form.Item label={t('ext.reworkDate')}><Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} /></Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+function CostVarianceModal({ order, onClose }: { order: Record<string, unknown>; onClose: () => void }) {
+  const { t } = useI18n();
+  const q = useQuery({
+    queryKey: ['extended', 'production-orders', String(order.id), 'variance'],
+    queryFn: () => extendedApi.productionCostVariance(String(order.id)),
+  });
+  const data = q.data;
+  return (
+    <Modal open title={t('ext.varianceTitle', { no: String(order.productionNo ?? '') })} footer={null} onCancel={onClose} destroyOnHidden width={760}>
+      {q.isError && <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : t('ext.loadFailed')} />}
+      {data && (
+        <Table<{ k: string; label: string; value: string }>
+          size="small"
+          rowKey="k"
+          pagination={false}
+          dataSource={[
+            { k: 'standard', label: t('ext.varianceStandard'), value: data.standardMaterialCost },
+            { k: 'actual', label: t('ext.varianceActual'), value: data.actualMaterialCost },
+            { k: 'variance', label: t('ext.varianceDiff'), value: data.materialVariance },
+            { k: 'labor', label: t('ext.varianceLabor'), value: data.laborCost },
+            { k: 'overhead', label: t('ext.varianceOverhead'), value: data.overheadCost },
+            { k: 'rework', label: t('ext.varianceRework'), value: data.reworkCost },
+            { k: 'total', label: t('ext.varianceTotal'), value: data.totalActualCost },
+            { k: 'completed', label: t('ext.varianceCompleted'), value: data.completedCost },
+            { k: 'unit', label: t('ext.varianceUnit'), value: data.unitCost },
+          ]}
+          columns={[
+            { title: t('statement.column.item'), dataIndex: 'label' },
+            { title: t('statement.column.amount'), dataIndex: 'value', align: 'right', className: 'num', render: decimalText },
+            { title: '', width: 90, render: (_: unknown, row: { k: string }) => (row.k === 'variance'
+              ? <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[data.unfavorable ? 'danger' : 'success'] }}>{data.unfavorable ? t('ext.varianceUnfavorable') : t('ext.varianceFavorable')}</Tag>
+              : null) },
+          ]}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function ContractChangeModal({ contract, onClose }: { contract: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const contractId = String(contract.id);
+  const [changeNo, setChangeNo] = useState('');
+  const [changeDate, setChangeDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [changeAmount, setChangeAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const changesQ = useQuery({ queryKey: ['extended', 'contracts', contractId, 'changes'], queryFn: () => extendedApi.contractChanges(contractId) });
+  const add = useMutation({
+    mutationFn: () => extendedApi.addContractChange(contractId, { changeNo: changeNo.trim(), changeDate, changeAmount: changeAmount.trim(), description: description.trim() || undefined }),
+    onSuccess: async (res) => {
+      message.success(t('ext.contractChangeSaved', { amount: String((res.contract as Record<string, unknown>).amount ?? '') }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'contracts'] }),
+        qc.invalidateQueries({ queryKey: ['extended', 'contracts', contractId, 'changes'] }),
+      ]);
+      setChangeNo(''); setChangeAmount(''); setDescription('');
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.contractChangeFailed')),
+  });
+  const valid = changeNo.trim().length > 0 && /^-?\d{1,14}(\.\d{1,6})?$/.test(changeAmount.trim());
+  return (
+    <Modal open title={t('ext.contractChangeTitle', { code: String(contract.contractCode ?? '') })} width={800} onCancel={onClose} destroyOnHidden footer={null}>
+      <div style={{ marginBottom: 8 }}>{t('ext.contractNewAmount')}: <b className="num">{decimalText(String(contract.amount ?? '0'))}</b></div>
+      <Space wrap style={{ marginBottom: 8 }}>
+        <Input placeholder={t('ext.contractChangeNo')} value={changeNo} onChange={(e) => setChangeNo(e.target.value)} style={{ width: 140 }} />
+        <Input type="date" value={changeDate} onChange={(e) => setChangeDate(e.target.value)} style={{ width: 150 }} />
+        <Input placeholder={t('ext.contractChangeAmount')} className="num" value={changeAmount} onChange={(e) => setChangeAmount(e.target.value)} style={{ width: 150 }} />
+        <Input placeholder={t('ext.contractChangeDesc')} value={description} onChange={(e) => setDescription(e.target.value)} style={{ width: 220 }} />
+        <Button type="primary" disabled={!valid} loading={add.isPending} onClick={() => add.mutate()}>{t('common.save')}</Button>
+      </Space>
+      <Table
+        size="small" rowKey="id" loading={changesQ.isFetching} pagination={false}
+        dataSource={changesQ.data?.items ?? []}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.contractChangeEmpty')} /> }}
+        columns={[
+          { title: t('ext.contractChangeNo'), dataIndex: 'changeNo' },
+          { title: t('ext.contractChangeDate'), dataIndex: 'changeDate', width: 110 },
+          { title: t('ext.contractChangeAmount'), dataIndex: 'changeAmount', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.contractChangeDesc'), dataIndex: 'description', ellipsis: true },
+        ]}
+      />
+    </Modal>
+  );
+}
+
+function BudgetOccupyModal({ budget, onClose }: { budget: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const budgetId = String(budget.id);
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [occurredDate, setOccurredDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const listQ = useQuery({ queryKey: ['extended', 'budgets', budgetId, 'occupations'], queryFn: () => extendedApi.budgetOccupations(budgetId) });
+  const occupy = useMutation({
+    mutationFn: () => extendedApi.occupyBudget(budgetId, { amount: amount.trim(), description: description.trim() || undefined, occurredDate }),
+    onSuccess: async () => {
+      message.success(t('ext.budgetOccupySaved'));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'budgets'] }),
+        qc.invalidateQueries({ queryKey: ['extended', 'budgets', budgetId, 'occupations'] }),
+      ]);
+      setAmount(''); setDescription('');
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.budgetOccupyFailed')),
+  });
+  const release = useMutation({
+    mutationFn: (id: string) => extendedApi.releaseBudgetOccupation(id),
+    onSuccess: async () => {
+      message.success(t('ext.budgetOccupySaved'));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'budgets'] }),
+        qc.invalidateQueries({ queryKey: ['extended', 'budgets', budgetId, 'occupations'] }),
+      ]);
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.budgetOccupyFailed')),
+  });
+  const valid = /^\d{1,14}(\.\d{1,6})?$/.test(amount.trim()) && Number(amount) > 0;
+  return (
+    <Modal open title={t('ext.budgetOccupyTitle', { code: String(budget.budgetCode ?? '') })} width={820} onCancel={onClose} destroyOnHidden footer={null}>
+      <div style={{ marginBottom: 8 }}>
+        {t('ext.budgetRemaining')}: <b className="num">{decimalText(String(Number(budget.totalAmount ?? 0) - Number(budget.usedAmount ?? 0)))}</b>
+      </div>
+      <Space wrap style={{ marginBottom: 8 }}>
+        <Input placeholder={t('ext.budgetOccupyAmount')} className="num" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: 150 }} />
+        <Input placeholder={t('ext.budgetOccupyDesc')} value={description} onChange={(e) => setDescription(e.target.value)} style={{ width: 220 }} />
+        <Input type="date" value={occurredDate} onChange={(e) => setOccurredDate(e.target.value)} style={{ width: 150 }} />
+        <Button type="primary" disabled={!valid} loading={occupy.isPending} onClick={() => occupy.mutate()}>{t('ext.budgetOccupyOk')}</Button>
+      </Space>
+      <Table
+        size="small" rowKey="id" loading={listQ.isFetching} pagination={false}
+        dataSource={listQ.data?.items ?? []}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('common.empty')} /> }}
+        columns={[
+          { title: t('ext.budgetOccupyAmount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+          { title: t('ext.budgetOccupyDesc'), dataIndex: 'description', ellipsis: true },
+          { title: t('ext.budgetOccupyDate'), dataIndex: 'occurredDate', width: 110 },
+          { title: t('ext.status'), dataIndex: 'status', width: 100 },
+          {
+            title: t('common.actions'), width: 80,
+            render: (_: unknown, row: Record<string, unknown>) => row.status === 'OCCUPIED' ? (
+              <Button size="small" type="link" loading={release.isPending} onClick={() => release.mutate(String(row.id))}>{t('common.delete')}</Button>
+            ) : null,
+          },
+        ]}
+      />
+    </Modal>
+  );
+}
+
+function ProjectSettlementModal({ project, onClose }: { project: Record<string, unknown>; onClose: () => void }) {
+  const { t } = useI18n();
+  const q = useQuery({
+    queryKey: ['extended', 'projects', String(project.id), 'settlement'],
+    queryFn: () => extendedApi.projectSettlement(String(project.id)),
+  });
+  const data = q.data;
+  return (
+    <Modal open title={t('ext.projectSettlementTitle', { name: String(project.projectName ?? '') })} footer={null} onCancel={onClose} destroyOnHidden width={720}>
+      {q.isError && <Alert type="error" showIcon message={q.error instanceof ApiError ? q.error.message : t('ext.loadFailed')} />}
+      {data && (
+        <>
+          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 12 }}>
+            <span>{t('ext.projectBudget')}: <b className="num">{decimalText(data.project.budgetAmount)}</b></span>
+            <span>{t('ext.projectTotalCost')}: <b className="num">{decimalText(data.totalCost)}</b></span>
+            <span>{t('ext.projectRemaining')}: <b className="num">{decimalText(data.remaining)}</b></span>
+            <span>{t('ext.projectTasks')}: {data.taskCount} / {t('ext.projectTasksDone')}: {data.completedTaskCount}</span>
+            {data.overBudget && <Tag color="red">{t('ext.projectOverBudget')}</Tag>}
+          </div>
+          <Table
+            size="small" rowKey="category" pagination={false}
+            dataSource={data.categories}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ext.projectCostEmpty')} /> }}
+            columns={[
+              { title: t('ext.cost-category'), dataIndex: 'category' },
+              { title: t('ext.amount'), dataIndex: 'amount', align: 'right', className: 'num', render: decimalText },
+            ]}
+          />
+        </>
+      )}
     </Modal>
   );
 }
@@ -1283,7 +1865,7 @@ function InspectionDisposeModal({ inspection, onClose }: { inspection: Record<st
           <dt>{t('ext.inspection-dispose.rejected')}</dt>
           <dd className="num">{decimalText(rejectedQty)}</dd>
           <dt>{t('ext.inspection-dispose.stockIn')}</dt>
-          <dd className="num" style={{ color: '#4338ca', fontWeight: 700 }}>{decimalText(stockInQty)}</dd>
+          <dd className="num" style={{ color: '#1d4ed8', fontWeight: 600 }}>{decimalText(stockInQty)}</dd>
         </dl>
       </div>
       <div className="nx-modal-section">
@@ -1359,6 +1941,13 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const [disposeRow, setDisposeRow] = useState<Record<string, unknown> | null>(null);
   const [costRow, setCostRow] = useState<Record<string, unknown> | null>(null);
   const [inspectionRow, setInspectionRow] = useState<Record<string, unknown> | null>(null);
+  const [impairRow, setImpairRow] = useState<Record<string, unknown> | null>(null);
+  const [outputsRow, setOutputsRow] = useState<Record<string, unknown> | null>(null);
+  const [reworkRow, setReworkRow] = useState<Record<string, unknown> | null>(null);
+  const [varianceRow, setVarianceRow] = useState<Record<string, unknown> | null>(null);
+  const [contractChangeRow, setContractChangeRow] = useState<Record<string, unknown> | null>(null);
+  const [budgetRow, setBudgetRow] = useState<Record<string, unknown> | null>(null);
+  const [settlementRow, setSettlementRow] = useState<Record<string, unknown> | null>(null);
   const [depOpen, setDepOpen] = useState(false);
   const objectType = EXTENDED_ENTITY_OBJECT_TYPE[config.entity];
   const customDefs = useCustomFieldDefs(objectType);
@@ -1461,12 +2050,20 @@ export function ExtendedPage({ entity }: { entity: string }) {
                   : config.entity === 'crm-leads'
                     ? 230
                     : config.entity === 'production-orders'
-                      ? 300
-                      : config.entity === 'boms' || config.entity === 'assets'
+                      ? 460
+                      : config.entity === 'boms'
                         ? 190
-                        : config.entity === 'inspections'
-                          ? 210
-                          : 130,
+                        : config.entity === 'assets'
+                          ? 260
+                          : config.entity === 'inspections'
+                            ? 210
+                            : config.entity === 'contracts'
+                              ? 210
+                              : config.entity === 'budgets'
+                                ? 200
+                                : config.entity === 'projects'
+                                  ? 210
+                                  : 130,
                 render: (_: unknown, record: Record<string, unknown>) => (
                   <Space size={0}>
                     {config.entity === 'boms' && (
@@ -1488,6 +2085,15 @@ export function ExtendedPage({ entity }: { entity: string }) {
                       <Button size="small" type="link" onClick={() => setCostRow(record)}>
                         {t('ext.cost')}
                       </Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && record.status !== 'COMPLETED' && record.status !== 'CANCELLED' && (
+                      <Button size="small" type="link" onClick={() => setOutputsRow(record)}>{t('ext.outputs')}</Button>
+                    )}
+                    {config.entity === 'production-orders' && canManage && canLedgerManage && record.status === 'IN_PROGRESS' && (
+                      <Button size="small" type="link" onClick={() => setReworkRow(record)}>{t('ext.rework')}</Button>
+                    )}
+                    {config.entity === 'production-orders' && (
+                      <Button size="small" type="link" onClick={() => setVarianceRow(record)}>{t('ext.variance')}</Button>
                     )}
                     {config.entity === 'production-orders' && canManage && record.status === 'PLANNED' && (
                       <Popconfirm
@@ -1521,6 +2127,11 @@ export function ExtendedPage({ entity }: { entity: string }) {
                         {t('ext.dispose')}
                       </Button>
                     )}
+                    {config.entity === 'assets' && canManage && canLedgerManage && record.status !== 'DISPOSED' && (
+                      <Button size="small" type="link" onClick={() => setImpairRow(record)}>
+                        {t('ext.impair')}
+                      </Button>
+                    )}
                     {config.entity === 'inspections' && Boolean(record.postedAt) && (
                       <Tag style={{ margin: '0 6px', border: 'none', ...statusToneStyle.success }}>{t('ext.inspection-disposed')}</Tag>
                     )}
@@ -1528,6 +2139,15 @@ export function ExtendedPage({ entity }: { entity: string }) {
                       <Button size="small" type="link" onClick={() => setInspectionRow(record)}>
                         {t('ext.inspection-dispose')}
                       </Button>
+                    )}
+                    {config.entity === 'contracts' && canManage && (
+                      <Button size="small" type="link" onClick={() => setContractChangeRow(record)}>{t('ext.contractChanges')}</Button>
+                    )}
+                    {config.entity === 'budgets' && canManage && (
+                      <Button size="small" type="link" onClick={() => setBudgetRow(record)}>{t('ext.budgetOccupy')}</Button>
+                    )}
+                    {config.entity === 'projects' && (
+                      <Button size="small" type="link" onClick={() => setSettlementRow(record)}>{t('ext.projectSettlement')}</Button>
                     )}
                     {canManage && (
                       <Button size="small" type="link" onClick={() => setEditing(record)}>
@@ -1581,6 +2201,27 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {inspectionRow && config.entity === 'inspections' && (
         <InspectionDisposeModal inspection={inspectionRow} onClose={() => setInspectionRow(null)} />
+      )}
+      {impairRow && config.entity === 'assets' && (
+        <AssetImpairmentModal asset={impairRow} onClose={() => setImpairRow(null)} />
+      )}
+      {outputsRow && config.entity === 'production-orders' && (
+        <ProductionOutputsModal order={outputsRow} onClose={() => setOutputsRow(null)} />
+      )}
+      {reworkRow && config.entity === 'production-orders' && (
+        <ProductionReworkModal order={reworkRow} onClose={() => setReworkRow(null)} />
+      )}
+      {varianceRow && config.entity === 'production-orders' && (
+        <CostVarianceModal order={varianceRow} onClose={() => setVarianceRow(null)} />
+      )}
+      {contractChangeRow && config.entity === 'contracts' && (
+        <ContractChangeModal contract={contractChangeRow} onClose={() => setContractChangeRow(null)} />
+      )}
+      {budgetRow && config.entity === 'budgets' && (
+        <BudgetOccupyModal budget={budgetRow} onClose={() => setBudgetRow(null)} />
+      )}
+      {settlementRow && config.entity === 'projects' && (
+        <ProjectSettlementModal project={settlementRow} onClose={() => setSettlementRow(null)} />
       )}
     </div>
   );

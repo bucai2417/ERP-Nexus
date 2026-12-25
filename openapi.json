@@ -27583,6 +27583,10 @@
                           "reviewedBy": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "counterpartyLegalEntityId": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -27605,7 +27609,8 @@
                           "reversedAt",
                           "reversedBy",
                           "reviewedAt",
-                          "reviewedBy"
+                          "reviewedBy",
+                          "counterpartyLegalEntityId"
                         ],
                         "additionalProperties": false
                       }
@@ -27773,6 +27778,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "counterpartyLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -27805,6 +27814,28 @@
                       "required": [
                         "id",
                         "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "entityCode": {
+                          "type": "string"
+                        },
+                        "entityName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entityCode",
+                        "entityName"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -27879,8 +27910,10 @@
                     "reversedBy",
                     "reviewedAt",
                     "reviewedBy",
+                    "counterpartyLegalEntityId",
                     "original",
                     "reversal",
+                    "counterparty",
                     "lines"
                   ],
                   "additionalProperties": false
@@ -27991,6 +28024,11 @@
                     },
                     "minItems": 2,
                     "maxItems": 200
+                  },
+                  "counterpartyLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -28103,6 +28141,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "counterpartyLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -28135,6 +28177,28 @@
                       "required": [
                         "id",
                         "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "entityCode": {
+                          "type": "string"
+                        },
+                        "entityName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entityCode",
+                        "entityName"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -28209,8 +28273,10 @@
                     "reversedBy",
                     "reviewedAt",
                     "reviewedBy",
+                    "counterpartyLegalEntityId",
                     "original",
                     "reversal",
+                    "counterparty",
                     "lines"
                   ],
                   "additionalProperties": false
@@ -28461,6 +28527,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "counterpartyLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -28493,6 +28563,28 @@
                       "required": [
                         "id",
                         "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "entityCode": {
+                          "type": "string"
+                        },
+                        "entityName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entityCode",
+                        "entityName"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -28567,8 +28659,10 @@
                     "reversedBy",
                     "reviewedAt",
                     "reviewedBy",
+                    "counterpartyLegalEntityId",
                     "original",
                     "reversal",
+                    "counterparty",
                     "lines"
                   ],
                   "additionalProperties": false
@@ -28755,6 +28849,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "counterpartyLegalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "original": {
                       "type": "object",
                       "properties": {
@@ -28787,6 +28885,28 @@
                       "required": [
                         "id",
                         "voucherNo"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "entityCode": {
+                          "type": "string"
+                        },
+                        "entityName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entityCode",
+                        "entityName"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -28861,8 +28981,10 @@
                     "reversedBy",
                     "reviewedAt",
                     "reviewedBy",
+                    "counterpartyLegalEntityId",
                     "original",
                     "reversal",
+                    "counterparty",
                     "lines"
                   ],
                   "additionalProperties": false
@@ -30546,6 +30668,1225 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/finance/consolidation/report": {
+      "get": {
+        "operationId": "ConsolidationController_report",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "asOfDate": {
+                      "type": "string"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "legalEntityId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "entityCode": {
+                            "type": "string"
+                          },
+                          "entityName": {
+                            "type": "string"
+                          },
+                          "baseCurrency": {
+                            "type": "string"
+                          },
+                          "totalAssets": {
+                            "type": "string"
+                          },
+                          "totalLiabilities": {
+                            "type": "string"
+                          },
+                          "totalEquity": {
+                            "type": "string"
+                          },
+                          "totalRevenue": {
+                            "type": "string"
+                          },
+                          "totalExpense": {
+                            "type": "string"
+                          },
+                          "netProfit": {
+                            "type": "string"
+                          },
+                          "balanced": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "legalEntityId",
+                          "entityCode",
+                          "entityName",
+                          "baseCurrency",
+                          "totalAssets",
+                          "totalLiabilities",
+                          "totalEquity",
+                          "totalRevenue",
+                          "totalExpense",
+                          "netProfit",
+                          "balanced"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "preElimination": {
+                      "type": "object",
+                      "properties": {
+                        "totalAssets": {
+                          "type": "string"
+                        },
+                        "totalLiabilities": {
+                          "type": "string"
+                        },
+                        "totalEquity": {
+                          "type": "string"
+                        },
+                        "totalRevenue": {
+                          "type": "string"
+                        },
+                        "totalExpense": {
+                          "type": "string"
+                        },
+                        "netProfit": {
+                          "type": "string"
+                        },
+                        "balanced": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "totalAssets",
+                        "totalLiabilities",
+                        "totalEquity",
+                        "totalRevenue",
+                        "totalExpense",
+                        "netProfit",
+                        "balanced"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "eliminations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "debitAccountCode": {
+                            "type": "string"
+                          },
+                          "creditAccountCode": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "debitAccountName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "creditAccountName": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "period",
+                          "description",
+                          "debitAccountCode",
+                          "creditAccountCode",
+                          "amount",
+                          "createdBy",
+                          "createdAt",
+                          "debitAccountName",
+                          "creditAccountName"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "eliminationCount": {
+                      "type": "integer"
+                    },
+                    "consolidated": {
+                      "type": "object",
+                      "properties": {
+                        "assets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountCode": {
+                                "type": "string"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accountCode",
+                              "accountName",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totalAssets": {
+                          "type": "string"
+                        },
+                        "liabilities": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountCode": {
+                                "type": "string"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accountCode",
+                              "accountName",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totalLiabilities": {
+                          "type": "string"
+                        },
+                        "equity": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountCode": {
+                                "type": "string"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accountCode",
+                              "accountName",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "unclosedProfit": {
+                          "type": "string"
+                        },
+                        "totalEquity": {
+                          "type": "string"
+                        },
+                        "totalLiabilitiesAndEquity": {
+                          "type": "string"
+                        },
+                        "balanced": {
+                          "type": "boolean"
+                        },
+                        "revenue": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountCode": {
+                                "type": "string"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accountCode",
+                              "accountName",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totalRevenue": {
+                          "type": "string"
+                        },
+                        "expense": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountCode": {
+                                "type": "string"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "accountCode",
+                              "accountName",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totalExpense": {
+                          "type": "string"
+                        },
+                        "netProfit": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "assets",
+                        "totalAssets",
+                        "liabilities",
+                        "totalLiabilities",
+                        "equity",
+                        "unclosedProfit",
+                        "totalEquity",
+                        "totalLiabilitiesAndEquity",
+                        "balanced",
+                        "revenue",
+                        "totalRevenue",
+                        "expense",
+                        "totalExpense",
+                        "netProfit"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "asOfDate",
+                    "entities",
+                    "preElimination",
+                    "eliminations",
+                    "eliminationCount",
+                    "consolidated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/consolidation/intercompany": {
+      "get": {
+        "operationId": "ConsolidationController_intercompany",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "pairs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entityA": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "entityCode": {
+                                "type": "string"
+                              },
+                              "entityName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entityCode",
+                              "entityName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "entityB": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "entityCode": {
+                                "type": "string"
+                              },
+                              "entityName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entityCode",
+                              "entityName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "aBalance": {
+                            "type": "string"
+                          },
+                          "bBalance": {
+                            "type": "string"
+                          },
+                          "difference": {
+                            "type": "string"
+                          },
+                          "reconciled": {
+                            "type": "boolean"
+                          },
+                          "aLines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "accountCode": {
+                                  "type": "string"
+                                },
+                                "accountName": {
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "accountCode",
+                                "accountName",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "bLines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "accountCode": {
+                                  "type": "string"
+                                },
+                                "accountName": {
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "accountCode",
+                                "accountName",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "entityA",
+                          "entityB",
+                          "aBalance",
+                          "bBalance",
+                          "difference",
+                          "reconciled",
+                          "aLines",
+                          "bLines"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "pairCount": {
+                          "type": "integer"
+                        },
+                        "reconciledCount": {
+                          "type": "integer"
+                        },
+                        "unreconciledCount": {
+                          "type": "integer"
+                        },
+                        "differenceTotal": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pairCount",
+                        "reconciledCount",
+                        "unreconciledCount",
+                        "differenceTotal"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "pairs",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/consolidation/cash-flow": {
+      "get": {
+        "operationId": "ConsolidationController_cashFlow",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "asOfDate": {
+                      "type": "string"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "legalEntityId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "entityCode": {
+                            "type": "string"
+                          },
+                          "entityName": {
+                            "type": "string"
+                          },
+                          "netCashFlow": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "legalEntityId",
+                          "entityCode",
+                          "entityName",
+                          "netCashFlow"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "operating": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalOperating": {
+                      "type": "string"
+                    },
+                    "investing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalInvesting": {
+                      "type": "string"
+                    },
+                    "financing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountCode": {
+                            "type": "string"
+                          },
+                          "accountName": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountCode",
+                          "accountName",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totalFinancing": {
+                      "type": "string"
+                    },
+                    "netCashFlow": {
+                      "type": "string"
+                    },
+                    "openingCash": {
+                      "type": "string"
+                    },
+                    "endingCash": {
+                      "type": "string"
+                    },
+                    "reconciled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "asOfDate",
+                    "entities",
+                    "operating",
+                    "totalOperating",
+                    "investing",
+                    "totalInvesting",
+                    "financing",
+                    "totalFinancing",
+                    "netCashFlow",
+                    "openingCash",
+                    "endingCash",
+                    "reconciled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/finance/consolidation/eliminations": {
+      "get": {
+        "operationId": "ConsolidationController_eliminations",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tenantId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "period": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "debitAccountCode": {
+                        "type": "string"
+                      },
+                      "creditAccountCode": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "createdBy": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "debitAccountName": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "creditAccountName": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tenantId",
+                      "period",
+                      "description",
+                      "debitAccountCode",
+                      "creditAccountCode",
+                      "amount",
+                      "createdBy",
+                      "createdAt",
+                      "debitAccountName",
+                      "creditAccountName"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "ConsolidationController_createElimination",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "period": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "debitAccountCode": {
+                      "type": "string"
+                    },
+                    "creditAccountCode": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "debitAccountName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "creditAccountName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "period",
+                    "description",
+                    "debitAccountCode",
+                    "creditAccountCode",
+                    "amount",
+                    "createdBy",
+                    "createdAt",
+                    "debitAccountName",
+                    "creditAccountName"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "debitAccountCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "creditAccountCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  }
+                },
+                "required": [
+                  "period",
+                  "description",
+                  "debitAccountCode",
+                  "creditAccountCode",
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/finance/consolidation/eliminations/{id}": {
+      "delete": {
+        "operationId": "ConsolidationController_deleteElimination",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
       }
     },
     "/api/v1/purchase/orders/{id}/receipts": {
@@ -34359,6 +35700,1763 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/extended/assets/{id}/impair": {
+      "post": {
+        "operationId": "ExtendedController_impairAsset",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "impairmentAmount": {
+                      "type": "string"
+                    },
+                    "netBookValue": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "entryId",
+                    "voucherNo",
+                    "impairmentAmount",
+                    "netBookValue"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "impairmentDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "impairmentDate",
+                  "amount",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/production-orders/{id}/outputs": {
+      "get": {
+        "operationId": "ExtendedController_productionOutputs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "ExtendedController_replaceProductionOutputs",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "productionOrderId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "outputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "productionOrderId",
+                    "outputs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outputs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "outputType": {
+                          "type": "string",
+                          "enum": [
+                            "CO_PRODUCT",
+                            "BY_PRODUCT"
+                          ]
+                        },
+                        "productName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "materialId": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "not": {}
+                                },
+                                {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                ""
+                              ]
+                            }
+                          ]
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                        },
+                        "allocatedCost": {
+                          "type": "string",
+                          "pattern": "^\\d{1,14}(\\.\\d{1,6})?$",
+                          "default": "0"
+                        }
+                      },
+                      "required": [
+                        "outputType",
+                        "productName",
+                        "quantity"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "outputs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/production-orders/{id}/rework": {
+      "post": {
+        "operationId": "ExtendedController_recordProductionRework",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rework": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "reworkCost": {
+                      "type": "string"
+                    },
+                    "order": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "rework",
+                    "entryId",
+                    "voucherNo",
+                    "reworkCost",
+                    "order"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "cost": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$",
+                    "default": "0"
+                  },
+                  "businessDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/production-orders/{id}/variance": {
+      "get": {
+        "operationId": "ExtendedController_productionCostVariance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "productionNo": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "plannedQuantity": {
+                      "type": "string"
+                    },
+                    "completedQty": {
+                      "type": "string"
+                    },
+                    "standardMaterialCost": {
+                      "type": "string"
+                    },
+                    "actualMaterialCost": {
+                      "type": "string"
+                    },
+                    "materialVariance": {
+                      "type": "string"
+                    },
+                    "laborCost": {
+                      "type": "string"
+                    },
+                    "overheadCost": {
+                      "type": "string"
+                    },
+                    "reworkCost": {
+                      "type": "string"
+                    },
+                    "totalActualCost": {
+                      "type": "string"
+                    },
+                    "completedCost": {
+                      "type": "string"
+                    },
+                    "unitCost": {
+                      "type": "string"
+                    },
+                    "unfavorable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "productionNo",
+                    "status",
+                    "plannedQuantity",
+                    "completedQty",
+                    "standardMaterialCost",
+                    "actualMaterialCost",
+                    "materialVariance",
+                    "laborCost",
+                    "overheadCost",
+                    "reworkCost",
+                    "totalActualCost",
+                    "completedCost",
+                    "unitCost",
+                    "unfavorable"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/extended/manufacturing-overheads": {
+      "get": {
+        "operationId": "ExtendedController_listManufacturingOverheads",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "ExtendedController_createManufacturingOverhead",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "overhead": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "overhead",
+                    "entryId",
+                    "voucherNo"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{3}-(0[1-9]|1[0-2])$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  }
+                },
+                "required": [
+                  "period",
+                  "description",
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/manufacturing-overheads/{id}/allocate": {
+      "post": {
+        "operationId": "ExtendedController_allocateManufacturingOverhead",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "overhead": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "voucherNo": {
+                      "type": "string"
+                    },
+                    "allocatedAmount": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "overhead",
+                    "entryId",
+                    "voucherNo",
+                    "allocatedAmount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "allocations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productionOrderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "productionOrderId",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "businessDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "allocations"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/contracts/{id}/changes": {
+      "get": {
+        "operationId": "ExtendedController_listContractChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "ExtendedController_addContractChange",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "contract": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "change",
+                    "contract"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "changeNo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "changeDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "changeAmount": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,14}(\\.\\d{1,6})?$"
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "changeNo",
+                  "changeAmount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/budgets/{id}/occupations": {
+      "get": {
+        "operationId": "ExtendedController_listBudgetOccupations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/extended/budgets/{id}/occupy": {
+      "post": {
+        "operationId": "ExtendedController_occupyBudget",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "occupation": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "budget": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "occupation",
+                    "budget"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(\\.\\d{1,6})?$"
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "occurredDate": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extended/budgets/occupations/{id}/release": {
+      "post": {
+        "operationId": "ExtendedController_releaseBudgetOccupation",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "occupation": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "budget": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "occupation",
+                    "budget"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
+      }
+    },
+    "/api/v1/extended/projects/{id}/settlement": {
+      "get": {
+        "operationId": "ExtendedController_projectSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "project": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "projectCode": {
+                          "type": "string"
+                        },
+                        "projectName": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "budgetAmount": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "projectCode",
+                        "projectName",
+                        "status",
+                        "budgetAmount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "totalCost": {
+                      "type": "string"
+                    },
+                    "remaining": {
+                      "type": "string"
+                    },
+                    "overBudget": {
+                      "type": "boolean"
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "category",
+                          "amount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "taskCount": {
+                      "type": "integer"
+                    },
+                    "completedTaskCount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "project",
+                    "totalCost",
+                    "remaining",
+                    "overBudget",
+                    "categories",
+                    "taskCount",
+                    "completedTaskCount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "extended"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ]
       }
     },
     "/api/v1/extended/{entity}": {

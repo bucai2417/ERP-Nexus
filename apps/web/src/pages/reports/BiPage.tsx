@@ -14,15 +14,15 @@ const { Title, Text } = Typography;
 
 const STATUS_COLOR: Record<string, string> = {
   DRAFT: '#cbd5e1',
-  PENDING_APPROVAL: '#818cf8',
+  PENDING_APPROVAL: '#60a5fa',
   APPROVED: '#34d399',
   REJECTED: '#fb7185',
-  COMPLETED: '#22c55e',
+  COMPLETED: '#059669',
   CANCELLED: '#94a3b8',
 };
 
-const SALES_COLOR = '#6366f1';
-const PURCHASE_COLOR = '#06b6d4';
+const SALES_COLOR = '#2563eb';
+const PURCHASE_COLOR = '#0f766e';
 
 const MATCH_COLOR: Record<string, string> = {
   MATCHED: 'green',
@@ -127,7 +127,7 @@ function TrendChart({ months, sales, purchase }: {
         </defs>
         {ticks.map((tick) => (
           <g key={tick}>
-            <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#eef2f7" strokeDasharray="4 5" />
+            <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#eef0f3" strokeDasharray="4 5" />
             <text x={L - 8} y={y(tick) + 4} textAnchor="end" fontSize="10" fill="#94a3b8">{shortMoney(tick)}</text>
           </g>
         ))}
@@ -142,7 +142,7 @@ function TrendChart({ months, sales, purchase }: {
         {sales && <path d={linePath(salesValues)} fill="none" stroke={SALES_COLOR} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
         {active !== null && (
           <g>
-            <line x1={x(active)} x2={x(active)} y1={T} y2={T + ih} stroke="#c7d2fe" strokeDasharray="3 4" />
+            <line x1={x(active)} x2={x(active)} y1={T} y2={T + ih} stroke="#93c5fd" strokeDasharray="3 4" />
             {sales && <circle cx={x(active)} cy={y(salesValues[active])} r="4.5" fill="#fff" stroke={SALES_COLOR} strokeWidth="2.5" />}
             {purchase && <circle cx={x(active)} cy={y(purchaseValues[active])} r="4.5" fill="#fff" stroke={PURCHASE_COLOR} strokeWidth="2.5" />}
           </g>
@@ -151,8 +151,8 @@ function TrendChart({ months, sales, purchase }: {
       {active !== null && activeMonth && (
         <div className="nx-bi-tooltip" style={{ left: `${(x(active) / W) * 100}%` }}>
           <div style={{ fontWeight: 700, color: '#0f172a' }}>{activeMonth}</div>
-          {sales && <div><span style={{ color: '#4F46E5', fontWeight: 600 }}>● {t('bi.sales')}</span> {money(salesValues[active])}</div>}
-          {purchase && <div><span style={{ color: '#0891B2', fontWeight: 600 }}>● {t('bi.purchase')}</span> {money(purchaseValues[active])}</div>}
+          {sales && <div><span style={{ color: SALES_COLOR, fontWeight: 600 }}>● {t('bi.sales')}</span> {money(salesValues[active])}</div>}
+          {purchase && <div><span style={{ color: PURCHASE_COLOR, fontWeight: 600 }}>● {t('bi.purchase')}</span> {money(purchaseValues[active])}</div>}
         </div>
       )}
     </div>
@@ -176,7 +176,7 @@ function SegmentDonut({ segments, centerLabel }: {
   return (
     <div className="nx-bi-donut">
       <svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label={centerLabel}>
-        <circle cx="70" cy="70" r={R} fill="none" stroke="#eef2f7" strokeWidth="16" />
+        <circle cx="70" cy="70" r={R} fill="none" stroke="#eef0f3" strokeWidth="16" />
         {arcs.map((arc) => (
           <circle key={arc.label} cx="70" cy="70" r={R} fill="none" stroke={arc.color} strokeWidth="16"
             strokeDasharray={arc.dash} strokeDashoffset={arc.offset} transform="rotate(-90 70 70)">
@@ -442,7 +442,7 @@ export function BiPage() {
                 <strong className="num" style={{ color: SALES_COLOR }}>{data.finance.collectionRate}%</strong>
               </div>
               <div className="nx-bi-progress">
-                <div style={{ width: `${Math.min(100, Math.max(0, Number(data.finance.collectionRate)))}%`, background: 'linear-gradient(90deg, #6366f1, #a5b4fc)' }} />
+                <div style={{ width: `${Math.min(100, Math.max(0, Number(data.finance.collectionRate)))}%`, background: '#2563eb' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 {[
@@ -474,7 +474,7 @@ export function BiPage() {
           {data.inventory ? (
             <RankBars
               rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: t('bi.qtyExtra', { qty: money(row.qty) }) }))}
-              color="linear-gradient(90deg, #0ea5e9, #67e8f9)"
+              color="#0891b2"
               emptyText={t('bi.noInventoryValue')}
             />
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noInventoryPermission')} />}
@@ -484,7 +484,7 @@ export function BiPage() {
           {data.sales ? (
             <RankBars
               rows={data.sales.topCustomers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
-              color="linear-gradient(90deg, #6366f1, #a5b4fc)"
+              color="#2563eb"
               emptyText={t('bi.noSalesData')}
             />
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noSalesPermission')} />}
@@ -494,7 +494,7 @@ export function BiPage() {
           {data.purchase ? (
             <RankBars
               rows={data.purchase.topSuppliers.map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
-              color="linear-gradient(90deg, #06b6d4, #67e8f9)"
+              color="#0f766e"
               emptyText={t('bi.noPurchaseData')}
             />
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('bi.noPurchasePermission')} />}
@@ -531,7 +531,7 @@ export function BiPage() {
         <ChartCard className="nx-bi-span-12" title={t('bi.card.topCustomers')}>
           <RankBars
             rows={(data.sales?.topCustomers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
-            color="linear-gradient(90deg, #6366f1, #a5b4fc)"
+            color="#2563eb"
             emptyText={t('bi.noSalesData')}
           />
         </ChartCard>
@@ -563,7 +563,7 @@ export function BiPage() {
         <ChartCard className="nx-bi-span-12" title={t('bi.card.topSuppliers')}>
           <RankBars
             rows={(data.purchase?.topSuppliers ?? []).map((row: BiRankRow) => ({ name: row.name, amount: row.amount, extra: t('bi.ordersExtra', { n: row.orders }) }))}
-            color="linear-gradient(90deg, #06b6d4, #67e8f9)"
+            color="#0f766e"
             emptyText={t('bi.noPurchaseData')}
           />
         </ChartCard>
@@ -620,7 +620,7 @@ export function BiPage() {
             <ChartCard className="nx-bi-span-8" title={t('bi.card.warehouseValues')}>
               <RankBars
                 rows={data.inventory.warehouseValues.map((row) => ({ name: row.warehouseName, amount: row.value, extra: t('bi.qtyExtra', { qty: money(row.qty) }) }))}
-                color="linear-gradient(90deg, #0ea5e9, #67e8f9)"
+                color="#0891b2"
                 emptyText={t('bi.noInventoryValue')}
               />
             </ChartCard>
@@ -628,7 +628,7 @@ export function BiPage() {
               {data.inventory.summary.quantityByUnit.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {data.inventory.summary.quantityByUnit.map((row) => (
-                    <div key={row.unit} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                    <div key={row.unit} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f2f4' }}>
                       <span style={{ color: '#64748b' }}>{row.unit}</span>
                       <b className="num">{money(row.quantity)}</b>
                     </div>
@@ -658,10 +658,10 @@ export function BiPage() {
           </div>
           <div className="nx-bi-grid">
             <ChartCard className="nx-bi-span-6" title={t('bi.card.receivableAging')}>
-              <AgingBars rows={data.finance.receivablesAging} color="linear-gradient(90deg, #6366f1, #a5b4fc)" />
+              <AgingBars rows={data.finance.receivablesAging} color="#2563eb" />
             </ChartCard>
             <ChartCard className="nx-bi-span-6" title={t('bi.card.payableAging')}>
-              <AgingBars rows={data.finance.payablesAging} color="linear-gradient(90deg, #f59e0b, #fcd34d)" />
+              <AgingBars rows={data.finance.payablesAging} color="#d97706" />
             </ChartCard>
             <ChartCard className="nx-bi-span-6" title={t('bi.card.vat')}>
               {tax.data ? (
@@ -698,7 +698,7 @@ export function BiPage() {
                     [t('bi.fin.netProfit'), income.data.netProfit, Number(income.data.netProfit) >= 0 ? '#15803d' : '#b91c1c'],
                     [t('bi.fin.totalAssets'), balance.data.totalAssets, '#0f172a'],
                     [t('bi.fin.totalLiabilities'), balance.data.totalLiabilities, '#b45309'],
-                    [t('bi.fin.totalEquity'), balance.data.totalEquity, '#4f46e5'],
+                    [t('bi.fin.totalEquity'), balance.data.totalEquity, '#2563eb'],
                   ].map(([label, value, color]) => (
                     <div key={label}>
                       <div style={{ fontSize: 11, color: '#94a3b8' }}>{label}</div>

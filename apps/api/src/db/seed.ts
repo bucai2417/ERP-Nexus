@@ -59,6 +59,8 @@ const PERMISSION_DEFS: { code: string; name: string; module: string }[] = [
   { code: PERMISSIONS.FINANCE_PAYMENT_VIEW, name: '财务台账查看', module: 'finance' },
   { code: PERMISSIONS.FINANCE_PAYMENT_MANAGE, name: '收付款登记', module: 'finance' },
   { code: PERMISSIONS.FINANCE_JOURNAL_POST, name: '凭证过账', module: 'finance' },
+  { code: PERMISSIONS.FINANCE_CONSOLIDATION_VIEW, name: '合并报表查看', module: 'finance' },
+  { code: PERMISSIONS.FINANCE_CONSOLIDATION_MANAGE, name: '合并抵销管理', module: 'finance' },
   { code: PERMISSIONS.SYSTEM_AUDIT_VIEW, name: '审计日志查询', module: 'audit' },
   { code: PERMISSIONS.AI_ASSISTANT_USE, name: '使用智能助手', module: 'ai' },
   { code: PERMISSIONS.AI_PROPOSAL_CONFIRM, name: '确认智能助手草稿', module: 'ai' },
@@ -94,6 +96,8 @@ for (const [code, name] of [
   ['retail', '零售'],
   ['ecommerce', '电商'],
   ['crm', '客户关系'],
+  ['saas', 'SaaS 运营'],
+  ['plugin', '行业插件中心'],
 ] as const) {
   PERMISSION_DEFS.push(
     { code: `${code}:view`, name: `${name}查看`, module: code },

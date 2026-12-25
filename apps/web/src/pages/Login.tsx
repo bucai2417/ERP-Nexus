@@ -66,7 +66,7 @@ export function Login() {
           <Button
             size="small"
             onClick={() => setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')}
-            style={{ borderRadius: 999, fontWeight: 600, color: '#475569' }}
+            style={{ borderRadius: 6, fontWeight: 600, color: '#475569' }}
           >
             {locale === 'zh-CN' ? 'EN' : '中文'}
           </Button>
@@ -77,24 +77,16 @@ export function Login() {
           <h1
             style={{
               margin: 0,
-              fontSize: 40,
-              fontWeight: 750,
-              lineHeight: 1.2,
+              fontSize: 36,
+              fontWeight: 650,
+              lineHeight: 1.25,
               color: '#0F172A',
-              letterSpacing: -0.8,
+              letterSpacing: -0.5,
             }}
           >
             {t('login.headline1')}
             <br />
-            <span
-              style={{
-                background: 'linear-gradient(120deg, #4F46E5 0%, #06B6D4 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}
-            >
-              {t('login.headline2')}
-            </span>
+            <span style={{ color: '#2563EB' }}>{t('login.headline2')}</span>
           </h1>
           <p style={{ marginTop: 18, color: '#475569', fontSize: 15, lineHeight: 1.85, maxWidth: 460 }}>
             {t('login.desc')}
@@ -108,9 +100,9 @@ export function Login() {
                     style={{
                       width: 28,
                       height: 28,
-                      borderRadius: 8,
-                      background: '#EEF2FF',
-                      color: '#4F46E5',
+                      borderRadius: 6,
+                      background: '#EFF4FF',
+                      color: '#2563EB',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -119,7 +111,7 @@ export function Login() {
                   >
                     {item.icon}
                   </span>
-                  <span style={{ fontSize: 13.5, fontWeight: 650, color: '#0F172A' }}>{item.title}</span>
+                  <span style={{ fontSize: 13.5, fontWeight: 600, color: '#0F172A' }}>{item.title}</span>
                 </div>
                 <div style={{ fontSize: 12, color: '#64748B', lineHeight: 1.55 }}>{item.desc}</div>
               </div>
@@ -130,7 +122,7 @@ export function Login() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#94A3B8', fontSize: 12 }}>
           <span>NEXUS ERP · {t('brand.sub')} v1.1</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <SafetyCertificateOutlined style={{ color: '#10B981' }} />
+            <SafetyCertificateOutlined style={{ color: '#059669' }} />
             {t('login.footer')}
           </span>
         </div>
@@ -139,11 +131,11 @@ export function Login() {
       <div className="nx-login-panel">
         <div className="nx-login-card">
           <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 23, fontWeight: 750, color: '#0F172A', letterSpacing: -0.3 }}>{t('login.welcome')}</div>
+            <div style={{ fontSize: 22, fontWeight: 650, color: '#0F172A', letterSpacing: -0.3 }}>{t('login.welcome')}</div>
             <div style={{ fontSize: 13.5, color: '#64748B', marginTop: 6 }}>{t('login.subtitle')}</div>
           </div>
 
-          {error && <Alert type="error" message={error} style={{ marginBottom: 18, borderRadius: 10 }} showIcon />}
+          {error && <Alert type="error" message={error} style={{ marginBottom: 18, borderRadius: 8 }} showIcon />}
 
           <Form<LoginForm>
             layout="vertical"
@@ -175,7 +167,7 @@ export function Login() {
                 rules={[{ required: true, message: t('login.totpRequired') }, { pattern: /^\d{6}$/, message: t('login.totpPattern') }]}
               >
                 <Input
-                  prefix={<SafetyCertificateOutlined style={{ color: '#4F46E5' }} />}
+                  prefix={<SafetyCertificateOutlined style={{ color: '#2563EB' }} />}
                   placeholder={t('login.totpPlaceholder')}
                   maxLength={6}
                   autoComplete="one-time-code"
@@ -190,11 +182,9 @@ export function Login() {
               size="large"
               loading={login.isPending}
               style={{
-                height: 44,
+                height: 42,
                 fontWeight: 600,
                 marginTop: 4,
-                background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
-                border: 'none',
               }}
             >
               {t('login.submit')}
@@ -205,9 +195,9 @@ export function Login() {
             style={{
               marginTop: 20,
               padding: '10px 12px',
-              borderRadius: 10,
-              background: '#F8FAFD',
-              border: '1px solid #EEF2F7',
+              borderRadius: 8,
+              background: '#F8F9FA',
+              border: '1px solid #E5E7EB',
               color: '#64748B',
               fontSize: 12,
               textAlign: 'center',

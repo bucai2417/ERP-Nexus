@@ -19,9 +19,9 @@ import { useI18n } from '../i18n';
 const { Title, Text } = Typography;
 
 const SEVERITY_META: Record<AlertSeverity, { tone: string; color: string; background: string }> = {
-  CRITICAL: { tone: 'danger', color: '#B91C1C', background: '#FEECEC' },
-  WARNING: { tone: 'warning', color: '#B45309', background: '#FFF6E6' },
-  INFO: { tone: 'info', color: '#3557D6', background: '#EAF0FF' },
+  CRITICAL: { tone: 'danger', color: '#B91C1C', background: '#FEF2F2' },
+  WARNING: { tone: 'warning', color: '#B45309', background: '#FFFBEB' },
+  INFO: { tone: 'info', color: '#1D4ED8', background: '#EFF4FF' },
 };
 
 const SEVERITY_ICON: Record<AlertSeverity, React.ReactNode> = {
@@ -69,10 +69,10 @@ export function AlertsPage() {
   const typeOptions = useMemo(() => ALERT_TYPES.map((value) => ({ value, label: t(`alerts.type.${value}`) })), [t]);
   const counts = alerts.data?.counts;
   const metrics: { key: 'ALL' | AlertSeverity; label: string; value: number; tint: { background: string; color: string }; icon: React.ReactNode }[] = [
-    { key: 'ALL', label: t('alerts.card.all'), value: alerts.data?.total ?? 0, tint: { background: '#EEF2FF', color: '#4F46E5' }, icon: <AlertOutlined /> },
-    { key: 'CRITICAL', label: t('alerts.card.critical'), value: counts?.critical ?? 0, tint: { background: '#FEECEC', color: '#DC2626' }, icon: <ExclamationCircleOutlined /> },
-    { key: 'WARNING', label: t('alerts.card.warning'), value: counts?.warning ?? 0, tint: { background: '#FFF6E6', color: '#D97706' }, icon: <WarningOutlined /> },
-    { key: 'INFO', label: t('alerts.card.info'), value: counts?.info ?? 0, tint: { background: '#EAF0FF', color: '#3557D6' }, icon: <InfoCircleOutlined /> },
+    { key: 'ALL', label: t('alerts.card.all'), value: alerts.data?.total ?? 0, tint: { background: '#EFF4FF', color: '#2563EB' }, icon: <AlertOutlined /> },
+    { key: 'CRITICAL', label: t('alerts.card.critical'), value: counts?.critical ?? 0, tint: { background: '#FEF2F2', color: '#DC2626' }, icon: <ExclamationCircleOutlined /> },
+    { key: 'WARNING', label: t('alerts.card.warning'), value: counts?.warning ?? 0, tint: { background: '#FFFBEB', color: '#D97706' }, icon: <WarningOutlined /> },
+    { key: 'INFO', label: t('alerts.card.info'), value: counts?.info ?? 0, tint: { background: '#EFF4FF', color: '#1D4ED8' }, icon: <InfoCircleOutlined /> },
   ];
 
   if (me.isLoading) return null;
@@ -107,7 +107,7 @@ export function AlertsPage() {
             onClick={() => setSeverity(m.key)}
             style={{
               cursor: 'pointer',
-              ...(severity === m.key ? { boxShadow: '0 0 0 2px #4F46E5 inset', background: '#F8FAFF' } : null),
+              ...(severity === m.key ? { boxShadow: '0 0 0 2px #2563EB inset', background: '#F5F8FF' } : null),
             }}
           >
             <div className="nx-stat-top">
@@ -203,7 +203,7 @@ export function AlertsPage() {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <Tag style={{ margin: 0, border: 'none', ...statusToneStyle[sev.tone] }}>{t(`alerts.severity.${item.severity}`)}</Tag>
-                    <Tag style={{ margin: 0, border: 'none', background: '#F1F5F9', color: '#475569' }}>{item.typeLabel}</Tag>
+                    <Tag style={{ margin: 0, border: 'none', background: '#F3F4F6', color: '#475569' }}>{item.typeLabel}</Tag>
                     <span style={{ fontWeight: 600, fontSize: 14, color: '#0F172A' }}>{item.title}</span>
                   </div>
                   <div style={{ marginTop: 5, fontSize: 13, color: '#475569' }}>{item.detail}</div>

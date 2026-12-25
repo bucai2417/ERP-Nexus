@@ -105,12 +105,12 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
       rootClassName="nx-palette-modal"
       styles={{ body: { padding: 0 } }}
     >
-      <div style={{ padding: '14px 18px', borderBottom: '1px solid #EEF2F7', background: '#FAFCFF' }}>
+      <div style={{ padding: '12px 18px', borderBottom: '1px solid #EEF0F3', background: '#FFFFFF' }}>
         <Input
           autoFocus
           variant="borderless"
           size="large"
-          prefix={<FileSearchOutlined style={{ color: '#4F46E5', fontSize: 17 }} />}
+          prefix={<FileSearchOutlined style={{ color: '#2563EB', fontSize: 17 }} />}
           placeholder={t('palette.placeholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -185,13 +185,13 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
                   bordered={false}
                   style={{
                     margin: 0,
-                    background: i === active ? '#EEF2FF' : '#F1F5F9',
-                    color: i === active ? '#4338CA' : '#475569',
+                    background: i === active ? '#EFF4FF' : '#F3F4F6',
+                    color: i === active ? '#1D4ED8' : '#475569',
                   }}
                 >
                   {row.tag}
                 </Tag>
-                {i === active && <ArrowRightOutlined style={{ fontSize: 12, color: '#4F46E5' }} />}
+                {i === active && <ArrowRightOutlined style={{ fontSize: 12, color: '#2563EB' }} />}
               </div>
             ))}
           </>
@@ -200,8 +200,8 @@ export function CommandPalette({ open, onClose, pages }: { open: boolean; onClos
       <div
         style={{
           padding: '10px 18px',
-          borderTop: '1px solid #EEF2F7',
-          background: '#FAFCFF',
+          borderTop: '1px solid #EEF0F3',
+          background: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',

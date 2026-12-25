@@ -452,7 +452,7 @@ export function FundsPage() {
           label={t('funds.stat.projected')}
           value={summary.data ? decimalText(summary.data.projectedBalance) : '—'}
           suffix="CNY"
-          color="#4F46E5"
+          color="#2563EB"
           sub={summary.data ? t('funds.stat.projectedSub', { inflow: decimalText(summary.data.expectedInflow), outflow: decimalText(summary.data.expectedOutflow) }) : undefined}
         />
       </div>

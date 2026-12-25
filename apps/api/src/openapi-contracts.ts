@@ -302,10 +302,11 @@ register('get audit/events', page(z.object({ id, userId: nullable, userName: nul
 const ledgerAccountOut = z.object({ id, tenantId: id, legalEntityId: nullable, accountCode: str, accountName: str, accountType: str, status: str, createdAt: stamp, updatedAt: stamp });
 const journalEntryOut = z.object({ id, tenantId: id, legalEntityId: nullable, voucherNo: str, voucherDate: str, description: str, sourceType: nullable, sourceId: nullable, sourceNo: nullable, status: str, totalDebit: str, totalCredit: str, createdBy: nullable, createdAt: stamp,
   reversalOfId: nullable, reversalReason: nullable, reversedAt: stamp.nullable(), reversedBy: nullable,
-  reviewedAt: stamp.nullable(), reviewedBy: nullable,
+  reviewedAt: stamp.nullable(), reviewedBy: nullable, counterpartyLegalEntityId: nullable,
 });
 const journalReference = z.object({ id, voucherNo: str }).nullable();
 const journalDetailOut = journalEntryOut.extend({ original: journalReference, reversal: journalReference,
+  counterparty: z.object({ id, entityCode: str, entityName: str }).nullable(),
   lines: z.array(z.object({ id, lineNo: num, accountId: id, accountCode: nullable, accountName: nullable, summary: nullable, debit: str, credit: str })),
 });
 const periodOut = z.object({ period: str, status: str, reason: nullable, closedAt: stamp.nullable(), closedBy: nullable, reopenedAt: stamp.nullable(), reopenedBy: nullable });
@@ -346,6 +347,55 @@ register('get finance/reports/cash-flow', z.object({
   financing: z.array(statementLine), totalFinancing: str,
   netCashFlow: str, openingCash: str, endingCash: str, reconciled: z.boolean(),
 }), undefined, ['period']);
+const consolidationLine = z.object({ accountCode: str, accountName: str, amount: str });
+const consolidationEliminationOut = z.object({
+  id, tenantId: id, period: str, description: str, debitAccountCode: str, creditAccountCode: str,
+  amount: str, createdBy: nullable, createdAt: stamp, debitAccountName: nullable, creditAccountName: nullable,
+});
+const consolidationSummary = z.object({
+  totalAssets: str, totalLiabilities: str, totalEquity: str, totalRevenue: str, totalExpense: str,
+  netProfit: str, balanced: z.boolean(),
+});
+register('get finance/consolidation/report', z.object({
+  period: str, asOfDate: str,
+  entities: z.array(z.object({
+    legalEntityId: id, entityCode: str, entityName: str, baseCurrency: str,
+    totalAssets: str, totalLiabilities: str, totalEquity: str, totalRevenue: str, totalExpense: str,
+    netProfit: str, balanced: z.boolean(),
+  })),
+  preElimination: consolidationSummary,
+  eliminations: z.array(consolidationEliminationOut),
+  eliminationCount: num,
+  consolidated: z.object({
+    assets: z.array(consolidationLine), totalAssets: str,
+    liabilities: z.array(consolidationLine), totalLiabilities: str,
+    equity: z.array(consolidationLine), unclosedProfit: str, totalEquity: str,
+    totalLiabilitiesAndEquity: str, balanced: z.boolean(),
+    revenue: z.array(consolidationLine), totalRevenue: str,
+    expense: z.array(consolidationLine), totalExpense: str, netProfit: str,
+  }),
+}), undefined, ['period']);
+register('get finance/consolidation/intercompany', z.object({
+  period: str,
+  pairs: z.array(z.object({
+    entityA: z.object({ id, entityCode: str, entityName: str }),
+    entityB: z.object({ id, entityCode: str, entityName: str }),
+    aBalance: str, bBalance: str, difference: str, reconciled: z.boolean(),
+    aLines: z.array(consolidationLine), bLines: z.array(consolidationLine),
+  })),
+  summary: z.object({ pairCount: num, reconciledCount: num, unreconciledCount: num, differenceTotal: str }),
+}), undefined, ['period']);
+register('get finance/consolidation/eliminations', z.array(consolidationEliminationOut), undefined, ['period']);
+register('get finance/consolidation/cash-flow', z.object({
+  period: str, asOfDate: str,
+  entities: z.array(z.object({ legalEntityId: id, entityCode: str, entityName: str, netCashFlow: str })),
+  operating: z.array(consolidationLine), totalOperating: str,
+  investing: z.array(consolidationLine), totalInvesting: str,
+  financing: z.array(consolidationLine), totalFinancing: str,
+  netCashFlow: str, openingCash: str, endingCash: str, reconciled: z.boolean(),
+}), undefined, ['period']);
+register('post finance/consolidation/eliminations', consolidationEliminationOut, shared.consolidationEliminationCreateSchema);
+register('delete finance/consolidation/eliminations/{id}', ok);
 const invoiceOut = z.object({ id, tenantId: id, legalEntityId: nullable, invoiceNo: str, invoiceType: z.enum(['SALES', 'PURCHASE']), sourceOrderId: id, sourceOrderNo: str, partyName: nullable, amount: str, taxAmount: str, totalAmount: str, invoiceDate: str, status: str, remark: nullable, createdBy: nullable, createdAt: stamp, updatedAt: stamp });
 register('get finance/invoices', page(invoiceOut), undefined, [...list, 'invoiceType']);
 register('post finance/invoices', invoiceOut, shared.invoiceCreateSchema);
@@ -437,6 +487,48 @@ register('post extended/inspections/{id}/dispose', z.object({
   qualifiedQty: str, rejectedQty: str, stockInQty: str, unitCost: str, inventoryAmount: str,
   transactionId: nullable, entryId: nullable, voucherNo: str,
 }), shared.inspectionDispositionSchema);
+register('post extended/assets/{id}/impair', z.object({
+  asset: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str,
+  impairmentAmount: str, netBookValue: str,
+}), shared.assetImpairmentSchema);
+register('get extended/production-orders/{id}/outputs', z.object({ items: z.array(z.record(z.string(), z.unknown())) }));
+register('put extended/production-orders/{id}/outputs', z.object({
+  productionOrderId: id, outputs: z.array(z.record(z.string(), z.unknown())),
+}), shared.productionOutputsSchema);
+register('post extended/production-orders/{id}/rework', z.object({
+  rework: z.record(z.string(), z.unknown()), entryId: nullable, voucherNo: str,
+  reworkCost: str, order: z.record(z.string(), z.unknown()),
+}), shared.productionReworkSchema);
+register('get extended/production-orders/{id}/variance', z.object({
+  productionNo: str, status: str, plannedQuantity: str, completedQty: str,
+  standardMaterialCost: str, actualMaterialCost: str, materialVariance: str,
+  laborCost: str, overheadCost: str, reworkCost: str, totalActualCost: str,
+  completedCost: str, unitCost: str, unfavorable: z.boolean(),
+}));
+register('get extended/manufacturing-overheads', z.object({ items: z.array(z.record(z.string(), z.unknown())) }), undefined, ['period']);
+register('post extended/manufacturing-overheads', z.object({
+  overhead: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str,
+}), shared.manufacturingOverheadCreateSchema);
+register('post extended/manufacturing-overheads/{id}/allocate', z.object({
+  overhead: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str, allocatedAmount: str,
+}), shared.manufacturingOverheadAllocateSchema);
+register('get extended/contracts/{id}/changes', z.object({ items: z.array(z.record(z.string(), z.unknown())) }));
+register('post extended/contracts/{id}/changes', z.object({
+  change: z.record(z.string(), z.unknown()), contract: z.record(z.string(), z.unknown()),
+}), shared.contractChangeCreateSchema);
+register('get extended/budgets/{id}/occupations', z.object({ items: z.array(z.record(z.string(), z.unknown())) }));
+register('post extended/budgets/{id}/occupy', z.object({
+  occupation: z.record(z.string(), z.unknown()), budget: z.record(z.string(), z.unknown()),
+}), shared.budgetOccupationCreateSchema);
+register('post extended/budgets/occupations/{id}/release', z.object({
+  occupation: z.record(z.string(), z.unknown()), budget: z.record(z.string(), z.unknown()),
+}));
+register('get extended/projects/{id}/settlement', z.object({
+  project: z.object({ id, projectCode: str, projectName: str, status: str, budgetAmount: str }),
+  totalCost: str, remaining: str, overBudget: z.boolean(),
+  categories: z.array(z.object({ category: str, amount: str })),
+  taskCount: num, completedTaskCount: num,
+}));
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
 register('patch extended/{entity}/{id}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));

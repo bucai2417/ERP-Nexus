@@ -37,7 +37,7 @@ export function NotificationBell() {
   const unreadCount = count.data?.count ?? 0;
 
   const content = (
-    <div style={{ width: 356 }}>
+    <div style={{ width: 356, maxWidth: 'calc(100vw - 40px)' }}>
       <div
         style={{
           display: 'flex',
@@ -45,11 +45,11 @@ export function NotificationBell() {
           alignItems: 'center',
           paddingBottom: 10,
           marginBottom: 6,
-          borderBottom: '1px solid #EEF2F7',
+          borderBottom: '1px solid #EEF0F3',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontWeight: 700, fontSize: 14, color: '#0F172A' }}>{t('header.notifications')}</span>
+          <span style={{ fontWeight: 600, fontSize: 14, color: '#0F172A' }}>{t('header.notifications')}</span>
           {unreadCount > 0 && (
             <span
               className="num"
@@ -58,8 +58,8 @@ export function NotificationBell() {
                 fontWeight: 600,
                 padding: '1px 7px',
                 borderRadius: 999,
-                background: '#EEF2FF',
-                color: '#4338CA',
+                background: '#EFF4FF',
+                color: '#1D4ED8',
               }}
             >
               {unreadCount}
@@ -81,10 +81,10 @@ export function NotificationBell() {
                   width: 7,
                   height: 7,
                   borderRadius: 999,
-                  background: item.readAt ? '#CBD5E1' : '#4F46E5',
+                  background: item.readAt ? '#CBD5E1' : '#2563EB',
                   marginTop: 6,
                   flexShrink: 0,
-                  boxShadow: item.readAt ? undefined : '0 0 0 3px rgba(79, 70, 229, 0.14)',
+                  boxShadow: item.readAt ? undefined : '0 0 0 3px rgba(37, 99, 235, 0.14)',
                 }}
               />
               <div style={{ minWidth: 0, flex: 1 }}>
@@ -102,7 +102,7 @@ export function NotificationBell() {
   );
 
   return (
-    <Popover content={content} trigger="click" open={open} onOpenChange={setOpen} placement="bottomRight">
+    <Popover content={content} trigger="click" open={open} onOpenChange={setOpen} placement="bottomRight" rootClassName="nx-notif-popover">
       <Badge count={unreadCount} size="small" overflowCount={99} offset={[-3, 4]}>
         <Button
           type="text"
