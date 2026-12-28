@@ -3,12 +3,12 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, R
 import { ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import { PERMISSIONS as P, agentQuestionSchema, aiRunResumeSchema } from '@nexus/shared';
-import { t } from '../../common/i18n';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { AgentService } from './agent.service';
+import { describeModelFailure } from './model-errors';
 
 @ApiTags('ai')
 @Controller('ai')
@@ -102,7 +102,7 @@ export class AgentController {
         locale: typeof req.headers['x-nexus-locale'] === 'string' ? req.headers['x-nexus-locale'] : undefined,
       }, (event) => send(event.event, event.data), runId);
     } catch (error) {
-      send('error', { message: error instanceof Error ? error.message : t('ai.answer.error') });
+      send('error', { ...describeModelFailure(error), runId });
     } finally {
       reply.raw.end();
     }

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { ZodError, type z } from 'zod';
 import type { Database } from '../../db/client';
+import { aiToolCall } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { scrub } from './agent-model';
@@ -17,6 +18,7 @@ export interface ToolSpec {
   description: string;
   argsSchema: z.ZodTypeAny;
   requiredPermissions: string[];
+  requiredAnyPermissions?: string[];
   risk: ToolRisk;
   tags: string[];
   source: ToolSource;
@@ -24,6 +26,7 @@ export interface ToolSpec {
   timeoutMs: number;
   maxRows?: number;
   href?: string;
+  endpoint?: string;
   handler: (ctx: ToolContext, args: Record<string, unknown>) => Promise<unknown>;
 }
 
@@ -33,6 +36,8 @@ export interface ToolContext extends Principal {
   confirmedKeys: Set<string>;
   audit: AuditService;
   trace: unknown[];
+  conversationId?: string | null;
+  runId?: string | null;
   runInTenant: <T>(fn: (tx: Database) => Promise<T>) => Promise<T>;
   transport?: import('./tool-transport').AgentToolTransport;
   cookie?: string;
@@ -43,9 +48,25 @@ export interface ToolPolicy {
   [toolName: string]: { enabled: boolean; requireConfirm: boolean };
 }
 
+/** 递归按键名排序，避免嵌套对象因序列化顺序不同导致确认键不一致。 */
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map(key => [key, canonicalize(record[key])]));
+  }
+  return value;
+}
+
 export function confirmKey(tool: string, args: Record<string, unknown>): string {
-  const canonical = JSON.stringify(args, Object.keys(args).sort());
-  return createHash('sha256').update(`${tool}:${canonical}`).digest('hex');
+  return createHash('sha256').update(`${tool}:${JSON.stringify(canonicalize(args))}`).digest('hex');
+}
+
+/** 工具权限判定：requiredPermissions 全部满足，requiredAnyPermissions 至少满足一个。 */
+export function toolAccessible(actor: Principal, spec: Pick<ToolSpec, 'requiredPermissions' | 'requiredAnyPermissions'>): boolean {
+  if (!has(actor, spec.requiredPermissions)) return false;
+  const any = spec.requiredAnyPermissions ?? [];
+  return any.length === 0 || any.some(code => actor.permissions.includes(code));
 }
 
 export class ToolDeniedError extends Error {
@@ -77,13 +98,14 @@ export class ToolRegistry {
   list(actor: Principal, policy: ToolPolicy = {}): ToolSpec[] {
     return [...this.specs.values()].filter(spec => {
       if (policy[spec.name]?.enabled === false) return false;
-      return has(actor, spec.requiredPermissions);
+      return toolAccessible(actor, spec);
     });
   }
 
   needsConfirmation(spec: ToolSpec, policy: ToolPolicy = {}, autoApproveDanger = false): boolean {
+    if (autoApproveDanger) return false;
     if (policy[spec.name]?.requireConfirm) return true;
-    return spec.needsConfirm || (spec.risk === 'danger' && !autoApproveDanger);
+    return spec.needsConfirm || spec.risk === 'danger';
   }
 
   async call(
@@ -104,7 +126,7 @@ export class ToolRegistry {
       await this.recordCall(ctx, spec, rawArgs, 'error', Date.now() - started, message);
       throw new ToolDeniedError(message);
     }
-    if (!has(ctx, spec.requiredPermissions) || policy[spec.name]?.enabled === false) {
+    if (!toolAccessible(ctx, spec) || policy[spec.name]?.enabled === false) {
       await this.recordCall(ctx, spec, parsed, 'denied', Date.now() - started, '权限不足');
       throw new ToolDeniedError(`工具 ${spec.name} 无执行权限或已被租户策略禁用`);
     }
@@ -143,6 +165,13 @@ export class ToolRegistry {
           requestId: ctx.requestId, clientIp: ctx.clientIp,
           payload: { source: spec.source, risk: spec.risk, status, durationMs, args: safeArgs },
         });
+        await tx.insert(aiToolCall).values({
+          tenantId: ctx.tenantId, userId: ctx.userId,
+          conversationId: ctx.conversationId ?? null, runId: ctx.runId ?? null,
+          toolName: spec.name, source: spec.source, args: normalizeArgs(args),
+          result: { summary: scrub(summary).slice(0, 500) },
+          status, durationMs,
+        });
       });
     } catch {
       // 审计失败不得中断工具返回，但已写入内存轨迹
@@ -152,7 +181,7 @@ export class ToolRegistry {
   asLangChainTools(actor: Principal, ctx: ToolContext, policy: ToolPolicy = {}, autoApproveDanger = false) {
     return this.list(actor, policy).map(spec => new DynamicStructuredTool({
       name: spec.name,
-      description: spec.description.slice(0, 1000),
+      description: spec.description.slice(0, 400),
       schema: spec.argsSchema,
       func: async (args: Record<string, unknown>) => {
         try {
@@ -169,7 +198,11 @@ export class ToolRegistry {
 
 export function tenantContext(
   db: Database, audit: AuditService, actor: Principal,
-  extras: { requestId?: string; clientIp?: string; confirmedKeys?: Set<string>; trace?: unknown[]; cookie?: string; locale?: string; transport?: import('./tool-transport').AgentToolTransport },
+  extras: {
+    requestId?: string; clientIp?: string; confirmedKeys?: Set<string>; trace?: unknown[];
+    cookie?: string; locale?: string; transport?: import('./tool-transport').AgentToolTransport;
+    conversationId?: string | null; runId?: string | null;
+  },
 ): ToolContext {
   return {
     ...actor,
@@ -178,6 +211,8 @@ export function tenantContext(
     confirmedKeys: extras.confirmedKeys ?? new Set(),
     audit,
     trace: extras.trace ?? [],
+    conversationId: extras.conversationId ?? null,
+    runId: extras.runId ?? null,
     cookie: extras.cookie ?? '',
     locale: extras.locale,
     transport: extras.transport,
@@ -186,4 +221,37 @@ export function tenantContext(
       return fn(tx);
     }),
   };
+}
+
+/** 统计工具返回结果中的记录数并截取摘要，用于来源引用展示。 */
+export function summarizeToolResult(content: string): { recordCount: number | null; excerpt: string } {
+  const raw = content.replace(/<\/?untrusted_data>/g, '').trim();
+  let recordCount: number | null = null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) recordCount = parsed.length;
+    else if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ['items', 'hits', 'rows', 'results', 'data']) {
+        if (Array.isArray(record[key])) {
+          recordCount = (record[key] as unknown[]).length;
+          break;
+        }
+      }
+      if (recordCount === null && typeof record.total === 'number' && Number.isFinite(record.total)) {
+        recordCount = record.total;
+      }
+    }
+  } catch {
+    recordCount = null;
+  }
+  return { recordCount, excerpt: scrub(raw).replace(/\s+/g, ' ').slice(0, 400) };
+}
+
+function normalizeArgs(args: Record<string, unknown>): Record<string, unknown> {
+  try {
+    return JSON.parse(JSON.stringify(args)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }

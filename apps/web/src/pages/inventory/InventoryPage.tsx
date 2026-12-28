@@ -208,7 +208,7 @@ export function InventoryPage() {
       </div>
     </div>
     <Card size="small" className="nx-table">
-      <Tabs activeKey={tab} onChange={v => { setTab(v as Tab); setPage(1); setKeyword(''); }} items={[
+      <Tabs className="nx-subtabs" activeKey={tab} onChange={v => { setTab(v as Tab); setPage(1); setKeyword(''); }} items={[
         { key: 'balances', label: t('inventory.tab.balances') }, { key: 'transactions', label: t('inventory.tab.transactions') }, { key: 'counts', label: t('inventory.tab.counts') }, { key: 'batches', label: t('inventory.tab.batches') }, { key: 'trace', label: t('inventory.tab.trace') }, { key: 'valuation', label: t('inventory.tab.valuation') }, { key: 'warehouses', label: t('inventory.tab.warehouses') },
       ]} tabBarExtraContent={<Button icon={<ReloadOutlined />} type="text" aria-label={t('inventory.refresh')} onClick={() => qc.invalidateQueries({queryKey: ['inventory']})} />} />
       {tab !== 'transactions' && tab !== 'valuation' && tab !== 'trace' && tab !== 'counts' && <Input.Search key={tab} placeholder={t(`inventory.search.${tab === 'balances' ? 'balances' : tab === 'warehouses' ? 'warehouses' : 'batches'}`)} allowClear style={{ maxWidth: 300, marginBottom: 16 }} onSearch={v => { setPage(1); setKeyword(v.trim()); }} />}

@@ -6,6 +6,7 @@ import {
   InboxOutlined,
   LineChartOutlined,
   ProfileOutlined,
+  ReadOutlined,
   RiseOutlined,
   RobotOutlined,
   ShoppingCartOutlined,
@@ -233,6 +234,7 @@ export function Dashboard() {
   const canSales = can(PERMISSIONS.SALES_ORDER_VIEW);
   const canAlerts = can(PERMISSIONS.ALERT_VIEW);
   const canAi = can(PERMISSIONS.AI_ASSISTANT_USE);
+  const canKnowledge = can(PERMISSIONS.AI_KNOWLEDGE_USE);
 
   const summary = useQuery({ queryKey: ['workflow', 'summary'], queryFn: workflowApi.summary });
   const myTasks = useQuery({
@@ -325,9 +327,13 @@ export function Dashboard() {
                 {t('dashboard.bi')}
               </Button>
             )}
-            {canAi && (
+            {canAi ? (
               <Button className="nx-hero-btn-primary" icon={<RobotOutlined />} onClick={() => navigate('/ai')}>
                 {t('dashboard.askAi')}
+              </Button>
+            ) : canKnowledge && (
+              <Button className="nx-hero-btn-primary" icon={<ReadOutlined />} onClick={() => navigate('/knowledge')}>
+                {t('nav.knowledge')}
               </Button>
             )}
           </Space>

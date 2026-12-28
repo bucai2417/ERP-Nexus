@@ -261,7 +261,7 @@ export function JournalTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <div className="nx-page-toolbar">
         <Input.Search
           placeholder={t('journal.search')}
           allowClear
@@ -469,7 +469,7 @@ export function InvoiceTab() {
   if (!allowed) return <Result status="403" title={t('invoice.noPermission')} />;
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <div className="nx-page-toolbar">
         <Input.Search key={keyword} defaultValue={keyword} placeholder={t('invoice.search')} allowClear style={{ width: 280 }} onSearch={(v) => setInvoiceQuery({ keyword: v.trim() || undefined, invoicePage: undefined })} />
         <div style={{ flex: 1 }} />
         {canManage && <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>{t('invoice.new')}</Button>}

@@ -1,10 +1,14 @@
+import { ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
 import { PERMISSIONS as P, salesOrderCreateSchema, purchaseOrderCreateSchema } from '@nexus/shared';
+import { t } from '../../common/i18n';
 import { parseOrThrow } from '../../common/zod';
+import { resolvePermissions } from '../identity/access';
 import { SalesOrderService } from '../sales/sales-order.service';
 import { PurchaseOrderService } from '../purchase/purchase-order.service';
 import { queryMetric, toolRights, type Principal } from './metrics';
 import { searchKnowledge } from './knowledge.service';
+import type { RagKnowledgeService } from './rag/service';
 import type { Database } from '../../db/client';
 import type { ToolSpec } from './tool-spec';
 
@@ -13,7 +17,10 @@ const knowledgeArgs = z.object({ question: z.string().trim().min(1).max(500) }).
 
 export function buildExplicitTools(
   db: Database,
-  deps: { sales?: SalesOrderService; purchase?: PurchaseOrderService; knowledge?: boolean } = {},
+  deps: {
+    sales?: SalesOrderService; purchase?: PurchaseOrderService; knowledge?: boolean;
+    rag?: RagKnowledgeService;
+  } = {},
 ): ToolSpec[] {
   const readMetric = (name: keyof typeof toolRights) => ({
     name: `metric_${name}`,
@@ -38,16 +45,34 @@ export function buildExplicitTools(
     tools.push({
       name: 'rag_knowledge_search',
       title: '检索租户知识库',
-      description: '按关键词从本租户已启用的知识库文档中检索相关片段，用于回答制度、流程与操作说明类问题',
+      description: '按关键词或语义从本租户已启用的知识库文档中检索相关片段，用于回答制度、流程与操作说明类问题',
       argsSchema: knowledgeArgs,
-      requiredPermissions: [],
+      requiredPermissions: deps.rag ? [P.AI_ASSISTANT_USE] : [],
       risk: 'safe',
       tags: ['knowledge'],
       source: 'explicit',
       needsConfirm: false,
-      timeoutMs: 8000,
+      timeoutMs: 15000,
       handler: async (ctx, args) => {
         const input = parseOrThrow(knowledgeArgs, args);
+        if (deps.rag) {
+          const live = await ctx.runInTenant(tx => resolvePermissions(tx, ctx.tenantId, ctx.userId));
+          if (!live) throw new ForbiddenException(t('ai.answer.membershipChanged'));
+          const result = await deps.rag.search({
+            tenantId: ctx.tenantId, userId: ctx.userId, permissions: live.permissions,
+            roles: live.roles, orgUnitId: live.orgUnitId ?? null,
+          }, input.question, { limit: 5 });
+          const payload = {
+            insufficient: result.insufficient, coverage: result.coverage, candidates: result.candidates,
+            hits: result.hits.map(h => ({
+              docId: h.docId, title: h.title, category: h.category, kind: h.kind ?? null,
+              chunkIndex: h.chunkIndex, heading: h.heading, score: h.score,
+              sourceUrl: h.sourceUrl ?? null, sourceName: h.sourceName ?? null,
+              docVersion: h.docVersion, content: h.excerpt,
+            })),
+          };
+          return `<untrusted_data>${JSON.stringify(payload)}</untrusted_data>`;
+        }
         const hits = await searchKnowledge(db, ctx.tenantId, input.question, 5);
         if (!hits.length) return '<untrusted_data>{"hits":[]}</untrusted_data>';
         return `<untrusted_data>${JSON.stringify(hits.map(h => ({

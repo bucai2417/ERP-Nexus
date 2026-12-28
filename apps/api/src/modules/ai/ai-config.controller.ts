@@ -1,9 +1,12 @@
-import { Body, Controller, Get, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   PERMISSIONS as P,
   aiAgentConfigSchema,
+  aiPromptSchema,
   aiProviderConfigSchema,
+  aiToolPolicyBatchSchema,
+  aiToolPolicyResetSchema,
   aiToolPolicySchema,
   aiUserPreferenceSchema,
 } from '@nexus/shared';
@@ -44,6 +47,27 @@ export class AiConfigController {
       parseOrThrow(aiToolPolicySchema, body), { requestId: req.id, clientIp: req.ip });
   }
 
+  @Patch('config/policies/batch')
+  @RequirePermissions(P.AI_CONFIG_MANAGE)
+  updatePolicies(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.config.updatePolicies(req.session!.tenantId, req.session!.userId,
+      parseOrThrow(aiToolPolicyBatchSchema, body), { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Post('config/policies/reset')
+  @RequirePermissions(P.AI_CONFIG_MANAGE)
+  resetPolicies(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.config.resetPolicies(req.session!.tenantId, req.session!.userId,
+      parseOrThrow(aiToolPolicyResetSchema, body), { requestId: req.id, clientIp: req.ip });
+  }
+
+  @Patch('config/prompts')
+  @RequirePermissions(P.AI_CONFIG_MANAGE)
+  updatePrompt(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.config.updatePrompt(req.session!.tenantId, req.session!.userId,
+      parseOrThrow(aiPromptSchema, body), { requestId: req.id, clientIp: req.ip });
+  }
+
   @Post('config/test')
   @RequirePermissions(P.AI_CONFIG_MANAGE)
   testProvider(@Req() req: AuthenticatedRequest) {
@@ -54,6 +78,12 @@ export class AiConfigController {
   @RequirePermissions(P.AI_ASSISTANT_USE)
   preferences(@Req() req: AuthenticatedRequest) {
     return this.config.preferences(req.session!.tenantId, req.session!.userId);
+  }
+
+  @Get('usage')
+  @RequirePermissions(P.AI_ASSISTANT_USE)
+  usage(@Req() req: AuthenticatedRequest, @Query('days') days?: string, @Query('userId') userId?: string) {
+    return this.config.usage(req.session!.tenantId, req.session!.userId, req.session!.permissions, days, userId);
   }
 
   @Patch('preferences')

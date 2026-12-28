@@ -28,7 +28,22 @@ export const sessionUserSchema = z.object({
   permissions: z.array(z.string()),
   orgUnitId: z.string().uuid().nullable().optional(),
   mustChangePassword: z.boolean().optional(),
+  navEntries: z.array(z.string()).nullable().optional(),
 });
+
+export const userNavUpdateSchema = z.object({
+  entries: z.array(z.string().min(1).max(120)).max(120),
+  mode: z.enum(['role', 'custom']).optional(),
+}).strict();
+
+export const roleNavUpdateSchema = z.object({
+  entries: z.array(z.string().min(1).max(120)).max(120),
+  mode: z.enum(['role', 'custom']).optional(),
+}).strict();
+
+export type RoleNavUpdateInput = z.infer<typeof roleNavUpdateSchema>;
+
+export type UserNavUpdateInput = z.infer<typeof userNavUpdateSchema>;
 
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -735,6 +750,12 @@ export const manufacturingOverheadAllocateSchema = z.object({
   businessDate: z.string().date().optional().or(z.literal('')),
 }).strict();
 export type ManufacturingOverheadAllocateInput = z.infer<typeof manufacturingOverheadAllocateSchema>;
+
+export const manufacturingOverheadAllocateByHoursSchema = z.object({
+  businessDate: z.string().date().optional().or(z.literal('')),
+  dryRun: z.boolean().optional(),
+}).strict();
+export type ManufacturingOverheadAllocateByHoursInput = z.infer<typeof manufacturingOverheadAllocateByHoursSchema>;
 
 export const productionReworkSchema = z.object({
   quantity: quantityInput,

@@ -3,9 +3,11 @@ import { BellOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
+import { PERMISSIONS } from '@nexus/shared';
 import {
   ApiError, REPORT_SUBSCRIPTION_TYPE_LABEL, subscriptionApi, type ReportSubscriptionItem,
 } from '../../services/api';
+import { usePermissions } from '../../hooks/usePermissions';
 import { statusToneStyle } from '../../theme';
 
 const TYPES = Object.keys(REPORT_SUBSCRIPTION_TYPE_LABEL);
@@ -114,6 +116,8 @@ export function SubscriptionCard() {
   const { message } = App.useApp();
   const { t, locale } = useI18n();
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const canManage = can(PERMISSIONS.SYSTEM_JOB_MANAGE);
   const [creating, setCreating] = useState(false);
   const subs = useQuery({ queryKey: ['subscriptions'], queryFn: subscriptionApi.list });
 
@@ -148,9 +152,11 @@ export function SubscriptionCard() {
       extra={
         <Space>
           <Tag color="blue" bordered={false}>{t('sub.tag')}</Tag>
-          <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-            {t('sub.new')}
-          </Button>
+          {canManage && (
+            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+              {t('sub.new')}
+            </Button>
+          )}
         </Space>
       }
     >
@@ -176,6 +182,7 @@ export function SubscriptionCard() {
                 <Switch
                   size="small"
                   checked={v}
+                  disabled={!canManage}
                   loading={toggle.isPending && toggle.variables?.id === r.id}
                   onChange={(checked) => toggle.mutate({ id: r.id, enabled: checked })}
                 />
@@ -192,14 +199,16 @@ export function SubscriptionCard() {
             width: 150,
             render: (_, r) => (
               <Space size={0}>
-                <Button size="small" type="link" loading={run.isPending && run.variables === r.id} onClick={() => run.mutate(r.id)}>
+                <Button size="small" type="link" disabled={!canManage} loading={run.isPending && run.variables === r.id} onClick={() => run.mutate(r.id)}>
                   {t('sub.pushNow')}
                 </Button>
-                <Popconfirm title={t('sub.deleteConfirm', { name: r.name })} okText={t('common.delete')} onConfirm={() => remove.mutate(r.id)}>
-                  <Button size="small" type="link" danger>
-                    {t('common.delete')}
-                  </Button>
-                </Popconfirm>
+                {canManage && (
+                  <Popconfirm title={t('sub.deleteConfirm', { name: r.name })} okText={t('common.delete')} onConfirm={() => remove.mutate(r.id)}>
+                    <Button size="small" type="link" danger>
+                      {t('common.delete')}
+                    </Button>
+                  </Popconfirm>
+                )}
               </Space>
             ),
           },

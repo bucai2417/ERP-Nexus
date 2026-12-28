@@ -6,15 +6,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import type { RoleCreateInput, RolePermissionsUpdateInput, RoleUpdateInput, UserCreateInput, UserResetPasswordInput, UserUpdateInput } from '@nexus/shared';
-import { ERROR_CODES } from '@nexus/shared';
+import type { RoleCreateInput, RoleNavUpdateInput, RolePermissionsUpdateInput, RoleUpdateInput, UserCreateInput, UserNavUpdateInput, UserResetPasswordInput, UserUpdateInput } from '@nexus/shared';
+import { ERROR_CODES, NAV_ENTRIES, NAV_GROUPS, NAV_SUBMENUS, defaultAllowedNavEntries, effectiveNavEntries } from '@nexus/shared';
 import * as argon2 from 'argon2';
 import { v7 as uuidv7 } from 'uuid';
 import type { PageQuery, Paged } from '../../common/pagination';
 import { DEFAULT_ADMIN_PASSWORD } from '../../common/default-admin';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { legalEntity, orgUnit, permission, role, rolePermission, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
+import { legalEntity, orgUnit, permission, role, roleNavConfig, rolePermission, userAccount, userLegalEntityGrant, userNavConfig, userRole, userTenantMembership } from '../../db/schema';
+import { resolvePermissions } from './access';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -34,6 +35,10 @@ export interface UserListItem {
   defaultLegalEntityName: string | null;
   legalEntityIds: string[];
   roles: { id: string; code: string; name: string }[];
+}
+
+function groupKeyOf(key: string): string {
+  return NAV_GROUPS.find((group) => group.entries.some((entry) => entry.key === key))?.key ?? '';
 }
 
 export interface RoleListItem {
@@ -521,7 +526,186 @@ export class IdentityAdminService {
     });
   }
 
-  /** 不允许停用/撤销最后一个启用状态的系统管理员（ADMIN 角色）。 */
+  async listNavOptions() {
+    return {
+      groups: NAV_GROUPS.map((group) => ({ key: group.key, labelKey: group.labelKey })),
+      submenus: NAV_SUBMENUS,
+      entries: NAV_ENTRIES.map((entry) => ({
+        key: entry.key,
+        labelKey: entry.labelKey,
+        groupKey: groupKeyOf(entry.key),
+        parentKey: entry.parentKey ?? null,
+        need: entry.need ?? null,
+      })),
+    };
+  }
+
+  private validateNavEntries(entries: string[]): string[] {
+    const unique = [...new Set(entries)];
+    if (unique.some((key) => !NAV_ENTRIES.some((entry) => entry.key === key))) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.nav.invalidEntries') });
+    }
+    return unique;
+  }
+
+  async getRoleNav(tenantId: string, roleId: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode, roleName: role.roleName })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .limit(1);
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
+      const [row] = await tx
+        .select({ entries: roleNavConfig.entries })
+        .from(roleNavConfig)
+        .where(and(eq(roleNavConfig.tenantId, tenantId), eq(roleNavConfig.roleId, roleId)))
+        .limit(1);
+      const allowedKeys = roleRow.roleCode === 'ADMIN'
+        ? NAV_ENTRIES.map((entry) => entry.key)
+        : await tx
+            .select({ code: permission.permissionCode })
+            .from(rolePermission)
+            .innerJoin(permission, eq(permission.id, rolePermission.permissionId))
+            .where(and(eq(rolePermission.tenantId, tenantId), eq(rolePermission.roleId, roleId)))
+            .then((perms) => defaultAllowedNavEntries(perms.map((p) => p.code)));
+      return {
+        roleId,
+        roleCode: roleRow.roleCode,
+        entries: row?.entries ?? null,
+        allowedByPermissions: allowedKeys,
+        effective: row?.entries ? allowedKeys.filter((key) => row.entries.includes(key)) : allowedKeys,
+      };
+    });
+  }
+
+  async updateRoleNav(
+    tenantId: string,
+    actorId: string,
+    roleId: string,
+    input: RoleNavUpdateInput,
+    meta: RequestMeta,
+  ) {
+    const entries = this.validateNavEntries(input.entries);
+    await withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .limit(1);
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
+      if (roleRow.roleCode === 'ADMIN') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.nav.adminRoleLocked') });
+      }
+      await tx
+        .insert(roleNavConfig)
+        .values({ tenantId, roleId, entries, updatedBy: actorId, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [roleNavConfig.tenantId, roleNavConfig.roleId],
+          set: { entries, updatedBy: actorId, updatedAt: new Date() },
+        });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.role.nav.update',
+        resourceType: 'role',
+        resourceId: roleId,
+        payload: { roleCode: roleRow.roleCode, entries, reset: input.mode === 'role' },
+        ...meta,
+      });
+    });
+    return this.getRoleNav(tenantId, roleId);
+  }
+
+  async resetRoleNav(tenantId: string, actorId: string, roleId: string, meta: RequestMeta) {
+    await withTenant(this.database, tenantId, async (tx) => {
+      const [roleRow] = await tx
+        .select({ id: role.id, roleCode: role.roleCode })
+        .from(role)
+        .where(and(eq(role.tenantId, tenantId), eq(role.id, roleId)))
+        .limit(1);
+      if (!roleRow) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-role-does-not-exist') });
+      await tx.delete(roleNavConfig).where(and(eq(roleNavConfig.tenantId, tenantId), eq(roleNavConfig.roleId, roleId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.role.nav.reset',
+        resourceType: 'role',
+        resourceId: roleId,
+        payload: { roleCode: roleRow.roleCode },
+        ...meta,
+      });
+    });
+    return this.getRoleNav(tenantId, roleId);
+  }
+
+  async getUserNav(tenantId: string, targetId: string) {
+    await this.assertUserInTenant(tenantId, targetId);
+    return withTenant(this.database, tenantId, async (tx) => {
+      const access = await resolvePermissions(tx, tenantId, targetId);
+      if (!access) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-user-does-not-exist') });
+      const [row] = await tx
+        .select({ entries: userNavConfig.entries })
+        .from(userNavConfig)
+        .where(and(eq(userNavConfig.tenantId, tenantId), eq(userNavConfig.userId, targetId)))
+        .limit(1);
+      return {
+        userId: targetId,
+        entries: row?.entries ?? null,
+        effective: access.navEntries ?? defaultAllowedNavEntries(access.permissions),
+        allowedByPermissions: defaultAllowedNavEntries(access.permissions),
+        inheritedFromRoles: effectiveNavEntries(access.permissions, null),
+      };
+    });
+  }
+
+  async updateUserNav(
+    tenantId: string,
+    actorId: string,
+    targetId: string,
+    input: UserNavUpdateInput,
+    meta: RequestMeta,
+  ) {
+    await this.assertUserInTenant(tenantId, targetId);
+    const entries = this.validateNavEntries(input.entries);
+    await withTenant(this.database, tenantId, async (tx) => {
+      await tx
+        .insert(userNavConfig)
+        .values({ tenantId, userId: targetId, entries, updatedBy: actorId, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [userNavConfig.tenantId, userNavConfig.userId],
+          set: { entries, updatedBy: actorId, updatedAt: new Date() },
+        });
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.user.nav.update',
+        resourceType: 'user_account',
+        resourceId: targetId,
+        payload: { entries, mode: 'custom' },
+        ...meta,
+      });
+    });
+    return this.getUserNav(tenantId, targetId);
+  }
+
+  async resetUserNav(tenantId: string, actorId: string, targetId: string, meta: RequestMeta) {
+    await this.assertUserInTenant(tenantId, targetId);
+    await withTenant(this.database, tenantId, async (tx) => {
+      await tx.delete(userNavConfig).where(and(eq(userNavConfig.tenantId, tenantId), eq(userNavConfig.userId, targetId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'identity.user.nav.reset',
+        resourceType: 'user_account',
+        resourceId: targetId,
+        payload: { mode: 'role' },
+        ...meta,
+      });
+    });
+    return this.getUserNav(tenantId, targetId);
+  }
+
   private async assertNotLastAdmin(tx: Database, tenantId: string, targetId: string, input: UserUpdateInput) {
     const [adminRole] = await tx
       .select({ id: role.id })

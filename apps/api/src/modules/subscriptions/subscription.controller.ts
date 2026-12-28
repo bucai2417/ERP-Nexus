@@ -22,6 +22,7 @@ export class SubscriptionController {
   }
 
   @Post()
+  @RequirePermissions(PERMISSIONS.REPORT_DASHBOARD_VIEW, PERMISSIONS.SYSTEM_JOB_MANAGE)
   create(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.subscriptionService.create(
       req.session!.tenantId,
@@ -32,6 +33,7 @@ export class SubscriptionController {
   }
 
   @Patch(':id')
+  @RequirePermissions(PERMISSIONS.REPORT_DASHBOARD_VIEW, PERMISSIONS.SYSTEM_JOB_MANAGE)
   update(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     return this.subscriptionService.update(
       req.session!.tenantId,
@@ -43,11 +45,13 @@ export class SubscriptionController {
   }
 
   @Delete(':id')
+  @RequirePermissions(PERMISSIONS.REPORT_DASHBOARD_VIEW, PERMISSIONS.SYSTEM_JOB_MANAGE)
   remove(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.subscriptionService.remove(req.session!.tenantId, req.session!.userId, id, meta(req));
   }
 
   @Post(':id/run')
+  @RequirePermissions(PERMISSIONS.REPORT_DASHBOARD_VIEW, PERMISSIONS.SYSTEM_JOB_MANAGE)
   run(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.subscriptionService.runById(req.session!.tenantId, req.session!.userId, id);
   }

@@ -824,7 +824,7 @@ export function BiPage() {
         </div>
       </div>
 
-      <Tabs activeKey={tab} onChange={setTab} items={tabItems} destroyOnHidden={false} />
+      <Tabs className="nx-subtabs" activeKey={tab} onChange={setTab} items={tabItems} destroyOnHidden={false} />
     </div>
   );
 }

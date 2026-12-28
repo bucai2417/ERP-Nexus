@@ -71,7 +71,7 @@ export function PortalPublicPage() {
   const isSupplier = data.partyType === 'SUPPLIER';
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F5F6F8', padding: '32px 16px' }}>
+    <div className="nx-portal-public" style={{ minHeight: '100vh', background: '#F5F6F8', padding: '32px 16px' }}>
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <span className="nx-brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>
@@ -109,6 +109,7 @@ export function PortalPublicPage() {
             size="small"
             rowKey="id"
             pagination={false}
+            scroll={{ x: 'max-content' }}
             dataSource={data.orders}
             locale={{ emptyText: <Empty description={t('portalPublic.noOrders')} image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
             columns={[

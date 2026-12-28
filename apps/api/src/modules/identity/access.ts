@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
-import { PERMISSIONS } from '@nexus/shared';
+import { and, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { PERMISSIONS, effectiveNavEntries } from '@nexus/shared';
 import type { Database } from '../../db/client';
-import { legalEntity, permission, role, rolePermission, tenant, userAccount, userLegalEntityGrant, userRole, userTenantMembership } from '../../db/schema';
+import { legalEntity, permission, role, roleNavConfig, rolePermission, tenant, userAccount, userLegalEntityGrant, userNavConfig, userRole, userTenantMembership } from '../../db/schema';
 
 /** 系统管理员角色码：拥有源码定义的全部权限，不依赖 permission / role_permission 表同步。 */
 export const ADMIN_ROLE_CODE = 'ADMIN';
@@ -15,6 +15,7 @@ export async function resolvePermissions(tx: Database, tenantId: string, userId:
     .select({
       code: permission.permissionCode,
       role: role.roleCode,
+      roleId: role.id,
       scope: role.scopeType,
       displayName: userAccount.displayName,
       legalEntityId: m.defaultLegalEntityId,
@@ -46,9 +47,31 @@ export async function resolvePermissions(tx: Database, tenantId: string, userId:
     const all = await tx.select({ code: permission.permissionCode }).from(permission);
     permissions = [...new Set([...permissions, ...all.map((p) => p.code), ...ALL_PERMISSION_CODES])];
   }
+  const roleIds = [...new Set(rows.flatMap((r) => (r.roleId ? [r.roleId] : [])))];
+  const [userNavRow, roleNavRows] = await Promise.all([
+    tx
+      .select({ entries: userNavConfig.entries })
+      .from(userNavConfig)
+      .where(and(eq(userNavConfig.tenantId, tenantId), eq(userNavConfig.userId, userId)))
+      .limit(1)
+      .then((list) => list[0]),
+    roleIds.length
+      ? tx
+          .select({ entries: roleNavConfig.entries })
+          .from(roleNavConfig)
+          .where(and(eq(roleNavConfig.tenantId, tenantId), inArray(roleNavConfig.roleId, roleIds)))
+      : Promise.resolve([]),
+  ]);
+  const roleEntries = roleNavRows.length
+    ? [...new Set(roleNavRows.flatMap((r) => r.entries ?? []))]
+    : null;
+  const effectiveEntries = userNavRow?.entries
+    ? [...new Set(userNavRow.entries)]
+    : roleEntries;
   return {
     permissions,
     roles,
+    navEntries: effectiveEntries ? effectiveNavEntries(permissions, effectiveEntries) : null,
     displayName: rows[0].displayName,
     legalEntityId: rows[0].legalEntityId,
     orgUnitId: rows[0].orgUnitId,

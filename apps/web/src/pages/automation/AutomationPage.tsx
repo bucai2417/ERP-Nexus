@@ -596,7 +596,7 @@ export function AutomationPage() {
         </div>
       </div>
       <Card size="small">
-        <Tabs
+        <Tabs className="nx-subtabs"
           items={[
             { key: 'rules', label: t('auto.tab.rules'), children: <RulesTab canManage={canManage} /> },
             { key: 'runs', label: t('auto.tab.runs'), children: <RunsTab /> },

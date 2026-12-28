@@ -130,7 +130,7 @@ export function IntegrationsTab() {
 
   return (
     <div>
-      <div style={{ marginBottom: 12, color: '#94A3B8', fontSize: 12 }}>
+      <div className="nx-page-toolbar" style={{ color: '#94A3B8', fontSize: 12 }}>
         {t('int.hint')}
       </div>
       <Table<IntegrationItem>

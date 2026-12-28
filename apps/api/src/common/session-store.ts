@@ -14,6 +14,7 @@ export interface SessionData {
   orgUnitId?: string | null;
   mustChangePassword?: boolean;
   credentialVersion?: string;
+  navEntries?: string[] | null;
 }
 
 export interface SessionStore {

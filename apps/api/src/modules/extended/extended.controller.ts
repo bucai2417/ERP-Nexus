@@ -9,6 +9,7 @@ import {
   budgetOccupationCreateSchema,
   contractChangeCreateSchema,
   inspectionDispositionSchema,
+  manufacturingOverheadAllocateByHoursSchema,
   manufacturingOverheadAllocateSchema,
   manufacturingOverheadCreateSchema,
   productionOrderCompleteSchema,
@@ -18,13 +19,24 @@ import {
   productionReworkSchema,
 } from '@nexus/shared';
 import { z } from 'zod';
+import { AgentTool } from '../../common/agent-tool.decorator';
 import { parsePageQuery } from '../../common/pagination';
+import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { ExtendedService, extendedPermission } from './extended.service';
 import { t } from '../../common/i18n';
 
 const payloadSchema = z.record(z.string(), z.unknown());
+
+const payrollAccrueSchema = z.object({
+  voucherDate: z.string().date().optional().or(z.literal('')),
+}).strict();
+
+const payrollPaySchema = z.object({
+  paidDate: z.string().date().optional().or(z.literal('')),
+  voucherDate: z.string().date().optional().or(z.literal('')),
+}).strict();
 
 @ApiTags('extended')
 @Controller('extended')
@@ -46,6 +58,7 @@ export class ExtendedController {
   }
 
   @Get('assets/depreciation')
+  @RequirePermissions(extendedPermission('assets', 'view'))
   assetDepreciation(@Req() req: AuthenticatedRequest, @Query('asOf') asOf?: string) {
     this.check(req, 'assets', 'view');
     return this.extendedService.assetDepreciation(
@@ -82,6 +95,7 @@ export class ExtendedController {
   }
 
   @Get('boms/:id/lines')
+  @RequirePermissions(extendedPermission('boms', 'view'))
   bomLines(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'boms', 'view');
     return this.extendedService.listBomLines(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
@@ -101,6 +115,7 @@ export class ExtendedController {
   }
 
   @Get('production-orders/:id/issue-preview')
+  @RequirePermissions(extendedPermission('production-orders', 'view'))
   productionIssuePreview(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'production-orders', 'view');
     return this.extendedService.productionOrderIssuePreview(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
@@ -172,6 +187,7 @@ export class ExtendedController {
   }
 
   @Get('production-orders/:id/outputs')
+  @RequirePermissions(extendedPermission('production-orders', 'view'))
   productionOutputs(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'production-orders', 'view');
     return this.extendedService.listProductionOutputs(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
@@ -204,12 +220,14 @@ export class ExtendedController {
   }
 
   @Get('production-orders/:id/variance')
+  @RequirePermissions(extendedPermission('production-orders', 'view'))
   productionCostVariance(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'production-orders', 'view');
     return this.extendedService.productionCostVariance(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
   }
 
   @Get('manufacturing-overheads')
+  @RequirePermissions(extendedPermission('production-orders', 'view'))
   listManufacturingOverheads(@Req() req: AuthenticatedRequest, @Query('period') period?: string) {
     this.check(req, 'production-orders', 'view');
     return this.extendedService.listManufacturingOverheads(req.session!.tenantId, period || undefined, req.session!.legalEntityId ?? null);
@@ -240,7 +258,21 @@ export class ExtendedController {
     );
   }
 
+  @Post('manufacturing-overheads/:id/allocate-by-hours')
+  allocateManufacturingOverheadByHours(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('production-orders', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    return this.extendedService.allocateManufacturingOverheadByHours(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      parseOrThrow(manufacturingOverheadAllocateByHoursSchema, body),
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
   @Get('contracts/:id/changes')
+  @RequirePermissions(extendedPermission('contracts', 'view'))
   listContractChanges(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'contracts', 'view');
     return this.extendedService.listContractChanges(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
@@ -260,6 +292,7 @@ export class ExtendedController {
   }
 
   @Get('budgets/:id/occupations')
+  @RequirePermissions(extendedPermission('budgets', 'view'))
   listBudgetOccupations(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'budgets', 'view');
     return this.extendedService.listBudgetOccupations(req.session!.tenantId, id);
@@ -288,12 +321,54 @@ export class ExtendedController {
   }
 
   @Get('projects/:id/settlement')
+  @RequirePermissions(extendedPermission('projects', 'view'))
   projectSettlement(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     this.check(req, 'projects', 'view');
     return this.extendedService.projectSettlement(req.session!.tenantId, id, req.session!.legalEntityId ?? null);
   }
 
+  @Get('payroll-records/summary')
+  @AgentTool({ expose: 'deny' })
+  @RequirePermissions(extendedPermission('payroll-records', 'view'))
+  payrollSummary(@Req() req: AuthenticatedRequest, @Query('period') period?: string) {
+    this.check(req, 'payroll-records', 'view');
+    return this.extendedService.payrollSummary(
+      req.session!.tenantId,
+      period ? parseOrThrow(accountingPeriodSchema, period) : undefined,
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('payroll-records/:id/accrue')
+  accruePayroll(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('payroll-records', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    const input = parseOrThrow(payrollAccrueSchema, body);
+    return this.extendedService.accruePayroll(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      { voucherDate: input.voucherDate || undefined },
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
+  @Post('payroll-records/:id/pay')
+  payPayroll(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.assertPermissions(req, [extendedPermission('payroll-records', 'manage'), PERMISSIONS.FINANCE_LEDGER_MANAGE]);
+    const input = parseOrThrow(payrollPaySchema, body);
+    return this.extendedService.payPayroll(
+      req.session!.tenantId,
+      req.session!.userId,
+      id,
+      { paidDate: input.paidDate || undefined, voucherDate: input.voucherDate || undefined },
+      { requestId: req.id, clientIp: req.ip },
+      req.session!.legalEntityId ?? null,
+    );
+  }
+
   @Get(':entity')
+  @AgentTool({ expose: 'deny' })
   list(@Req() req: AuthenticatedRequest, @Param('entity') entity: string, @Query() query: Record<string, unknown>) {
     this.check(req, entity, 'view');
     const page = parsePageQuery(query);

@@ -10,5 +10,10 @@
   "lang": "zh-CN",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "AI 助手", "short_name": "AI 助手", "url": "/ai" },
+    { "name": "企业知识库", "short_name": "知识库", "url": "/knowledge" },
+    { "name": "销售订单", "short_name": "销售", "url": "/sales/orders" }
   ]
 }

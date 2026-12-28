@@ -8,6 +8,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { I18nProvider, useI18n } from './i18n';
+import { AUTH_UNAUTHORIZED_EVENT } from './services/api';
 import { nexusTheme } from './theme';
 import './styles.css';
 
@@ -16,6 +17,14 @@ const queryClient = new QueryClient({
     queries: { retry: 1, staleTime: 30_000 },
   },
 });
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(AUTH_UNAUTHORIZED_EVENT, () => {
+    if (window.location.pathname === '/login') return;
+    queryClient.clear();
+    window.location.replace('/login');
+  });
+}
 
 function Root() {
   const { locale } = useI18n();

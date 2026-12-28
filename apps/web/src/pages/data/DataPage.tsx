@@ -287,7 +287,7 @@ export function DataPage() {
       </div>
 
       <Card size="small">
-        <Tabs
+        <Tabs className="nx-subtabs"
           activeKey={tab}
           onChange={setTab}
           items={[

@@ -880,7 +880,7 @@ export function FinanceWorkbenchPage() {
         <Button icon={<ReloadOutlined />} onClick={() => void invalidate()}>{t('fw.refresh')}</Button>
       </div>
       <Card size="small" className="nx-table">
-        <Tabs
+        <Tabs className="nx-subtabs"
           activeKey={tabItems.some((i) => i.key === searchParams.get('tab')) ? searchParams.get('tab')! : 'core'}
           onChange={(key) => setSearchParams({ tab: key })}
           items={tabItems}

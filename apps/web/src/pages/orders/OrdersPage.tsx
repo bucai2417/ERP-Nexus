@@ -229,7 +229,7 @@ function FulfillModal({
           {t(isDelivery ? 'orders.fulfill.noticeDelivery' : 'orders.fulfill.noticeReceipt')}
         </Typography.Text>
         <Flex gap={10} wrap>
-          <div style={{ width: 300 }}>
+          <div style={{ width: 300, maxWidth: '100%' }}>
             <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.fulfill.warehouse')}</div>
             <Select
               style={{ width: '100%' }}
@@ -240,11 +240,11 @@ function FulfillModal({
               options={activeWarehouses.map((w) => ({ value: w.id, label: `${w.warehouseCode} · ${w.warehouseName}` }))}
             />
           </div>
-          <div style={{ width: 170 }}>
+          <div style={{ width: 170, maxWidth: '100%' }}>
             <div style={{ fontSize: 13, marginBottom: 4 }}>{t('orders.fulfill.date')}</div>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div style={{ flex: 1, minWidth: 180 }}>
+          <div style={{ flex: 1, minWidth: 140 }}>
             <div style={{ fontSize: 13, marginBottom: 4 }}>{t('common.remark')}</div>
             <Input value={remark} maxLength={1000} onChange={(e) => setRemark(e.target.value)} placeholder={t('orders.fulfill.optional')} />
           </div>

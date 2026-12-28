@@ -85,7 +85,7 @@ export function AttachmentsPage() {
         </Card>
       )}
       <Card size="small" className="nx-table">
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <div className="nx-page-toolbar">
           <Input.Search
             placeholder={t('attachments.search')}
             allowClear

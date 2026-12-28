@@ -55,7 +55,6 @@ export const config = {
     endpoint: process.env.NEXUS_AI_BASE_URL?.trim(),
     model: process.env.NEXUS_AI_MODEL?.trim(),
     key: process.env.NEXUS_AI_KEY,
-    tenants: (process.env.NEXUS_AI_TENANTS ?? '').split(',').map(id => id.trim()).filter(Boolean),
   },
 };
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import { ERROR_CODES, type ScheduledJobUpdateInput } from '@nexus/shared';
@@ -10,6 +10,8 @@ import { AutomationService } from '../automation/automation.service';
 import { BriefingService } from '../insights/briefing.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { WorkflowService } from '../workflow/workflow.service';
+import { RagKnowledgeService } from '../ai/rag/service';
+import { KbConnectorService } from '../ai/rag/connector.service';
 import { t } from '../../common/i18n';
 
 interface BuiltinJob {
@@ -50,6 +52,18 @@ const BUILTIN_JOBS: BuiltinJob[] = [
     description: '每个租户向拥有报表查看权限的成员推送经营简报（本月销售额、采购、开票、回款环比，风险与待办）。',
     intervalSeconds: 86400,
   },
+  {
+    jobCode: 'AI_KB_SYNC',
+    jobName: '知识库 URL 自动同步',
+    description: '扫描启用了同步周期的 URL 知识文档，到期后重新抓取、比对内容并在变更时生成新版本。',
+    intervalSeconds: 600,
+  },
+  {
+    jobCode: 'AI_KB_CONNECTOR_SYNC',
+    jobName: '外部知识库连接器同步',
+    description: '扫描启用且到期的外部知识库连接器（飞书知识库），拉取文档变更并增量更新知识文档与分块索引。',
+    intervalSeconds: 600,
+  },
 ];
 
 function messageOf(error: unknown): string {
@@ -64,6 +78,8 @@ export class SchedulerService {
     private readonly subscriptions?: SubscriptionService,
     private readonly automation?: AutomationService,
     private readonly briefing?: BriefingService,
+    @Optional() private readonly rag?: RagKnowledgeService,
+    @Optional() private readonly connectors?: KbConnectorService,
   ) {}
 
   /** 登记内置任务（幂等）；NEXUS_ESCALATION_INTERVAL_MS 可覆盖超时转办周期。 */
@@ -201,6 +217,14 @@ export class SchedulerService {
     if (jobCode === 'DAILY_BRIEFING') {
       if (!this.briefing) return { tenants: 0, notified: 0 };
       return { ...(await this.briefing.pushDailyBriefings()) };
+    }
+    if (jobCode === 'AI_KB_SYNC') {
+      if (!this.rag) return { tenants: 0, checked: 0, updated: 0, unchanged: 0, failed: 0 };
+      return { ...(await this.rag.syncDueUrls()) };
+    }
+    if (jobCode === 'AI_KB_CONNECTOR_SYNC') {
+      if (!this.connectors) return { tenants: 0, checked: 0, updated: 0, unchanged: 0, failed: 0 };
+      return { ...(await this.connectors.syncDue()) };
     }
     throw new Error(`未知调度任务：${jobCode}`);
   }

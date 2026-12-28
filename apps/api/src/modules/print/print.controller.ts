@@ -20,6 +20,7 @@ import {
   printTemplateCreateSchema,
   printTemplateUpdateSchema,
 } from '@nexus/shared';
+import { AgentTool } from '../../common/agent-tool.decorator';
 import { DOCUMENT_ENTITY_VIEW_PERMISSION } from '../../common/document-entity';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
@@ -45,6 +46,7 @@ export class PrintController {
   constructor(private readonly printService: PrintService) {}
 
   @Get('templates')
+  @AgentTool({ expose: 'deny' })
   listTemplates(@Req() req: AuthenticatedRequest, @Query('entityType') entityType?: string) {
     return this.printService.listTemplates(req.session!.tenantId, typeof entityType === 'string' ? entityType : undefined);
   }
@@ -79,6 +81,7 @@ export class PrintController {
   }
 
   @Get('render/:entity/:id')
+  @AgentTool({ expose: 'deny' })
   render(@Req() req: AuthenticatedRequest, @Param('entity') entity: string, @Param('id') id: string) {
     if (!isDocumentEntityType(entity)) {
       throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.unsupported-document-type') });

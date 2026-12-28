@@ -61,6 +61,7 @@ export class SessionGuard implements CanActivate {
         legalEntityIds: books?.ids ?? [],
         roles: access.roles,
         permissions: scopedPermissions,
+        navEntries: access.navEntries,
         orgUnitId: access.orgUnitId ?? null,
         mustChangePassword: false,
       };

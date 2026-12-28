@@ -400,6 +400,125 @@
       "when": 1798473600000,
       "tag": "0056_ai_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798560000000,
+      "tag": "0057_ai_rag_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798646400000,
+      "tag": "0058_ai_kb_upgrade",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798732800000,
+      "tag": "0059_ai_local_embedding",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798819200000,
+      "tag": "0060_ai_chat_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798905600000,
+      "tag": "0061_ai_model_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798992000000,
+      "tag": "0062_ai_kb_connector",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1799078400000,
+      "tag": "0063_ai_user_max_retries",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1799164800000,
+      "tag": "0064_ai_prompt_overrides",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1799251200000,
+      "tag": "0065_knowledge_use_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1799337600000,
+      "tag": "0066_default_rag_mode_force",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1799424000000,
+      "tag": "0067_rag_mode_default_auto",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1799510400000,
+      "tag": "0068_ai_query_reasoning",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1799596800000,
+      "tag": "0069_ai_insights",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1799683200000,
+      "tag": "0070_ai_user_auto_approve",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1799769600000,
+      "tag": "0071_ai_agent_defaults",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1799856000000,
+      "tag": "0072_user_nav_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1799942400000,
+      "tag": "0073_role_nav_config",
+      "breakpoints": true
     }
   ]
 }

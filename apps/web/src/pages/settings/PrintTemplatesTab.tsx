@@ -3,7 +3,7 @@ import {
   ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, PrinterOutlined, RotateLeftOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, AutoComplete, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { App, AutoComplete, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import {
   ApiError, DOCUMENT_ENTITY_LABEL, printApi,
@@ -249,64 +249,72 @@ function TemplateEditorModal({
         layout="vertical"
         initialValues={toForm(row?.config ?? defaultConfig(initialType), row?.name ?? '')}
       >
-        <div className="nx-modal-section" style={{ marginTop: 14 }}>
-          <div className="nx-modal-section-title">
-            {t('pt.sectionBasic')}
-            {!readOnly && (
-              <span className="nx-modal-section-extra">
-                <Popconfirm
-                  title={t('pt.loadDefaultConfirm')}
-                  okText={t('pt.loadDefault')}
-                  onConfirm={() => form.setFieldsValue(toForm(defaultConfig(entityType), form.getFieldValue('name') ?? ''))}
-                >
-                  <Button type="link" size="small" icon={<RotateLeftOutlined />}>{t('pt.loadDefault')}</Button>
-                </Popconfirm>
-              </span>
-            )}
-          </div>
-          <div className="nx-modal-grid">
-            <Form.Item label={t('pt.entityType')}>
-              <Select
-                value={entityType}
-                disabled={Boolean(row)}
-                options={ENTITY_TYPES.map((code) => ({ value: code, label: t('printEntity.' + code) }))}
-                onChange={(v: DocumentEntityType) => {
-                  setEntityType(v);
-                  if (!row) {
-                    form.setFieldsValue(toForm(defaultConfig(v), form.getFieldValue('name') ?? ''));
-                  }
-                }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="name"
-              label={t('pt.name')}
-              rules={[{ required: true, whitespace: true, message: t('pt.requiredName') }]}
-            >
-              <Input disabled={readOnly} maxLength={100} placeholder={t('pt.namePlaceholder')} />
-            </Form.Item>
-            <Form.Item
-              name="title"
-              label={t('pt.docTitle')}
-              rules={[{ required: true, whitespace: true, message: t('pt.requiredTitle') }]}
-            >
-              <Input maxLength={100} disabled={readOnly} />
-            </Form.Item>
-            <Form.Item name="companyName" label={t('pt.companyName')}>
-              <Input maxLength={200} disabled={readOnly} />
-            </Form.Item>
-          </div>
-        </div>
-        {renderList('headerFields', t('pt.sectionHeader'), t('pt.sectionHeaderExtra'), false)}
-        {renderList('lineColumns', t('pt.sectionLines'), t('pt.sectionLinesExtra'), true)}
-        {renderList('footerFields', t('pt.sectionFooter'), t('pt.sectionFooterExtra'), false)}
-        <div className="nx-modal-section">
-          <div className="nx-modal-section-title">{t('pt.sectionNote')}</div>
-          <Form.Item name="note" label={t('pt.noteLabel')} extra={t('pt.noteMax')} style={{ marginBottom: 0 }}>
-            <Input.TextArea rows={3} maxLength={1000} disabled={readOnly} />
-          </Form.Item>
-        </div>
-        <div className="nx-design-hint">{t('pt.designerHint')}</div>
+        <Tabs
+          className="nx-subtabs"
+          style={{ marginTop: 14 }}
+          items={[
+            { key: 'basic', label: t('pt.sectionBasic'), children: (
+              <div className="nx-modal-section" style={{ marginTop: 0 }}>
+                <div className="nx-modal-section-title">
+                  {t('pt.sectionBasic')}
+                  {!readOnly && (
+                    <span className="nx-modal-section-extra">
+                      <Popconfirm
+                        title={t('pt.loadDefaultConfirm')}
+                        okText={t('pt.loadDefault')}
+                        onConfirm={() => form.setFieldsValue(toForm(defaultConfig(entityType), form.getFieldValue('name') ?? ''))}
+                      >
+                        <Button type="link" size="small" icon={<RotateLeftOutlined />}>{t('pt.loadDefault')}</Button>
+                      </Popconfirm>
+                    </span>
+                  )}
+                </div>
+                <div className="nx-modal-grid">
+                  <Form.Item label={t('pt.entityType')}>
+                    <Select
+                      value={entityType}
+                      disabled={Boolean(row)}
+                      options={ENTITY_TYPES.map((code) => ({ value: code, label: t('printEntity.' + code) }))}
+                      onChange={(v: DocumentEntityType) => {
+                        setEntityType(v);
+                        if (!row) {
+                          form.setFieldsValue(toForm(defaultConfig(v), form.getFieldValue('name') ?? ''));
+                        }
+                      }}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="name"
+                    label={t('pt.name')}
+                    rules={[{ required: true, whitespace: true, message: t('pt.requiredName') }]}
+                  >
+                    <Input disabled={readOnly} maxLength={100} placeholder={t('pt.namePlaceholder')} />
+                  </Form.Item>
+                  <Form.Item
+                    name="title"
+                    label={t('pt.docTitle')}
+                    rules={[{ required: true, whitespace: true, message: t('pt.requiredTitle') }]}
+                  >
+                    <Input maxLength={100} disabled={readOnly} />
+                  </Form.Item>
+                  <Form.Item name="companyName" label={t('pt.companyName')}>
+                    <Input maxLength={200} disabled={readOnly} />
+                  </Form.Item>
+                </div>
+                <div className="nx-modal-section">
+                  <div className="nx-modal-section-title">{t('pt.sectionNote')}</div>
+                  <Form.Item name="note" label={t('pt.noteLabel')} extra={t('pt.noteMax')} style={{ marginBottom: 0 }}>
+                    <Input.TextArea rows={3} maxLength={1000} disabled={readOnly} />
+                  </Form.Item>
+                </div>
+                <div className="nx-design-hint">{t('pt.designerHint')}</div>
+              </div>
+            ) },
+            { key: 'header', label: t('pt.sectionHeader'), children: renderList('headerFields', t('pt.sectionHeader'), t('pt.sectionHeaderExtra'), false) },
+            { key: 'lines', label: t('pt.sectionLines'), children: renderList('lineColumns', t('pt.sectionLines'), t('pt.sectionLinesExtra'), true) },
+            { key: 'footer', label: t('pt.sectionFooter'), children: renderList('footerFields', t('pt.sectionFooter'), t('pt.sectionFooterExtra'), false) },
+          ]}
+        />
         <div className="nx-modal-actions">
           <Button onClick={onClose}>{readOnly ? t('common.close') : t('common.cancel')}</Button>
           {!readOnly && (
@@ -341,7 +349,7 @@ export function PrintTemplatesTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="nx-page-toolbar">
         <Select
           style={{ width: 200 }}
           value={entityFilter}
@@ -351,7 +359,7 @@ export function PrintTemplatesTab() {
         <Typography.Text type="secondary">
           {t('pt.hint')}
         </Typography.Text>
-        <div style={{ flex: 1 }} />
+        <div className="nx-toolbar-spacer" />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditor(null)}>
           {t('pt.new')}
         </Button>
@@ -363,6 +371,7 @@ export function PrintTemplatesTab() {
         loading={all.isLoading}
         dataSource={items}
         pagination={false}
+        scroll={{ x: 'max-content' }}
         columns={[
           { title: t('pt.name'), dataIndex: 'name', render: (v: string) => v },
           {

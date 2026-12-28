@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { PGlite } from '@electric-sql/pglite';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import * as schema from '../src/db/schema';
 import type { Database } from '../src/db/client';
 import { AuditService } from '../src/modules/platform/audit.service';
 import { IdentityAdminService } from '../src/modules/identity/identity-admin.service';
+import { resolvePermissions } from '../src/modules/identity/access';
 
 const db = drizzle(new PGlite(), { schema }) as unknown as Database;
 const audit = new AuditService(db);
@@ -20,6 +21,15 @@ const actorId = randomUUID();
 
 let permissionA = '';
 let permissionB = '';
+
+async function ensurePermission(code: string, name: string, moduleCode: string) {
+  const [existing] = await db.select().from(schema.permission)
+    .where(eq(schema.permission.permissionCode, code)).limit(1);
+  if (existing) return existing;
+  const [created] = await db.insert(schema.permission)
+    .values({ permissionCode: code, permissionName: name, moduleCode }).returning();
+  return created;
+}
 
 beforeAll(async () => {
   await db.execute(sql`set row_security = off`);
@@ -135,5 +145,86 @@ describe('系统设置：角色权限与审计查询', () => {
     // 恢复第一名管理员后，第二名可被撤销 ADMIN
     await identity.updateUser(tenantAId, actorId, u1.id, { accountStatus: 'ACTIVE' }, {});
     await identity.updateUser(tenantAId, actorId, u2.id, { roleIds: [] }, {});
+  });
+
+  it('按用户配置侧边栏入口：与权限取交集、会话实时生效、租户隔离、恢复默认与审计', async () => {
+    const kbPermission = await ensurePermission('ai:config:manage', 'AI 配置', 'ai');
+    const salesPermission = await ensurePermission('sales:order:view', '销售订单查看', 'sales');
+    const role = await identity.createRole(tenantAId, actorId, { roleCode: 'NAV_SALES', roleName: '销售查看' }, {});
+    await identity.setRolePermissions(tenantAId, actorId, role.id, { permissionIds: [salesPermission.id] }, {});
+    const adminActor = await identity.createUser(tenantAId, actorId, {
+      loginName: 'nav_admin_actor', displayName: '导航管理员', password: 'Passw0rd!', roleIds: [],
+    }, {});
+    const user = await identity.createUser(tenantAId, adminActor.id, {
+      loginName: 'nav_sales_user', displayName: '销售用户', password: 'Passw0rd!', roleIds: [role.id],
+    }, {});
+
+    const options = await identity.listNavOptions();
+    expect(options.entries.some((e) => e.key === '/knowledge')).toBe(true);
+    expect(options.entries.find((e) => e.key === '/knowledge')?.need).toBe('ai:config:manage');
+
+    const initial = await identity.getUserNav(tenantAId, user.id);
+    expect(initial.entries).toBeNull();
+    expect(initial.allowedByPermissions).toContain('/sales/orders');
+    expect(initial.allowedByPermissions).not.toContain('/knowledge');
+
+    const saved = await identity.updateUserNav(tenantAId, adminActor.id, user.id, {
+      entries: ['/', '/knowledge', '/sales/orders', '/settings'],
+    }, {});
+    expect(saved.entries).toEqual(['/', '/knowledge', '/sales/orders', '/settings']);
+    expect(saved.effective).toEqual(['/', '/sales/orders']);
+    expect(saved.effective).not.toContain('/knowledge');
+    expect(saved.effective).not.toContain('/settings');
+
+    const access = await resolvePermissions(db as never, tenantAId, user.id);
+    expect(access?.navEntries).toEqual(['/', '/sales/orders']);
+
+    await expect(identity.getUserNav(tenantBId, user.id)).rejects.toMatchObject({ status: 404 });
+    await expect(identity.updateUserNav(tenantBId, actorId, user.id, { entries: null }, {})).rejects.toMatchObject({ status: 404 });
+    await expect(identity.updateUserNav(tenantAId, adminActor.id, user.id, { entries: ['/unknown'] }, {})).rejects.toMatchObject({ status: 400 });
+
+    const reset = await identity.resetUserNav(tenantAId, adminActor.id, user.id, {});
+    expect(reset.entries).toBeNull();
+    expect(reset.effective).toEqual(reset.allowedByPermissions);
+
+    const events = await audit.listEvents(tenantAId, { page: 1, size: 20, keyword: 'identity.user.nav.update' });
+    expect(events.items.some((e) => e.action === 'identity.user.nav.update' && e.resourceId === user.id)).toBe(true);
+  });
+
+  it('角色侧边栏入口优先于权限默认；用户单独覆盖优先于角色；管理员角色不可裁剪', async () => {
+    const salesPermission = await ensurePermission('sales:order:view', '销售订单查看', 'sales');
+    const invoicePermission = await ensurePermission('finance:invoice:view', '发票查看', 'finance');
+    const role = await identity.createRole(tenantAId, actorId, { roleCode: 'ROLE_NAV', roleName: '导航角色' }, {});
+    await identity.setRolePermissions(tenantAId, actorId, role.id, { permissionIds: [salesPermission.id, invoicePermission.id] }, {});
+    const actor = await identity.createUser(tenantAId, actorId, {
+      loginName: 'nav_role_actor', displayName: '导航配置员', password: 'Passw0rd!', roleIds: [],
+    }, {});
+    const user = await identity.createUser(tenantAId, actor.id, {
+      loginName: 'nav_role_member', displayName: '导航成员', password: 'Passw0rd!', roleIds: [role.id],
+    }, {});
+
+    const roleNav = await identity.updateRoleNav(tenantAId, actor.id, role.id, { entries: ['/', '/sales/orders', '/knowledge'] }, {});
+    expect(roleNav.effective).toEqual(['/', '/sales/orders']);
+    let access = await resolvePermissions(db as never, tenantAId, user.id);
+    expect(access?.navEntries).toEqual(['/', '/sales/orders']);
+
+    const userNav = await identity.updateUserNav(tenantAId, actor.id, user.id, { entries: ['/finance', '/inventory'] }, {});
+    expect(userNav.effective).toEqual(['/finance']);
+    access = await resolvePermissions(db as never, tenantAId, user.id);
+    expect(access?.navEntries).toEqual(['/finance']);
+
+    await identity.resetUserNav(tenantAId, actor.id, user.id, {});
+    access = await resolvePermissions(db as never, tenantAId, user.id);
+    expect(access?.navEntries).toEqual(['/', '/sales/orders']);
+
+    await identity.resetRoleNav(tenantAId, actor.id, role.id, {});
+    access = await resolvePermissions(db as never, tenantAId, user.id);
+    expect(access?.navEntries).toBeNull();
+
+    const [adminRole] = await db.select().from(schema.role).where(and(eq(schema.role.tenantId, tenantAId), eq(schema.role.roleCode, 'ADMIN'))).limit(1);
+    await expect(identity.updateRoleNav(tenantAId, actor.id, adminRole.id, { entries: ['/'] }, {})).rejects.toMatchObject({ status: 400 });
+    await expect(identity.getRoleNav(tenantBId, role.id)).rejects.toMatchObject({ status: 404 });
+    const roleEvents = await audit.listEvents(tenantAId, { page: 1, size: 20, keyword: 'identity.role.nav.update' });
+    expect(roleEvents.items.some((e) => e.action === 'identity.role.nav.update' && e.resourceId === role.id)).toBe(true);
   });
 });

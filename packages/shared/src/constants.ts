@@ -88,6 +88,7 @@ export const PERMISSIONS = {
   FINANCE_CONSOLIDATION_VIEW: 'finance:consolidation:view',
   FINANCE_CONSOLIDATION_MANAGE: 'finance:consolidation:manage',
   SYSTEM_AUDIT_VIEW: 'system:audit:view',
+  AI_KNOWLEDGE_USE: 'ai:knowledge:use',
   AI_ASSISTANT_USE: 'ai:assistant:use',
   AI_PROPOSAL_CONFIRM: 'ai:proposal:confirm',
   AI_CONFIG_MANAGE: 'ai:config:manage',

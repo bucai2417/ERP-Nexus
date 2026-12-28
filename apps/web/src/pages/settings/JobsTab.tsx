@@ -195,12 +195,9 @@ export function JobsTab() {
 
   return (
     <div>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message={t('jobs.hint')}
-      />
+      <div className="nx-page-toolbar">
+        <Alert type="info" showIcon message={t('jobs.hint')} style={{ flex: 1 }} />
+      </div>
       <Table<ScheduledJobItem>
         className="nx-table"
         size="small"

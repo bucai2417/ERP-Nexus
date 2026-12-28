@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { PERMISSIONS as P, type AgentCapabilities, type AgentDraft, type AgentMetric, type AgentQuestion, type AgentTool, type AgentTurn, type AgentProposal, salesOrderCreateSchema, purchaseOrderCreateSchema } from '@nexus/shared';
 import type { Database } from '../../db/client';
@@ -14,11 +14,11 @@ import { AgentModel, localPlan, scrub, type ReadTool } from './agent-model';
 import { draftRights, has, queryMetric, reader, toolRights, type Principal } from './metrics';
 import { parseDraft, preview, validateSnapshot } from './draft';
 import { t } from '../../common/i18n';
-import { config } from '../../config';
-import { AiConfigService } from './config.service';
+import { AiConfigService, type EffectiveAiConfig } from './config.service';
 import { AiToolCatalog } from './ai-tool-catalog';
-import { runReactAgent, mergeResumeMessages, type RunEvent } from './react-runner';
-import type { BaseMessage } from '@langchain/core/messages';
+import { ModelRegistryService } from './rag/model-registry.service';
+import { runReactAgent, type RunEvent } from './react-runner';
+import { recoveryQuestion, reviveMessages } from './run-checkpoint';
 import type { AiRunResume } from '@nexus/shared';
 
 import { aiRunEvent } from '../../db/schema';
@@ -35,8 +35,13 @@ function publicProposal(p: typeof aiProposal.$inferSelect): AgentProposal {
   const status = p.status === 'PENDING' && p.expiresAt.getTime() <= Date.now() ? 'EXPIRED' : p.status;
   return { id: p.id, status: status as AgentProposal['status'], draft: p.draft, expiresAt: p.expiresAt.toISOString(), documentNo: p.documentNo };
 }
-function publicTurn(q: typeof aiQueryLog.$inferSelect, p?: typeof aiProposal.$inferSelect): AgentTurn & { trace: AgentTraceEntry[]; usage: AgentUsage } {
-  return { id: q.id, conversationId: q.conversationId, question: q.question, answer: q.answer, createdAt: q.createdAt.toISOString(), mode: q.mode, metrics: q.metrics, proposal: p ? publicProposal(p) : null, trace: q.trace ?? [], usage: q.usage ?? { inputTokens: 0, outputTokens: 0 } };
+function publicTurn(q: typeof aiQueryLog.$inferSelect, p?: typeof aiProposal.$inferSelect) {
+  return {
+    id: q.id, conversationId: q.conversationId, question: q.question, answer: q.answer,
+    createdAt: q.createdAt.toISOString(), mode: q.mode, metrics: q.metrics, proposal: p ? publicProposal(p) : null,
+    trace: q.trace ?? [], usage: q.usage ?? { inputTokens: 0, outputTokens: 0 },
+    citations: q.citations ?? [], ragStats: q.ragStats ?? {}, attachments: [], durationMs: q.durationMs,
+  };
 }
 
 @Injectable()
@@ -49,12 +54,77 @@ export class AgentService {
     private readonly purchase: PurchaseOrderService,
     private readonly aiConfig: AiConfigService,
     private readonly catalog: AiToolCatalog,
+    @Optional() private readonly models?: ModelRegistryService,
   ) {}
 
-  capabilities(actor: Principal): AgentCapabilities {
+  async capabilities(actor: Principal): Promise<AgentCapabilities> {
     const tools: AgentTool[] = this.readers(actor);
     if (has(actor, draftRights('sales')) || has(actor, draftRights('purchase'))) tools.push('draft');
-    return { modelAvailable: this.model.available(actor.tenantId) || config.ai.tenants.includes(actor.tenantId), tools, canConfirm: has(actor, [P.AI_PROPOSAL_CONFIRM]) };
+    let registryReady = false;
+    if (this.models) registryReady = Boolean(await this.models.resolve(actor).catch(() => null));
+    const legacyReady = this.model.available() && has(actor, [P.AI_MODEL_USE]);
+    return {
+      modelAvailable: registryReady || legacyReady,
+      tools,
+      canConfirm: has(actor, [P.AI_PROPOSAL_CONFIRM]),
+    };
+  }
+
+  /** 读取会话绑定的模型渠道与模型，用于模型管理中台解析时的会话级优先级。 */
+  private async conversationModel(actor: Principal, conversationId?: string) {
+    if (!conversationId) return undefined;
+    return this.scoped(actor, async tx => {
+      const [conversation] = await tx.select().from(aiConversation)
+        .where(and(owns(aiConversation, actor), eq(aiConversation.id, conversationId))).limit(1);
+      if (!conversation) return undefined;
+      const settings = (conversation.settings ?? {}) as { providerId?: unknown };
+      const providerId = typeof settings.providerId === 'string' && settings.providerId ? settings.providerId : null;
+      if (!conversation.model && !providerId) return undefined;
+      return { providerId, model: conversation.model ?? null };
+    });
+  }
+
+  private async priorHistory(actor: Principal, conversationId?: string): Promise<{ question: string; answer: string }[]> {
+    if (!conversationId) return [];
+    return this.scoped(actor, async tx => {
+      const rows = await tx.select({ question: aiQueryLog.question, answer: aiQueryLog.answer })
+        .from(aiQueryLog)
+        .where(and(owns(aiQueryLog, actor), eq(aiQueryLog.conversationId, conversationId)))
+        .orderBy(desc(aiQueryLog.createdAt), desc(aiQueryLog.id)).limit(6);
+      return rows.reverse();
+    });
+  }
+
+  /** 优先使用模型管理中台解析的渠道模型，未配置时回退旧的租户 Provider / 环境变量配置。 */
+  private async resolveEffective(actor: Principal, conversationId?: string): Promise<EffectiveAiConfig> {
+    if (this.models) {
+      const requested = await this.conversationModel(actor, conversationId);
+      let resolved = null;
+      try {
+        resolved = await this.models.resolve(actor, requested);
+      } catch (error) {
+        if (!(error instanceof BadRequestException)) throw error;
+        resolved = await this.models.resolve(actor);
+      }
+      if (resolved) {
+        const settings = await this.aiConfig.runtimeSettings(actor.tenantId, actor.userId);
+        return {
+          endpoint: resolved.endpoint,
+          model: resolved.model,
+          apiKey: resolved.apiKey,
+          temperature: resolved.temperature,
+          maxTokens: resolved.maxTokens,
+          maxSteps: settings.maxSteps,
+          dailyTokenLimit: settings.dailyTokenLimit,
+          autoApproveDanger: settings.autoApproveDanger,
+          systemPrompt: settings.systemPrompt,
+          promptOverrides: settings.promptOverrides,
+          policy: settings.policy,
+          streaming: settings.streaming,
+        };
+      }
+    }
+    return this.aiConfig.effective(actor.tenantId, actor.userId, actor.permissions);
   }
 
   toolCatalog(actor: Principal) {
@@ -170,10 +240,7 @@ export class AgentService {
       toolRights[name].forEach(code => rights.add(code));
       return value;
     };
-    if (/付款|转账|打款|发薪|调薪|过账|批量改价|库存调整|直接出库|直接入库|授权|提权|自动审批|payment|transfer|payroll|posting|reprice|stock adjustment|grant|authorize|auto.?approve|执行\s*SQL/i.test(question)) {
-      mode = 'REVIEW';
-      answer = t('ai.answer.refuse');
-    } else if (draftRequest) {
+    if (draftRequest) {
       draftRights(draftRequest.type).forEach(code => rights.add(code));
       draft = await this.scoped(actor, tx => {
         assertAccess(actor, [...rights]);
@@ -184,9 +251,11 @@ export class AgentService {
       answer = t('ai.answer.draftFormat');
     } else {
       if (request.useModel) {
-        if (!this.model.available(tenantId)) throw new BadRequestException(t('ai.answer.modelDisabled'));
+        if (!this.model.available() || !has(actor, [P.AI_MODEL_USE])) {
+          throw new BadRequestException(t('ai.answer.modelDisabled'));
+        }
         try {
-          answer = await this.model.run(tenantId, question, prior, this.readers(actor), read);
+          answer = await this.model.run(question, prior, this.readers(actor), read);
           mode = 'MODEL';
         } catch (error) {
           if (error instanceof ForbiddenException) throw error;
@@ -284,17 +353,13 @@ export class AgentService {
       return emitChain;
     };
     const question = scrub(request.question);
-    if (/付款|转账|打款|发薪|调薪|过账|批量改价|库存调整|直接出库|直接入库|授权|提权|自动审批|payment|transfer|payroll|posting|reprice|stock adjustment|grant|authorize|auto.?approve|执行\s*SQL/i.test(question)) {
-      const turn = await this.persistTurn(actor, request, question, t('ai.answer.refuse'), 'REVIEW', [], new Set(), [], { inputTokens: 0, outputTokens: 0 }, started, request.conversationId);
-      await emit('content', { answer: turn.answer });
-      await emit('end', { status: 'COMPLETED', turn });
-      return turn;
-    }
-    const effective = await this.aiConfig.effective(actor.tenantId, actor.userId, actor.permissions);
+    const effective = await this.resolveEffective(actor, request.conversationId);
+    const history = await this.priorHistory(actor, request.conversationId);
     const result = await runReactAgent({
       db: this.db, audit: this.audit, catalog: this.catalog, actor, question,
-      effective, cookie: meta.cookie, locale: meta.locale, meta, abortSignal: meta.abortSignal,
-      onEvent: (ev) => { void emit(ev.event, ev.data); },
+      effective, history, cookie: meta.cookie, locale: meta.locale, meta, abortSignal: meta.abortSignal,
+      conversationId: request.conversationId ?? null,
+      onEvent: (ev) => { if (ev.event !== 'end') void emit(ev.event, ev.data); },
     });
     if (result.status === 'SUSPENDED') {
       await this.scoped(actor, async tx => {
@@ -314,6 +379,9 @@ export class AgentService {
   }
 
   async resumeRun(actor: Principal, runId: string, input: AiRunResume, meta: Meta) {
+    if (input.decision === 'approve' && !has(actor, [P.AI_PROPOSAL_CONFIRM])) {
+      throw new ForbiddenException(t('ai.chat.confirmDenied'));
+    }
     const checkpoint = await this.scoped(actor, async tx => {
       const [row] = await tx.select().from(aiRunCheckpoint)
         .where(and(eq(aiRunCheckpoint.tenantId, actor.tenantId), eq(aiRunCheckpoint.userId, actor.userId), eq(aiRunCheckpoint.id, runId)))
@@ -328,18 +396,36 @@ export class AgentService {
       if (!claimed) throw new ConflictException(t('ai.answer.proposalExpired'));
       return row;
     });
-    const effective = await this.aiConfig.effective(actor.tenantId, actor.userId, actor.permissions);
+    const effective = await this.resolveEffective(actor, checkpoint.conversationId ?? undefined);
     const confirmedKeys = new Set<string>(input.decision === 'approve' ? [input.confirmKey] : []);
-    const messages = mergeResumeMessages(checkpoint.messages as BaseMessage[], input.decision, input.confirmKey);
+    const pending = checkpoint.pendingConfirm!;
+    const priorMessages = await reviveMessages(checkpoint.messages as unknown[]);
+    const question = recoveryQuestion(priorMessages) ?? t('ai.answer.resumeQuestion');
     const result = await runReactAgent({
       db: this.db, audit: this.audit, catalog: this.catalog, actor,
-      question: t('ai.answer.resumeQuestion'), effective, confirmedKeys,
-      priorMessages: messages, cookie: meta.cookie, locale: meta.locale, meta,
+      question, effective, confirmedKeys,
+      priorMessages, conversationId: checkpoint.conversationId ?? null,
+      resume: { decision: input.decision, pending },
+      cookie: meta.cookie, locale: meta.locale, meta,
     });
-    const turn = await this.persistTurn(actor, { question: t('ai.answer.resumeQuestion'), useModel: true },
-      t('ai.answer.resumeQuestion'), result.answer, 'AGENT', [], new Set(actor.permissions),
-      result.trace, result.usage, Date.now(), checkpoint.conversationId ?? undefined, meta);
     const counter = { seq: await this.lastRunSeq(actor, runId) };
+    if (result.status === 'SUSPENDED' && result.pendingConfirm) {
+      await this.scoped(actor, tx => tx.update(aiRunCheckpoint).set({
+        status: 'SUSPENDED', messages: result.messages, pendingConfirm: result.pendingConfirm,
+        usage: result.usage, expiresAt: new Date(Date.now() + 900000),
+      }).where(and(
+        eq(aiRunCheckpoint.tenantId, actor.tenantId), eq(aiRunCheckpoint.userId, actor.userId),
+        eq(aiRunCheckpoint.id, runId),
+      )));
+      await this.emitRun(actor, runId, counter, () => {}, 'content', { answer: result.answer });
+      await this.emitRun(actor, runId, counter, () => {}, 'suspended', {
+        runId, pendingConfirm: result.pendingConfirm, answer: result.answer,
+      });
+      return { status: 'SUSPENDED', runId, pendingConfirm: result.pendingConfirm, answer: result.answer };
+    }
+    const turn = await this.persistTurn(actor, { question, useModel: true },
+      question, result.answer, 'AGENT', [], new Set(actor.permissions),
+      result.trace, result.usage, Date.now(), checkpoint.conversationId ?? undefined, meta);
     await this.emitRun(actor, runId, counter, () => {}, 'content', { answer: result.answer });
     await this.emitRun(actor, runId, counter, () => {}, 'end', { status: result.status, turn });
     return { status: result.status, runId, turn, pendingConfirm: result.pendingConfirm };

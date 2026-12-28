@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { attachmentCreateSchema, ERROR_CODES, PERMISSIONS } from '@nexus/shared';
+import { AgentTool } from '../../common/agent-tool.decorator';
 import { ATTACHMENT_ENTITY_VIEW_PERMISSION } from '../../common/document-entity';
 import { parsePageQuery } from '../../common/pagination';
 import { RequirePermissions } from '../../common/permissions.decorator';
@@ -59,6 +60,7 @@ export class AttachmentController {
   }
 
   @Get()
+  @AgentTool({ expose: 'deny' })
   list(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     const entityType = typeof query.entityType === 'string' ? query.entityType : '';
     const entityId = typeof query.entityId === 'string' ? query.entityId : '';
@@ -78,6 +80,7 @@ export class AttachmentController {
   }
 
   @Get(':id/download')
+  @AgentTool({ expose: 'deny' })
   async download(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,

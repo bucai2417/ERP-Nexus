@@ -83,7 +83,7 @@ export function StockCountsPanel() {
   const selfReview = detail.data?.createdBy === myId;
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <div className="nx-page-toolbar">
         <Select
           allowClear
           aria-label={t('stockcount.filterStatus')}

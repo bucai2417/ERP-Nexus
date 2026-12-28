@@ -461,6 +461,24 @@ function microSubtract(a: string, b: string): string {
   return microText((microValue(a) ?? 0n) - (microValue(b) ?? 0n));
 }
 
+/** 界面金额预览：应发 = 基本 + 津贴 + 加班 − 扣款；实发 = 应发 − 社保 − 个税，最终以服务端计算为准。 */
+function payrollAmountsFrom(row: Record<string, unknown>) {
+  const value = (key: string) => microValue(String(row[key] ?? '0')) ?? 0n;
+  const gross = value('baseSalary') + value('allowance') + value('overtimePay') - value('deduction');
+  const expectedNet = gross - value('socialInsurance') - value('tax');
+  const net = value('netPay');
+  return {
+    gross: microText(gross),
+    expectedNet: microText(expectedNet),
+    net: microText(net),
+    socialText: microText(value('socialInsurance')),
+    taxText: microText(value('tax')),
+    grossPositive: gross > 0n,
+    netNonNegative: expectedNet >= 0n,
+    netMatches: expectedNet === net,
+  };
+}
+
 function renderCell(field: UiField, value: unknown) {
   if (value === null || value === undefined || value === '') return '—';
   if (field.kind === 'select') {
@@ -1920,6 +1938,96 @@ function InspectionDisposeModal({ inspection, onClose }: { inspection: Record<st
   );
 }
 
+function PayrollActionModal({
+  record,
+  mode,
+  onClose,
+}: {
+  record: Record<string, unknown>;
+  mode: 'accrue' | 'pay';
+  onClose: () => void;
+}) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const id = String(record.id);
+  const [paidDate, setPaidDate] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));
+  const [voucherDate, setVoucherDate] = useState('');
+  const amounts = payrollAmountsFrom(record);
+  const amountValid = amounts.grossPositive && amounts.netNonNegative && amounts.netMatches;
+  const action = useMutation({
+    mutationFn: () => mode === 'accrue'
+      ? extendedApi.accruePayroll(id, { voucherDate: voucherDate || undefined })
+      : extendedApi.payPayroll(id, { paidDate, voucherDate: voucherDate || undefined }),
+    onSuccess: async (result) => {
+      message.success(t(mode === 'accrue' ? 'ext.payroll.accrued' : 'ext.payroll.paid', { no: result.voucherNo }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'payroll-records'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.saveFailed')),
+  });
+  const dateValid = (mode === 'accrue' || /^\d{4}-\d{2}-\d{2}$/.test(paidDate))
+    && (!voucherDate || /^\d{4}-\d{2}-\d{2}$/.test(voucherDate));
+  const valid = amountValid && dateValid;
+  const label = `${String(record.period ?? '')} · ${String(record.employeeName || record.employeeNo || '')}`;
+  return (
+    <Modal
+      open
+      title={t(mode === 'accrue' ? 'ext.payroll.accrueTitle' : 'ext.payroll.payTitle', { name: label })}
+      onCancel={onClose}
+      destroyOnHidden
+      okText={t(mode === 'accrue' ? 'ext.payroll.accrueOk' : 'ext.payroll.payOk')}
+      cancelText={t('common.cancel')}
+      okButtonProps={{ loading: action.isPending, disabled: !valid }}
+      onOk={() => action.mutate()}
+    >
+      <Alert type="info" showIcon message={t(mode === 'accrue' ? 'ext.payroll.accrueHint' : 'ext.payroll.payHint')} style={{ marginBottom: 12 }} />
+      {!amountValid && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={!amounts.grossPositive
+            ? t('ext.payroll.grossInvalid')
+            : !amounts.netNonNegative
+              ? t('ext.payroll.netNegative')
+              : t('ext.payroll.amountInvalid', { expected: decimalText(amounts.expectedNet), actual: decimalText(amounts.net) })}
+        />
+      )}
+      <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 12 }}>
+        <span>{t('ext.payroll.gross')}: <b className="num">{decimalText(amounts.gross)}</b></span>
+        <span>{t('ext.social-insurance')}: <b className="num">{decimalText(amounts.socialText)}</b></span>
+        <span>{t('ext.tax')}: <b className="num">{decimalText(amounts.taxText)}</b></span>
+        <span>{t('ext.payroll.net')}: <b className="num">{decimalText(amounts.net)}</b></span>
+      </div>
+      <div style={{ fontSize: 12, color: '#64748B', lineHeight: 1.8, marginBottom: 12 }}>
+        {mode === 'accrue'
+          ? t('ext.payroll.entryAccrue', { gross: decimalText(amounts.gross) })
+          : t('ext.payroll.entryPay', {
+            gross: decimalText(amounts.gross), net: decimalText(amounts.net),
+            social: decimalText(amounts.socialText), tax: decimalText(amounts.taxText),
+          })}
+      </div>
+      <Form layout="vertical">
+        {mode === 'pay' && (
+          <Form.Item label={t('ext.payroll.paidDate')} required>
+            <Input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
+          </Form.Item>
+        )}
+        <Form.Item
+          label={t('ext.payroll.voucherDate')}
+          extra={t(mode === 'accrue' ? 'ext.payroll.voucherDateAccrueHint' : 'ext.payroll.voucherDatePayHint')}
+        >
+          <Input type="date" value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 export function ExtendedPage({ entity }: { entity: string }) {
   const { t } = useI18n();
   const config = buildConfigs(t)[entity];
@@ -1948,6 +2056,8 @@ export function ExtendedPage({ entity }: { entity: string }) {
   const [contractChangeRow, setContractChangeRow] = useState<Record<string, unknown> | null>(null);
   const [budgetRow, setBudgetRow] = useState<Record<string, unknown> | null>(null);
   const [settlementRow, setSettlementRow] = useState<Record<string, unknown> | null>(null);
+  const [payrollRow, setPayrollRow] = useState<{ row: Record<string, unknown>; mode: 'accrue' | 'pay' } | null>(null);
+  const [payrollPeriod, setPayrollPeriod] = useState(() => new Intl.DateTimeFormat('sv-SE').format(new Date()).slice(0, 7));
   const [depOpen, setDepOpen] = useState(false);
   const objectType = EXTENDED_ENTITY_OBJECT_TYPE[config.entity];
   const customDefs = useCustomFieldDefs(objectType);
@@ -1979,6 +2089,11 @@ export function ExtendedPage({ entity }: { entity: string }) {
     queryFn: () => extendedApi.list(config.entity, { page, size: 20, keyword, status }),
     enabled: canView,
   });
+  const payrollSummary = useQuery({
+    queryKey: ['extended', 'payroll-records', 'summary', payrollPeriod],
+    queryFn: () => extendedApi.payrollSummary(payrollPeriod || undefined),
+    enabled: config.entity === 'payroll-records' && canView,
+  });
 
   if (me.isLoading) return null;
   if (!canView) return <Result status="403" title={t('ext.noPermission')} />;
@@ -2003,8 +2118,39 @@ export function ExtendedPage({ entity }: { entity: string }) {
           )}
         </Space>
       </div>
+      {config.entity === 'payroll-records' && (
+        <Card size="small" style={{ marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <Space wrap>
+              <Text strong>{t('ext.payroll.summaryTitle')}</Text>
+              <Input
+                type="month"
+                allowClear
+                value={payrollPeriod}
+                placeholder={t('ext.payroll.allPeriods')}
+                style={{ width: 150 }}
+                onChange={(e) => setPayrollPeriod(e.target.value)}
+              />
+            </Space>
+            {payrollSummary.isError ? (
+              <Text type="danger">{payrollSummary.error instanceof ApiError ? payrollSummary.error.message : t('ext.loadFailed')}</Text>
+            ) : payrollSummary.data && (
+              <Space wrap size={16}>
+                <span>{t('ext.payroll.headcount')}: <b className="num">{payrollSummary.data.count}</b></span>
+                <span>{t('ext.payroll.accruedCount')}: <b className="num">{payrollSummary.data.accruedCount}</b></span>
+                <span>{t('ext.payroll.paidCount')}: <b className="num">{payrollSummary.data.paidCount}</b></span>
+                <span>{t('ext.payroll.grossTotal')}: <b className="num">{decimalText(payrollSummary.data.grossTotal)}</b></span>
+                <span>{t('ext.payroll.socialTotal')}: <b className="num">{decimalText(payrollSummary.data.socialInsuranceTotal)}</b></span>
+                <span>{t('ext.payroll.taxTotal')}: <b className="num">{decimalText(payrollSummary.data.taxTotal)}</b></span>
+                <span>{t('ext.payroll.netTotal')}: <b className="num">{decimalText(payrollSummary.data.netTotal)}</b></span>
+                <span>{t('ext.payroll.paidNetTotal')}: <b className="num">{decimalText(payrollSummary.data.paidNetTotal)}</b></span>
+              </Space>
+            )}
+          </div>
+        </Card>
+      )}
       <Card size="small" className="nx-table">
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <div className="nx-page-toolbar">
           <Input.Search
             placeholder={t('ext.search')}
             allowClear
@@ -2040,6 +2186,24 @@ export function ExtendedPage({ entity }: { entity: string }) {
                 key: f.name,
                 render: (value: unknown) => renderCell(f, value),
               })),
+              ...(config.entity === 'payroll-records' ? [
+                {
+                  title: t('ext.payroll.accrualVoucher'),
+                  key: '__accrualVoucher',
+                  width: 150,
+                  render: (_: unknown, record: Record<string, unknown>) => record.accrualVoucherNo
+                    ? <span className="num">{String(record.accrualVoucherNo)}</span>
+                    : <Text type="secondary">{t('ext.payroll.notAccrued')}</Text>,
+                },
+                {
+                  title: t('ext.payroll.paymentVoucher'),
+                  key: '__paymentVoucher',
+                  width: 150,
+                  render: (_: unknown, record: Record<string, unknown>) => record.paymentVoucherNo
+                    ? <span className="num">{String(record.paymentVoucherNo)}</span>
+                    : '—',
+                },
+              ] : []),
               ...(customFieldColumn(customDefs, t) ? [customFieldColumn(customDefs, t)!] : []),
               {
                 title: t('common.actions'),
@@ -2049,7 +2213,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
                   ? 70
                   : config.entity === 'crm-leads'
                     ? 230
-                    : config.entity === 'production-orders'
+                    : config.entity === 'payroll-records'
+                      ? 260
+                      : config.entity === 'production-orders'
                       ? 460
                       : config.entity === 'boms'
                         ? 190
@@ -2149,6 +2315,16 @@ export function ExtendedPage({ entity }: { entity: string }) {
                     {config.entity === 'projects' && (
                       <Button size="small" type="link" onClick={() => setSettlementRow(record)}>{t('ext.projectSettlement')}</Button>
                     )}
+                    {config.entity === 'payroll-records' && canManage && canLedgerManage && record.status !== 'PAID' && !record.accrued && (
+                      <Button size="small" type="link" onClick={() => setPayrollRow({ row: record, mode: 'accrue' })}>
+                        {t('ext.payroll.accrue')}
+                      </Button>
+                    )}
+                    {config.entity === 'payroll-records' && canManage && canLedgerManage && record.status !== 'PAID' && Boolean(record.accrued) && (
+                      <Button size="small" type="link" onClick={() => setPayrollRow({ row: record, mode: 'pay' })}>
+                        {t('ext.payroll.pay')}
+                      </Button>
+                    )}
                     {canManage && (
                       <Button size="small" type="link" onClick={() => setEditing(record)}>
                         {t('common.edit')}
@@ -2222,6 +2398,9 @@ export function ExtendedPage({ entity }: { entity: string }) {
       )}
       {settlementRow && config.entity === 'projects' && (
         <ProjectSettlementModal project={settlementRow} onClose={() => setSettlementRow(null)} />
+      )}
+      {payrollRow && config.entity === 'payroll-records' && (
+        <PayrollActionModal record={payrollRow.row} mode={payrollRow.mode} onClose={() => setPayrollRow(null)} />
       )}
     </div>
   );

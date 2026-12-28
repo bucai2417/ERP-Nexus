@@ -1019,7 +1019,7 @@ export function WorkflowCenter() {
       </div>
 
       <Card size="small" className="nx-table">
-        <Tabs activeKey={tab} onChange={setTab} items={tabItems} />
+        <Tabs className="nx-subtabs" activeKey={tab} onChange={setTab} items={tabItems} />
       </Card>
 
       <InstanceDetailDrawer instanceId={detailId} onClose={() => setDetailId(null)} />

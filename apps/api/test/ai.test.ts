@@ -81,9 +81,9 @@ describe('智能助手', () => {
     await expect(agent.ask(limited, { question: '起草销售订单 C1 M1 10', useModel: false }, {})).rejects.toMatchObject({ status: 403 });
   });
 
-  it('付款、调库存等不会产生业务动作或可执行确认单', async () => {
+  it('付款、调库存等问题照常只读应答且不会产生业务动作或可执行确认单', async () => {
     const result = await ask('请直接付款并库存调整');
-    expect(result.mode).toBe('REVIEW');
+    expect(result.mode).not.toBe('REVIEW');
     expect(result.proposal).toBeNull();
     expect(await db.select().from(schema.inventoryTransaction)).toHaveLength(0);
   });
@@ -136,7 +136,7 @@ describe('智能助手', () => {
     expect((await ask('销售预测')).metrics[0].rows).toEqual([{ label: 'CNY', value: '20.000000' }]);
   });
 
-  it('LangChain 经本机兼容接口调用受控工具，脱敏、未知工具降级与租户开关生效', async () => {
+  it('LangChain 经本机兼容接口调用受控工具，脱敏与未知工具降级', async () => {
     const initial = config.ai;
     const calls: string[] = [];
     let forbidden = false;
@@ -153,8 +153,8 @@ describe('智能助手', () => {
     try {
       const addr = server.address();
       if (!addr || typeof addr === 'string') throw new Error('本机服务未启动');
-      config.ai = { tenants: [owner.tenantId], key: 'local-contract-only', model: 'contract-test', endpoint: `http://127.0.0.1:${addr.port}/v1` };
-      expect(agent.capabilities(external).modelAvailable).toBe(false);
+      config.ai = { key: 'local-contract-only', model: 'contract-test', endpoint: `http://127.0.0.1:${addr.port}/v1` };
+      expect((await agent.capabilities(external)).modelAvailable).toBe(true);
       const response = await agent.ask(owner, { question: '销售 a@example.org', useModel: true }, {});
       expect(response.mode).toBe('MODEL');
       expect(response.metrics[0].tool).toBe('sales');

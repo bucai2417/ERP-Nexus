@@ -17,6 +17,7 @@ import {
   MenuUnfoldOutlined,
   PaperClipOutlined,
   ProfileOutlined,
+  ReadOutlined,
   RobotOutlined,
   RocketOutlined,
   SafetyCertificateOutlined,
@@ -32,7 +33,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Avatar, Button, Drawer, Dropdown, Layout, Menu, Select, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { PERMISSIONS } from '@nexus/shared';
+import { NAV_GROUPS, NAV_SUBMENUS, PERMISSIONS, navAllowedByPermissions } from '@nexus/shared';
 import { ChangePassword } from '../components/ChangePassword';
 import { CommandPalette, type PalettePage } from '../components/CommandPalette';
 import { MfaModal } from '../components/MfaModal';
@@ -53,6 +54,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/automation': 'nav.automation',
   '/workflow': 'nav.workflow',
   '/ai': 'nav.ai',
+  '/knowledge': 'nav.knowledge',
   '/masterdata': 'nav.masterdata',
   '/portal': 'nav.portal',
   '/sales/orders': 'nav.salesOrders',
@@ -99,17 +101,45 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings': 'nav.settings',
 };
 
-type Need = string | readonly string[];
+const ICONS: Record<string, React.ReactNode> = {
+  '/': <AppstoreOutlined />,
+  '/onboarding': <RocketOutlined />,
+  '/bi': <LineChartOutlined />,
+  '/alerts': <AlertOutlined />,
+  '/automation': <ThunderboltOutlined />,
+  '/workflow': <AuditOutlined />,
+  '/knowledge': <ReadOutlined />,
+  '/ai': <RobotOutlined />,
+  '/masterdata': <ProfileOutlined />,
+  '/portal': <ApartmentOutlined />,
+  '/sales/orders': <ShoppingCartOutlined />,
+  '/sales/quotations': <ShoppingCartOutlined />,
+  '/crm/leads': <ShoppingCartOutlined />,
+  '/crm/opportunities': <ShoppingCartOutlined />,
+  '/crm/activities': <ShoppingCartOutlined />,
+  '/purchase/orders': <InboxOutlined />,
+  '/purchase/requisitions': <InboxOutlined />,
+  '/inventory': <InboxOutlined />,
+  '/finance': <DollarOutlined />,
+  '/finance/workbench': <AccountBookOutlined />,
+  '/operations/workbench': <AppstoreOutlined />,
+  '/funds': <BankOutlined />,
+  '/expense': <AccountBookOutlined />,
+  '/reports': <BarChartOutlined />,
+  '/settings': <SettingOutlined />,
+  '/data': <DatabaseOutlined />,
+  '/attachments': <PaperClipOutlined />,
+};
 
-function allow(permissions: Set<string>, need?: Need): boolean {
-  if (!need) return true;
-  if (typeof need === 'string') return permissions.has(need);
-  return need.some((code) => permissions.has(code));
-}
-
-function leaf(key: string, labelKey: string, icon: React.ReactNode, permissions: Set<string>, need?: Need) {
-  return allow(permissions, need) ? { key, icon, label: labelKey } : null;
-}
+const SUBMENU_ICONS: Record<string, React.ReactNode> = {
+  'sales-root': <ShoppingCartOutlined />,
+  'supply-root': <InboxOutlined />,
+  'ext-biz': <AppstoreOutlined />,
+  'ext-mfg': <ToolOutlined />,
+  'ext-hr': <TeamOutlined />,
+  'ext-commerce': <ShopOutlined />,
+  'ext-saas': <AppstoreOutlined />,
+};
 
 const SUBMENU_PATHS: Record<string, string[]> = {
   'sales-root': ['/sales/orders', '/sales/quotations', '/crm/leads', '/crm/opportunities', '/crm/activities'],
@@ -143,131 +173,37 @@ function translateItems(items: RawMenuItem[], t: (key: string) => string): RawMe
   }));
 }
 
-function buildMenuItems(permissions: Set<string>, canAccessSettings: boolean, t: (key: string) => string): any[] {
-  const leafItems = (items: ({ key: string; icon?: React.ReactNode; label: string } | null)[]) =>
-    items.filter((i): i is { key: string; icon?: React.ReactNode; label: string } => i !== null);
-  const submenu = (key: string, icon: React.ReactNode, labelKey: string, children: ({ key: string; label: string } | null)[]) => {
-    const shown = children.filter((c): c is { key: string; label: string } => c !== null);
-    return shown.length ? [{ key, icon, label: labelKey, children: shown }] : [];
-  };
-  const plain = (key: string, labelKey: string, need?: Need) => (allow(permissions, need) ? { key, label: labelKey } : null);
+function buildMenuItems(permissions: Set<string>, navEntries: string[] | null | undefined, t: (key: string) => string): any[] {
+  const selected = navEntries ? new Set(navEntries) : null;
+  const shown = (key: string, need?: string | readonly string[]) =>
+    navAllowedByPermissions(permissions, need) && (!selected || selected.has(key));
 
-  const raw: RawMenuItem[] = [
-    {
-      type: 'group',
-      label: 'nav.group.workbench',
-      children: leafItems([
-        leaf('/', 'nav.dashboard', <AppstoreOutlined />, permissions),
-        leaf('/onboarding', 'nav.onboarding', <RocketOutlined />, permissions),
-        leaf('/bi', 'nav.bi', <LineChartOutlined />, permissions, PERMISSIONS.REPORT_DASHBOARD_VIEW),
-        leaf('/alerts', 'nav.alerts', <AlertOutlined />, permissions, PERMISSIONS.ALERT_VIEW),
-        leaf('/automation', 'nav.automation', <ThunderboltOutlined />, permissions, PERMISSIONS.AUTOMATION_VIEW),
-        leaf('/workflow', 'nav.workflow', <AuditOutlined />, permissions),
-        leaf('/ai', 'nav.ai', <RobotOutlined />, permissions, PERMISSIONS.AI_ASSISTANT_USE),
-      ]),
-    },
-    {
-      type: 'group',
-      label: 'nav.group.business',
-      children: [
-        ...leafItems([
-          leaf('/masterdata', 'nav.masterdata', <ProfileOutlined />, permissions, [
-            PERMISSIONS.MASTERDATA_CUSTOMER_VIEW,
-            PERMISSIONS.MASTERDATA_SUPPLIER_VIEW,
-            PERMISSIONS.MASTERDATA_MATERIAL_VIEW,
-          ]),
-          leaf('/portal', 'nav.portal', <ApartmentOutlined />, permissions, PERMISSIONS.PORTAL_VIEW),
-        ]),
-        ...submenu('sales-root', <ShoppingCartOutlined />, 'nav.salesRoot', [
-          plain('/sales/orders', 'nav.salesOrders', PERMISSIONS.SALES_ORDER_VIEW),
-          plain('/sales/quotations', 'nav.salesQuotations', PERMISSIONS.SALES_ORDER_VIEW),
-          plain('/crm/leads', 'nav.crmLeads', 'crm:view'),
-          plain('/crm/opportunities', 'nav.crmOpportunities', 'crm:view'),
-          plain('/crm/activities', 'nav.crmActivities', 'crm:view'),
-        ]),
-        ...submenu('supply-root', <InboxOutlined />, 'nav.supplyRoot', [
-          plain('/purchase/orders', 'nav.purchaseOrders', PERMISSIONS.PURCHASE_ORDER_VIEW),
-          plain('/purchase/requisitions', 'nav.purchaseRequisitions', PERMISSIONS.PURCHASE_ORDER_VIEW),
-          plain('/inventory', 'nav.inventory', PERMISSIONS.INVENTORY_STOCK_VIEW),
-        ]),
-      ],
-    },
-    {
-      type: 'group',
-      label: 'nav.group.finance',
-      children: leafItems([
-        leaf('/finance', 'nav.finance', <DollarOutlined />, permissions, [
-          PERMISSIONS.FINANCE_LEDGER_VIEW,
-          PERMISSIONS.FINANCE_INVOICE_VIEW,
-          PERMISSIONS.FINANCE_PAYMENT_VIEW,
-          PERMISSIONS.FINANCE_PERIOD_VIEW,
-        ]),
-        leaf('/finance/workbench', 'nav.workbench.finance', <AccountBookOutlined />, permissions, [
-          PERMISSIONS.FINANCE_LEDGER_VIEW,
-          PERMISSIONS.FUNDS_VIEW,
-        ]),
-        leaf('/operations/workbench', 'nav.workbench.operations', <AppstoreOutlined />, permissions, [
-          PERMISSIONS.PURCHASE_ORDER_VIEW,
-          PERMISSIONS.INVENTORY_STOCK_VIEW,
-          PERMISSIONS.SALES_ORDER_VIEW,
-          'manufacturing:view',
-          PERMISSIONS.PLATFORM_TENANT_MANAGE,
-        ]),
-        leaf('/funds', 'nav.funds', <BankOutlined />, permissions, PERMISSIONS.FUNDS_VIEW),
-        leaf('/expense', 'nav.expense', <AccountBookOutlined />, permissions, PERMISSIONS.EXPENSE_CLAIM_VIEW),
-        leaf('/reports', 'nav.reports', <BarChartOutlined />, permissions, PERMISSIONS.REPORT_DASHBOARD_VIEW),
-      ]),
-    },
-    {
-      type: 'group',
-      label: 'nav.group.ext',
-      children: [
-        ...submenu('ext-biz', <AppstoreOutlined />, 'nav.extBiz', [
-          plain('/contracts', 'nav.contracts', 'contract:view'),
-          plain('/projects', 'nav.projects', 'project:view'),
-          plain('/budgets', 'nav.budgets', 'budget:view'),
-          plain('/projects/tasks', 'ext.project-tasks', 'project:view'),
-          plain('/projects/costs', 'ext.project-costs', 'project:view'),
-        ]),
-        ...submenu('ext-mfg', <ToolOutlined />, 'nav.extMfg', [
-          plain('/manufacturing/boms', 'nav.boms', 'manufacturing:view'),
-          plain('/manufacturing/orders', 'nav.productionOrders', 'manufacturing:view'),
-          plain('/manufacturing/overheads', 'ext.mfgOverhead', 'manufacturing:view'),
-          plain('/quality', 'nav.quality', 'quality:view'),
-        ]),
-        ...submenu('ext-hr', <TeamOutlined />, 'nav.extHr', [
-          plain('/hr', 'nav.hr', 'hr:view'),
-          plain('/hr/attendance', 'ext.attendance-records', 'hr:view'),
-          plain('/hr/payroll', 'ext.payroll-records', 'hr:view'),
-          plain('/hr/performance', 'ext.performance-reviews', 'hr:view'),
-          plain('/hr/recruitment', 'ext.recruitment-requests', 'hr:view'),
-          plain('/hr/candidates', 'ext.recruitment-candidates', 'hr:view'),
-          plain('/assets', 'nav.assets', 'asset:view'),
-        ]),
-        ...submenu('ext-commerce', <ShopOutlined />, 'nav.extCommerce', [
-          plain('/retail', 'nav.retail', 'retail:view'),
-          plain('/retail/members', 'ext.retail-members', 'retail:view'),
-          plain('/retail/pos-orders', 'ext.pos-orders', 'retail:view'),
-          plain('/retail/daily-closings', 'ext.retail-daily-closings', 'retail:view'),
-          plain('/ecommerce', 'nav.ecommerce', 'ecommerce:view'),
-        ]),
-        ...submenu('ext-saas', <AppstoreOutlined />, 'nav.saasRoot', [
-          plain('/saas/plans', 'ext.saas-plans', 'saas:view'),
-          plain('/saas/bills', 'ext.saas-bills', 'saas:view'),
-          plain('/plugins', 'ext.industry-plugins', 'plugin:view'),
-        ]),
-      ],
-    },
-    {
-      type: 'group',
-      label: 'nav.group.system',
-      children: [
-        ...(canAccessSettings ? [{ key: '/settings', icon: <SettingOutlined />, label: 'nav.settings' }] : []),
-        ...leafItems([leaf('/data', 'nav.data', <DatabaseOutlined />, permissions, PERMISSIONS.DATA_VIEW)]),
-        ...leafItems([leaf('/attachments', 'nav.attachments', <PaperClipOutlined />, permissions, PERMISSIONS.ATTACHMENT_MANAGE)]),
-      ],
-    },
-  ];
+  const raw: RawMenuItem[] = NAV_GROUPS.map((group) => {
+    const children: RawMenuItem[] = [];
+    const leafEntries: RawMenuItem[] = [];
+    const submenuChildren = new Map<string, RawMenuItem[]>();
+    for (const submenu of NAV_SUBMENUS) submenuChildren.set(submenu.key, []);
+
+    for (const entry of group.entries) {
+      if (!shown(entry.key, entry.need)) continue;
+      const item: RawMenuItem = {
+        key: entry.key,
+        label: entry.labelKey,
+        ...(entry.parentKey ? {} : { icon: ICONS[entry.key] }),
+      };
+      if (entry.parentKey) submenuChildren.get(entry.parentKey)?.push(item);
+      else leafEntries.push(item);
+    }
+
+    children.push(...leafEntries);
+    for (const submenu of NAV_SUBMENUS) {
+      const items = submenuChildren.get(submenu.key) ?? [];
+      if (items.length) {
+        children.push({ key: submenu.key, icon: SUBMENU_ICONS[submenu.key], label: submenu.labelKey, children: items });
+      }
+    }
+    return { type: 'group', label: group.labelKey, children };
+  });
   return translateItems(raw, t).filter((group) => (group.children?.length ?? 0) > 0);
 }
 
@@ -346,20 +282,7 @@ export function AppShell() {
 
   const user = data?.user;
   const permissions = new Set(user?.permissions ?? []);
-  const canAccessSettings =
-    permissions.has(PERMISSIONS.PLATFORM_ORG_VIEW) ||
-    permissions.has(PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE) ||
-    permissions.has(PERMISSIONS.IDENTITY_USER_MANAGE) ||
-    permissions.has(PERMISSIONS.IDENTITY_ROLE_MANAGE) ||
-    permissions.has(PERMISSIONS.NOTIFICATION_CHANNEL_MANAGE) ||
-    permissions.has(PERMISSIONS.PRINT_MANAGE) ||
-    permissions.has(PERMISSIONS.CUSTOM_FIELD_MANAGE) ||
-    permissions.has(PERMISSIONS.INTEGRATION_MANAGE) ||
-    permissions.has(PERMISSIONS.AI_CONFIG_MANAGE) ||
-    permissions.has(PERMISSIONS.AI_MODEL_USE) ||
-    permissions.has(PERMISSIONS.SYSTEM_JOB_VIEW) ||
-    permissions.has(PERMISSIONS.SYSTEM_AUDIT_VIEW);
-  const menuItems = buildMenuItems(permissions, canAccessSettings, t);
+  const menuItems = buildMenuItems(permissions, user?.navEntries, t);
   const palettePages: PalettePage[] = [];
   const collectPages = (items: any[]) => {
     for (const item of items) {
@@ -370,6 +293,7 @@ export function AppShell() {
     }
   };
   collectPages(menuItems as any[]);
+  const visiblePaths = new Set(palettePages.map((page) => page.path));
   const pageTitleKey = PAGE_TITLES[location.pathname];
   const pageTitle = pageTitleKey ? t(pageTitleKey) : 'NEXUS ERP';
   const tenantLabel = [user?.tenantName, user?.legalEntityName].filter(Boolean).join(' · ');
@@ -496,7 +420,7 @@ export function AppShell() {
             />
           </Tooltip>
 
-          {permissions.has(PERMISSIONS.AI_ASSISTANT_USE) && (
+          {permissions.has(PERMISSIONS.AI_ASSISTANT_USE) && visiblePaths.has('/ai') && (
             <Button
               type="text"
               className="nx-ai-btn"
@@ -644,7 +568,7 @@ export function AppShell() {
           </div>
         </Drawer>
       )}
-      <MobileTabBar permissions={permissions} onMore={() => setMobileNavOpen(true)} />
+      <MobileTabBar permissions={permissions} visiblePaths={visiblePaths} onMore={() => setMobileNavOpen(true)} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={palettePages} />
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
       {mfaOpen && <MfaModal onClose={() => setMfaOpen(false)} />}

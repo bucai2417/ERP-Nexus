@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Modal, Popconfirm, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Form, Input, Modal, Popconfirm, Space, Switch, Table, Tabs, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -43,15 +43,20 @@ export function OutboxTab() {
   if (!canManage) return <Alert type="warning" showIcon message={t('outbox.noPermission')} />;
 
   return (
-    <div>
-      <Alert type="info" showIcon message={t('outbox.guide')} style={{ marginBottom: 16 }} />
-      <Space style={{ marginBottom: 12 }}>
-        <Typography.Text strong>{t('outbox.subscriptions')}</Typography.Text>
-        <Button type="primary" onClick={() => setOpen(true)}>{t('outbox.create')}</Button>
-      </Space>
-      <Table
+    <div className="nx-subtabs-wrap">
+      <Alert type="info" showIcon message={t('outbox.guide')} />
+      <Tabs
+        className="nx-subtabs"
+        items={[
+          { key: 'subscriptions', label: t('outbox.subscriptions'), children: (
+            <div>
+              <Space style={{ marginBottom: 12 }}>
+                <Button type="primary" onClick={() => setOpen(true)}>{t('outbox.create')}</Button>
+              </Space>
+              <Table
         rowKey="id" size="small" pagination={false}
         dataSource={subs.data?.items ?? []}
+        scroll={{ x: 'max-content' }}
         columns={[
           { title: t('outbox.name'), dataIndex: 'name', width: 160 },
           { title: t('outbox.pattern'), dataIndex: 'eventPattern', width: 140 },
@@ -65,16 +70,22 @@ export function OutboxTab() {
           ) },
         ]}
       />
-      <Typography.Text strong style={{ display: 'block', margin: '20px 0 12px' }}>{t('outbox.deliveries')}</Typography.Text>
+            </div>
+          ) },
+          { key: 'deliveries', label: t('outbox.deliveries'), children: (
       <Table
         rowKey="id" size="small" pagination={false}
         dataSource={deliveries.data?.items ?? []}
+        scroll={{ x: 'max-content' }}
         columns={[
           { title: t('outbox.status'), dataIndex: 'status', width: 110, render: (v: string) => <Tag color={v === 'DELIVERED' ? 'green' : v === 'DEAD' ? 'red' : 'orange'}>{v}</Tag> },
           { title: t('outbox.httpStatus'), dataIndex: 'lastStatus', width: 90, render: (v: number | null) => v ?? '—' },
           { title: t('outbox.attempts'), dataIndex: 'attempts', width: 80 },
           { title: t('outbox.lastError'), dataIndex: 'lastError', ellipsis: true, render: (v: string | null) => v ?? '—' },
           { title: t('outbox.createdAt'), dataIndex: 'createdAt', width: 170, render: (v: string) => new Date(v).toLocaleString(locale, { hour12: false }) },
+        ]}
+      />
+          ) },
         ]}
       />
       <Modal open={open} title={t('outbox.create')} onCancel={() => setOpen(false)} onOk={() => form.submit()}

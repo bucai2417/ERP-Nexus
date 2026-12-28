@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n';
 import { ApartmentOutlined, BankOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Form, Input, Modal, Select, Table, Tag } from 'antd';
+import { App, Button, Form, Input, Modal, Select, Table, Tabs, Tag } from 'antd';
 import { useState } from 'react';
 import { ORG_TYPE_LABEL, ORG_TYPES, PERMISSIONS, type OrgType } from '@nexus/shared';
 import { authApi, orgApi, ApiError, type LegalEntityItem, type OrgUnitItem } from '../../services/api';
@@ -304,76 +304,60 @@ export function OrgTab() {
   const entityNameById = new Map((legalEntities.data ?? []).map((e) => [e.id, e.entityName]));
 
   return (
-    <div>
-      {canViewOrg && (
-        <>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <Input.Search
-              placeholder={t('org.search')}
-              allowClear
-              style={{ width: 260 }}
-              onSearch={(v) => {
-                setPage(1);
-                setKeyword(v.trim());
-              }}
-            />
-            <div style={{ flex: 1 }} />
-            {canManageOrg && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => setUnitEditor(null)}>
-                {t('org.new')}
-              </Button>
-            )}
-          </div>
-
-          <Table<OrgUnitItem>
-            className="nx-table"
-            size="small"
-            rowKey="id"
-            loading={units.isLoading}
-            dataSource={units.data?.items ?? []}
-            pagination={{
-              current: page,
-              pageSize: 20,
-              total: units.data?.total ?? 0,
-              showTotal: (n) => t('common.total', { n }),
-              onChange: setPage,
-            }}
-            columns={[
-              { title: t('org.column.code'), dataIndex: 'orgCode', width: 140 },
-              { title: t('org.column.name'), dataIndex: 'orgName' },
-              {
-                title: t('org.column.type'),
-                dataIndex: 'orgType',
-                width: 100,
-                render: (v: OrgType) => <Tag>{ORG_TYPE_LABEL[v] ?? v}</Tag>,
-              },
-              {
-                title: t('org.column.legalEntity'),
-                dataIndex: 'legalEntityId',
-                width: 200,
-                render: (id: string | null) => (id ? (entityNameById.get(id) ?? id) : '—'),
-              },
-              {
-                title: t('org.column.status'),
-                dataIndex: 'status',
-                width: 90,
-                render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{t(s === 'ACTIVE' ? 'org.statusActive' : 'org.statusDisabled')}</Tag>,
-              },
-              ...(canManageOrg ? [{
-                title: t('common.actions'),
-                width: 90,
-                render: (_: unknown, record: OrgUnitItem) => (
-                  <Button type="link" size="small" onClick={() => setUnitEditor(record)}>
-                    {t('org.edit')}
-                  </Button>
-                ),
-              }] : []),
-            ]}
-          />
-        </>
-      )}
-
-      <div style={{ marginTop: canViewOrg ? 24 : 0 }}>
+    <div className="nx-subtabs-wrap">
+      <Tabs
+        className="nx-subtabs"
+        items={[
+          ...(canViewOrg ? [{
+            key: 'units', label: t('org.unitsTab'), children: (
+              <div>
+                <div className="nx-page-toolbar">
+                  <Input.Search
+                    placeholder={t('org.search')}
+                    allowClear
+                    style={{ width: 260, maxWidth: '100%' }}
+                    onSearch={(v) => {
+                      setPage(1);
+                      setKeyword(v.trim());
+                    }}
+                  />
+                  <div className="nx-toolbar-spacer" />
+                  {canManageOrg && (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setUnitEditor(null)}>
+                      {t('org.new')}
+                    </Button>
+                  )}
+                </div>
+                <Table<OrgUnitItem>
+                  className="nx-table"
+                  size="small"
+                  rowKey="id"
+                  loading={units.isLoading}
+                  dataSource={units.data?.items ?? []}
+                  scroll={{ x: 'max-content' }}
+                  pagination={{
+                    current: page,
+                    pageSize: 20,
+                    total: units.data?.total ?? 0,
+                    showTotal: (n) => t('common.total', { n }),
+                    onChange: setPage,
+                  }}
+                  columns={[
+                    { title: t('org.column.code'), dataIndex: 'orgCode', width: 140 },
+                    { title: t('org.column.name'), dataIndex: 'orgName' },
+                    { title: t('org.column.type'), dataIndex: 'orgType', width: 100, render: (v: OrgType) => <Tag>{ORG_TYPE_LABEL[v] ?? v}</Tag> },
+                    { title: t('org.column.legalEntity'), dataIndex: 'legalEntityId', width: 200, render: (id: string | null) => (id ? (entityNameById.get(id) ?? id) : '—') },
+                    { title: t('org.column.status'), dataIndex: 'status', width: 90, render: (s: string) => <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{t(s === 'ACTIVE' ? 'org.statusActive' : 'org.statusDisabled')}</Tag> },
+                    ...(canManageOrg ? [{ title: t('common.actions'), width: 90, render: (_: unknown, record: OrgUnitItem) => (
+                      <Button type="link" size="small" onClick={() => setUnitEditor(record)}>{t('org.edit')}</Button>
+                    ) }] : []),
+                  ]}
+                />
+              </div>
+            ),
+          }] : []),
+          ...(canViewOrg || canManageEntity ? [{
+            key: 'entities', label: t('org.legalEntities'), children: (
         <Table<LegalEntityItem>
           className="nx-table"
           size="small"
@@ -395,6 +379,7 @@ export function OrgTab() {
           loading={legalEntities.isLoading}
           dataSource={legalEntities.data ?? []}
           pagination={false}
+          scroll={{ x: 'max-content' }}
           columns={[
             { title: t('org.entity.code'), dataIndex: 'entityCode', width: 140 },
             { title: t('org.entity.name'), dataIndex: 'entityName' },
@@ -417,7 +402,10 @@ export function OrgTab() {
             }] : []),
           ]}
         />
-      </div>
+          )
+          }] : []),
+        ]}
+      />
 
       {unitEditor !== undefined && (
         <UnitModal

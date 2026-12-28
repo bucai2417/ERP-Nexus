@@ -5,6 +5,7 @@ import type {
   BudgetOccupationCreateInput,
   ContractChangeCreateInput,
   InspectionDispositionInput,
+  ManufacturingOverheadAllocateByHoursInput,
   ManufacturingOverheadAllocateInput,
   ManufacturingOverheadCreateInput,
   ProductionOrderCompleteInput,
@@ -12,7 +13,7 @@ import type {
   ProductionOutputsInput,
   ProductionReworkInput,
 } from '@nexus/shared';
-import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
@@ -43,6 +44,7 @@ import {
   posOrder,
   productionOrder,
   productionOutput,
+  productionReport,
   productionRework,
   project,
   projectCost,
@@ -75,11 +77,15 @@ import {
   NON_OPERATING_EXPENSE_CODE,
   NON_OPERATING_INCOME_CODE,
   OTHER_PAYABLE_CODE,
+  PAYROLL_ACCRUAL_SOURCE,
+  PAYROLL_EXPENSE_CODE,
   PAYROLL_PAYABLE_CODE,
+  PAYROLL_PAYMENT_SOURCE,
   PRODUCTION_COST_CODE,
   PRODUCTION_COST_SOURCE,
   QUALITY_INSPECTION_SOURCE,
   RAW_MATERIAL_CODE,
+  TAX_PAYABLE_CODE,
   postAutoJournal,
   type AutoJournalLine,
 } from '../finance/ledger-posting';
@@ -168,6 +174,35 @@ function accumulatedDepreciation(asset: DepreciableAsset, year: number, month: n
 function periodEndDate(period: string): string {
   const [year, month] = period.split('-').map(Number);
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+const PAYROLL_PERIOD_RE = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
+
+/** 应发工资 = 基本工资 + 津贴 + 加班费 − 扣款；实发工资 = 应发工资 − 社保 − 个税。 */
+function payrollAmounts(row: {
+  baseSalary?: string | null;
+  allowance?: string | null;
+  overtimePay?: string | null;
+  deduction?: string | null;
+  socialInsurance?: string | null;
+  tax?: string | null;
+  netPay?: string | null;
+}) {
+  const baseSalary = new Decimal(row.baseSalary ?? '0');
+  const allowance = new Decimal(row.allowance ?? '0');
+  const overtimePay = new Decimal(row.overtimePay ?? '0');
+  const deduction = new Decimal(row.deduction ?? '0');
+  const socialInsurance = new Decimal(row.socialInsurance ?? '0');
+  const tax = new Decimal(row.tax ?? '0');
+  const netPay = new Decimal(row.netPay ?? '0');
+  const grossPay = baseSalary.plus(allowance).plus(overtimePay).minus(deduction);
+  const expectedNetPay = grossPay.minus(socialInsurance).minus(tax);
+  return { baseSalary, allowance, overtimePay, deduction, socialInsurance, tax, netPay, grossPay, expectedNetPay };
+}
+
+interface PayrollVoucherRef {
+  id: string;
+  voucherNo: string;
 }
 
 type FieldType = 'string' | 'decimal' | 'int' | 'date' | 'enum' | 'uuid';
@@ -615,6 +650,215 @@ export class ExtendedService {
         totalAmount: total.toFixed(6),
         assetCount,
         departments,
+      };
+    });
+  }
+
+  /** 读取一批工资单对应的有效计提 / 发放凭证（已冲销凭证视为未发生）。 */
+  private async payrollEntryMap(tx: Database, tenantId: string, ids: string[]) {
+    const map = new Map<string, { accrual?: PayrollVoucherRef; payment?: PayrollVoucherRef }>();
+    if (!ids.length) return map;
+    const rows = await tx
+      .select({ id: journalEntry.id, sourceType: journalEntry.sourceType, sourceId: journalEntry.sourceId, voucherNo: journalEntry.voucherNo })
+      .from(journalEntry)
+      .where(and(
+        eq(journalEntry.tenantId, tenantId),
+        inArray(journalEntry.sourceType, [PAYROLL_ACCRUAL_SOURCE, PAYROLL_PAYMENT_SOURCE]),
+        inArray(journalEntry.sourceId, ids),
+        isNull(journalEntry.reversalOfId),
+        isNull(journalEntry.reversedAt),
+      ));
+    for (const row of rows) {
+      if (!row.sourceId) continue;
+      const ref = { id: row.id, voucherNo: row.voucherNo };
+      const entry = map.get(row.sourceId) ?? {};
+      if (row.sourceType === PAYROLL_ACCRUAL_SOURCE) entry.accrual = ref;
+      else if (row.sourceType === PAYROLL_PAYMENT_SOURCE) entry.payment = ref;
+      map.set(row.sourceId, entry);
+    }
+    return map;
+  }
+
+  private assertPayrollAmounts(amounts: ReturnType<typeof payrollAmounts>) {
+    if (amounts.grossPay.lte(0)) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.grossMustBePositive') });
+    }
+    if (amounts.expectedNetPay.lt(0)) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.netPayNegative') });
+    }
+    if (!amounts.expectedNetPay.eq(amounts.netPay)) {
+      throw new BadRequestException({
+        code: 'VALIDATION_FAILED',
+        message: t('err.payroll.netPayMismatch', { expected: amounts.expectedNetPay.toFixed(6), actual: amounts.netPay.toFixed(6) }),
+      });
+    }
+  }
+
+  /** 工资计提：借 6602 管理费用（应发工资）/ 贷 2211 应付职工薪酬，同一工资单只能有效计提一次。 */
+  async accruePayroll(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: { voucherDate?: string },
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [record] = await tx.select().from(payrollRecord)
+        .where(and(eq(payrollRecord.tenantId, tenantId), legalEntityCond(payrollRecord.legalEntityId, legalEntityId), eq(payrollRecord.id, id)))
+        .for('update');
+      if (!record) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
+      if (record.status === 'PAID') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.payroll.alreadyPaid') });
+      }
+      const entries = await this.payrollEntryMap(tx, tenantId, [id]);
+      const existing = entries.get(id)?.accrual;
+      if (existing) {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.payroll.alreadyAccrued', { voucherNo: existing.voucherNo }) });
+      }
+      const amounts = payrollAmounts(record);
+      this.assertPayrollAmounts(amounts);
+      const voucherDate = input.voucherDate || periodEndDate(record.period);
+      const gross = amounts.grossPay.toFixed(6);
+      const net = amounts.netPay.toFixed(6);
+      const label = `${record.period} ${record.employeeName || record.employeeNo}`;
+      const entryId = await postAutoJournal(tx, tenantId, record.legalEntityId ?? null, {
+        voucherDate,
+        description: `计提工资 ${label}`,
+        sourceType: PAYROLL_ACCRUAL_SOURCE,
+        sourceId: record.id,
+        sourceNo: record.employeeNo,
+        createdBy: actorId,
+        lines: [
+          { accountCode: PAYROLL_EXPENSE_CODE, summary: `计提工资 ${label}`, debit: gross },
+          { accountCode: PAYROLL_PAYABLE_CODE, summary: `应付职工薪酬 ${label}`, credit: gross },
+        ],
+      });
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'payroll.accrue',
+        resourceType: 'payroll_record',
+        resourceId: id,
+        payload: {
+          employeeNo: record.employeeNo, period: record.period, grossPay: gross, netPay: net,
+          voucherDate, voucherNo: entry?.voucherNo ?? null,
+        },
+        ...meta,
+      });
+      return { record, entryId, voucherNo: entry?.voucherNo ?? '', grossPay: gross, netPay: net };
+    });
+  }
+
+  /** 工资发放：借 2211 应付职工薪酬（应发）/ 贷 1002 银行存款（实发）、2241 其他应付款（社保）、2221 应交税费（个税）。 */
+  async payPayroll(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: { paidDate?: string; voucherDate?: string },
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [record] = await tx.select().from(payrollRecord)
+        .where(and(eq(payrollRecord.tenantId, tenantId), legalEntityCond(payrollRecord.legalEntityId, legalEntityId), eq(payrollRecord.id, id)))
+        .for('update');
+      if (!record) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
+      if (record.status === 'PAID') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.payroll.alreadyPaid') });
+      }
+      const entries = await this.payrollEntryMap(tx, tenantId, [id]);
+      if (!entries.get(id)?.accrual) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.notAccrued') });
+      }
+      const amounts = payrollAmounts(record);
+      this.assertPayrollAmounts(amounts);
+      const paidDate = input.paidDate || new Date().toISOString().slice(0, 10);
+      const voucherDate = input.voucherDate || paidDate;
+      const gross = amounts.grossPay.toFixed(6);
+      const net = amounts.netPay.toFixed(6);
+      const social = amounts.socialInsurance;
+      const tax = amounts.tax;
+      const label = `${record.period} ${record.employeeName || record.employeeNo}`;
+      const lines: AutoJournalLine[] = [
+        { accountCode: PAYROLL_PAYABLE_CODE, summary: `发放工资 ${label}`, debit: gross },
+        { accountCode: CASH_CODE, summary: `发放工资 ${label}`, credit: net },
+      ];
+      if (social.gt(0)) lines.push({ accountCode: OTHER_PAYABLE_CODE, summary: `代扣社保 ${label}`, credit: social.toFixed(6) });
+      if (tax.gt(0)) lines.push({ accountCode: TAX_PAYABLE_CODE, summary: `代扣个人所得税 ${label}`, credit: tax.toFixed(6) });
+      const entryId = await postAutoJournal(tx, tenantId, record.legalEntityId ?? null, {
+        voucherDate,
+        description: `发放工资 ${label}`,
+        sourceType: PAYROLL_PAYMENT_SOURCE,
+        sourceId: record.id,
+        sourceNo: record.employeeNo,
+        createdBy: actorId,
+        lines,
+      });
+      const [updated] = await tx.update(payrollRecord)
+        .set({ status: 'PAID', paidDate, updatedAt: new Date() })
+        .where(and(eq(payrollRecord.tenantId, tenantId), eq(payrollRecord.id, id)))
+        .returning();
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'payroll.pay',
+        resourceType: 'payroll_record',
+        resourceId: id,
+        payload: {
+          employeeNo: record.employeeNo, period: record.period, grossPay: gross, netPay: net,
+          socialInsurance: social.toFixed(6), tax: tax.toFixed(6),
+          paidDate, voucherDate, voucherNo: entry?.voucherNo ?? null,
+        },
+        ...meta,
+      });
+      return { record: updated, entryId, voucherNo: entry?.voucherNo ?? '', grossPay: gross, netPay: net };
+    });
+  }
+
+  /** 工资期间汇总：按当前账套与可选 YYYY-MM 期间统计人数、计提/发放数量与各项金额合计。 */
+  async payrollSummary(tenantId: string, period?: string, legalEntityId?: string | null) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const conds: any[] = [eq(payrollRecord.tenantId, tenantId), legalEntityCond(payrollRecord.legalEntityId, legalEntityId)];
+      if (period) conds.push(eq(payrollRecord.period, period));
+      const rows = await tx.select().from(payrollRecord).where(and(...conds));
+      const entries = await this.payrollEntryMap(tx, tenantId, rows.map((row) => row.id));
+      let grossTotal = new Decimal(0);
+      let deductionTotal = new Decimal(0);
+      let socialInsuranceTotal = new Decimal(0);
+      let taxTotal = new Decimal(0);
+      let netTotal = new Decimal(0);
+      let paidNetTotal = new Decimal(0);
+      let accruedCount = 0;
+      let paidCount = 0;
+      for (const row of rows) {
+        const amounts = payrollAmounts(row);
+        grossTotal = grossTotal.plus(amounts.grossPay);
+        deductionTotal = deductionTotal.plus(amounts.deduction);
+        socialInsuranceTotal = socialInsuranceTotal.plus(amounts.socialInsurance);
+        taxTotal = taxTotal.plus(amounts.tax);
+        netTotal = netTotal.plus(amounts.netPay);
+        if (row.status === 'PAID') {
+          paidCount += 1;
+          paidNetTotal = paidNetTotal.plus(amounts.netPay);
+        }
+        if (entries.get(row.id)?.accrual) accruedCount += 1;
+      }
+      return {
+        period: period ?? null,
+        count: rows.length,
+        accruedCount,
+        paidCount,
+        grossTotal: grossTotal.toFixed(6),
+        deductionTotal: deductionTotal.toFixed(6),
+        socialInsuranceTotal: socialInsuranceTotal.toFixed(6),
+        taxTotal: taxTotal.toFixed(6),
+        netTotal: netTotal.toFixed(6),
+        paidNetTotal: paidNetTotal.toFixed(6),
       };
     });
   }
@@ -1147,6 +1391,149 @@ export class ExtendedService {
     });
   }
 
+  /** 按工时分摊制造费用：按期间内生产报工工时比例，将待分摊余额分摊至在产工单，尾差计入最后一张工单。 */
+  async allocateManufacturingOverheadByHours(
+    tenantId: string,
+    actorId: string,
+    id: string,
+    input: ManufacturingOverheadAllocateByHoursInput,
+    meta: ExtendedRequestMeta,
+    legalEntityId?: string | null,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [pool] = await tx.select().from(manufacturingOverhead)
+        .where(and(eq(manufacturingOverhead.tenantId, tenantId), legalEntityCond(manufacturingOverhead.legalEntityId, legalEntityId), eq(manufacturingOverhead.id, id)))
+        .for('update');
+      if (!pool) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.manufacturing.overheadNotFound') });
+      if (pool.status === 'ALLOCATED') {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.manufacturing.overheadAllocated') });
+      }
+      const remaining = new Decimal(pool.amount).minus(new Decimal(pool.allocatedAmount));
+      if (remaining.lte(0)) {
+        throw new ConflictException({ code: 'CONFLICT_DUPLICATE', message: t('err.manufacturing.overheadAllocated') });
+      }
+      const bookId = pool.legalEntityId ?? null;
+      const reportRows = await tx.select({
+        productionOrderId: productionReport.productionOrderId,
+        workHours: sql<string>`sum(${productionReport.workHours})`,
+      }).from(productionReport)
+        .where(and(
+          eq(productionReport.tenantId, tenantId),
+          legalEntityCond(productionReport.legalEntityId, bookId),
+          gte(productionReport.reportDate, `${pool.period}-01`),
+          lte(productionReport.reportDate, periodEndDate(pool.period)),
+        ))
+        .groupBy(productionReport.productionOrderId);
+      const hoursByOrder = new Map<string, Decimal>();
+      for (const row of reportRows) {
+        const hours = new Decimal(String(row.workHours ?? '0'));
+        if (hours.gt(0)) hoursByOrder.set(row.productionOrderId, hours);
+      }
+      const orderIds = [...hoursByOrder.keys()];
+      if (!orderIds.length) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.manufacturing.overheadNoWorkHours') });
+      }
+      const orderConds = and(
+        eq(productionOrder.tenantId, tenantId),
+        legalEntityCond(productionOrder.legalEntityId, bookId),
+        inArray(productionOrder.id, orderIds),
+      );
+      const orders = input.dryRun
+        ? await tx.select().from(productionOrder).where(orderConds)
+        : await tx.select().from(productionOrder).where(orderConds).for('update');
+      const eligible = orders
+        .filter((order) => order.status === 'IN_PROGRESS' && hoursByOrder.has(order.id))
+        .map((order) => ({ order, hours: hoursByOrder.get(order.id)! }))
+        .sort((a, b) => b.hours.comparedTo(a.hours) || a.order.id.localeCompare(b.order.id));
+      if (!eligible.length) {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.manufacturing.overheadNoWorkHours') });
+      }
+      const totalHours = eligible.reduce((sum, row) => sum.plus(row.hours), new Decimal(0));
+      const planned: { order: (typeof eligible)[number]['order']; hours: Decimal; amount: Decimal }[] = [];
+      let assigned = new Decimal(0);
+      eligible.forEach((row, index) => {
+        const amount = index === eligible.length - 1
+          ? remaining.minus(assigned)
+          : remaining.mul(row.hours).div(totalHours).toDecimalPlaces(6, Decimal.ROUND_DOWN);
+        if (amount.lte(0)) return;
+        assigned = assigned.plus(amount);
+        planned.push({ order: row.order, hours: row.hours, amount });
+      });
+      const details = planned.map((row) => ({
+        productionOrderId: row.order.id,
+        productionNo: row.order.productionNo,
+        productName: row.order.productName,
+        workHours: row.hours.toFixed(6),
+        amount: row.amount.toFixed(6),
+      }));
+      if (input.dryRun) {
+        return {
+          dryRun: true,
+          overhead: pool,
+          totalHours: totalHours.toFixed(6),
+          allocations: details,
+          entryId: null,
+          voucherNo: '',
+          allocatedAmount: new Decimal(pool.allocatedAmount).toFixed(6),
+          remaining: remaining.toFixed(6),
+        };
+      }
+      for (const row of planned) {
+        const nextOverhead = new Decimal(row.order.overheadCost ?? '0').plus(row.amount);
+        await tx.update(productionOrder).set({ overheadCost: nextOverhead.toFixed(6), updatedAt: new Date() })
+          .where(and(eq(productionOrder.tenantId, tenantId), eq(productionOrder.id, row.order.id)));
+      }
+      const businessDate = input.businessDate || periodEndDate(pool.period);
+      const entryId = await postAutoJournal(tx, tenantId, bookId, {
+        voucherDate: businessDate,
+        description: `制造费用按工时分摊 ${pool.period}：${pool.description}`,
+        sourceType: 'MANUFACTURING_OVERHEAD_ALLOC',
+        sourceNo: pool.period,
+        createdBy: actorId,
+        lines: [
+          { accountCode: PRODUCTION_COST_CODE, summary: `制造费用分摊 ${pool.period}`, debit: assigned.toFixed(6) },
+          { accountCode: MANUFACTURING_OVERHEAD_CODE, summary: `制造费用分摊 ${pool.period}`, credit: assigned.toFixed(6) },
+        ],
+      });
+      const newAllocated = new Decimal(pool.allocatedAmount).plus(assigned);
+      const storedDetails = details.map((row) => ({ productionOrderId: row.productionOrderId, amount: row.amount }));
+      const [updated] = await tx.update(manufacturingOverhead).set({
+        allocatedAmount: newAllocated.toFixed(6),
+        status: newAllocated.gte(new Decimal(pool.amount)) ? 'ALLOCATED' : 'COLLECTED',
+        allocations: [...(pool.allocations ?? []), ...storedDetails],
+        allocatedAt: new Date(),
+      }).where(and(eq(manufacturingOverhead.tenantId, tenantId), eq(manufacturingOverhead.id, id))).returning();
+      const [entry] = await tx.select({ voucherNo: journalEntry.voucherNo }).from(journalEntry)
+        .where(and(eq(journalEntry.tenantId, tenantId), eq(journalEntry.id, entryId)));
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'manufacturing.overhead.allocate',
+        resourceType: 'manufacturing_overhead',
+        resourceId: id,
+        payload: {
+          period: pool.period,
+          basis: 'WORK_HOURS',
+          totalHours: totalHours.toFixed(6),
+          total: assigned.toFixed(6),
+          allocations: storedDetails,
+          voucherNo: entry?.voucherNo ?? null,
+        },
+        ...meta,
+      });
+      return {
+        dryRun: false,
+        overhead: updated,
+        totalHours: totalHours.toFixed(6),
+        allocations: details,
+        entryId,
+        voucherNo: entry?.voucherNo ?? '',
+        allocatedAmount: newAllocated.toFixed(6),
+        remaining: remaining.minus(assigned).toFixed(6),
+      };
+    });
+  }
+
   /** 合同变更：登记变更金额并回写合同金额。 */
   async addContractChange(
     tenantId: string,
@@ -1445,6 +1832,17 @@ export class ExtendedService {
         const map = new Map(counts.map((c) => [c.bomId, c.count]));
         for (const item of items) item.lineCount = map.get(String(item.id)) ?? 0;
       }
+      if (def.key === 'payroll-records' && items.length) {
+        const entries = await this.payrollEntryMap(tx, tenantId, items.map((r) => String(r.id)));
+        for (const item of items) {
+          const entry = entries.get(String(item.id));
+          item.accrualEntryId = entry?.accrual?.id ?? null;
+          item.accrualVoucherNo = entry?.accrual?.voucherNo ?? null;
+          item.paymentEntryId = entry?.payment?.id ?? null;
+          item.paymentVoucherNo = entry?.payment?.voucherNo ?? null;
+          item.accrued = Boolean(entry?.accrual);
+        }
+      }
       return { items, total: countRows[0]?.count ?? 0, page: query.page, size: query.size };
     });
   }
@@ -1464,6 +1862,12 @@ export class ExtendedService {
     }
     if (def.key === 'production-orders' && values.status !== 'PLANNED') {
       throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.a-new-production-order-can-only-be-in-planned-') });
+    }
+    if (def.key === 'payroll-records') {
+      this.validatePayrollPeriod(values);
+      if (values.status === 'PAID') {
+        throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.usePayAction') });
+      }
     }
     try {
       return await withTenant(this.database, tenantId, async (tx) => {
@@ -1557,6 +1961,37 @@ export class ExtendedService {
           });
         }
       }
+      if (def.key === 'payroll-records') {
+        this.validatePayrollPeriod(values);
+        const [current] = await tx
+          .select()
+          .from(payrollRecord)
+          .where(and(eq(payrollRecord.tenantId, tenantId), legalEntityCond(payrollRecord.legalEntityId, legalEntityId), eq(payrollRecord.id, id)))
+          .for('update');
+        if (!current) throw new NotFoundException({ code: 'SYSTEM_NOT_FOUND', message: t('err.the-record-does-not-exist') });
+        const entries = await this.payrollEntryMap(tx, tenantId, [id]);
+        const locked = current.status === 'PAID' || Boolean(entries.get(id)?.accrual);
+        if (locked) {
+          const changed = Object.entries(values).some(([key, value]) => {
+            if (key === 'remark') return false;
+            const prev = (current as Record<string, unknown>)[key];
+            if ((value === null || value === undefined) && (prev === null || prev === undefined)) return false;
+            if (value === null || value === undefined || prev === null || prev === undefined) return true;
+            const sa = String(value).trim();
+            const sb = String(prev).trim();
+            if (sa === sb) return false;
+            return !(/^-?\d+(?:\.\d+)?$/.test(sa) && /^-?\d+(?:\.\d+)?$/.test(sb) && new Decimal(sa).eq(new Decimal(sb)));
+          });
+          if (changed) {
+            throw new BadRequestException({
+              code: 'VALIDATION_FAILED',
+              message: t(current.status === 'PAID' ? 'err.payroll.paidLocked' : 'err.payroll.accruedLocked'),
+            });
+          }
+        } else if (values.status !== undefined && values.status !== current.status) {
+          throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.usePayAction') });
+        }
+      }
       if (def.key === 'inspections') {
         const [current] = await tx
           .select()
@@ -1610,6 +2045,12 @@ export class ExtendedService {
     if (values.residualValue === undefined || values.originalValue === undefined) return;
     if (new Decimal(String(values.residualValue)).gte(new Decimal(String(values.originalValue)))) {
       throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.asset.residualExceedsOriginal') });
+    }
+  }
+
+  private validatePayrollPeriod(values: Record<string, unknown>) {
+    if (values.period !== undefined && !PAYROLL_PERIOD_RE.test(String(values.period))) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.payroll.periodInvalid') });
     }
   }
 

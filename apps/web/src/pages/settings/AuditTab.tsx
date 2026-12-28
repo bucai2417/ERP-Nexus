@@ -17,7 +17,7 @@ export function AuditTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="nx-page-toolbar">
         <Input.Search
           placeholder={t('audit.search')}
           allowClear
@@ -27,7 +27,7 @@ export function AuditTab() {
             setKeyword(v.trim());
           }}
         />
-        <div style={{ flex: 1 }} />
+        <div className="nx-toolbar-spacer" />
         <Text type="secondary" style={{ fontSize: 12, alignSelf: 'center' }}>
           {t('audit.hint')}
         </Text>
@@ -41,6 +41,7 @@ export function AuditTab() {
         />
       ) : (
         <Table<AuditEventItem>
+          className="nx-table"
           size="small"
           rowKey="id"
           loading={q.isFetching}

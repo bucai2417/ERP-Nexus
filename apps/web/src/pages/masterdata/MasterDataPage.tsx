@@ -244,7 +244,7 @@ function CustomerTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="nx-page-toolbar">
         <Input.Search
           placeholder={t('masterdata.customer.search')}
           allowClear
@@ -398,7 +398,7 @@ function SupplierTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="nx-page-toolbar">
         <Input.Search placeholder={t('masterdata.supplier.search')} allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
         <div style={{ flex: 1 }} />
         <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>{t('masterdata.common.import')}</Button>
@@ -537,7 +537,7 @@ function MaterialTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="nx-page-toolbar">
         <Input.Search placeholder={t('masterdata.material.search')} allowClear style={{ width: 260 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
         <div style={{ flex: 1 }} />
         <Button hidden={!canEdit} onClick={() => setImportOpen(true)}>{t('masterdata.common.import')}</Button>
@@ -626,6 +626,6 @@ export function MasterDataPage() {
     <Row gutter={[16, 12]} style={{ marginBottom: 16 }}>
       {tabs.map((tab) => <Col span={24 / tabs.length} key={tab.key}><StatCard label={t('masterdata.tabTotal', { label: tab.label })} value={tab.total ?? '—'} /></Col>)}
     </Row>
-    <Card size="small" className="nx-table"><Tabs items={tabs.map(({ key, label, children }) => ({ key, label, children }))} /></Card>
+    <Card size="small" className="nx-table"><Tabs className="nx-subtabs" items={tabs.map(({ key, label, children }) => ({ key, label, children }))} /></Card>
   </div>;
 }

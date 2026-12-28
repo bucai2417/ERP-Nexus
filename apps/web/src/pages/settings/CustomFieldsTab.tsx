@@ -186,7 +186,7 @@ export function CustomFieldsTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="nx-page-toolbar">
         <Select
           style={{ width: 160 }}
           value={objectType}
@@ -196,7 +196,7 @@ export function CustomFieldsTab() {
         <Typography.Text type="secondary">
           {t('cf.hint')}
         </Typography.Text>
-        <div style={{ flex: 1 }} />
+        <div className="nx-toolbar-spacer" />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditor(null)}>
           {t('cf.newField')}
         </Button>
@@ -208,6 +208,7 @@ export function CustomFieldsTab() {
         loading={defs.isLoading}
         dataSource={defs.data?.items ?? []}
         pagination={false}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: t('cf.empty') }}
         columns={[
           { title: t('cf.column.code'), dataIndex: 'fieldCode', width: 140 },

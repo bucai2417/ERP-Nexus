@@ -4,6 +4,8 @@ import { HumanMessage, SystemMessage, ToolMessage, type BaseMessage } from '@lan
 import type { AgentMetric, AgentTool } from '@nexus/shared';
 import { config } from '../../config';
 import { t } from '../../common/i18n';
+import { assertSafeEndpoint } from './endpoint-policy';
+import { MODEL_TIMEOUTS } from './model-errors';
 
 export type ReadTool = Exclude<AgentTool, 'draft'>;
 const descriptions: Record<ReadTool, string> = {
@@ -12,9 +14,13 @@ const descriptions: Record<ReadTool, string> = {
   briefing: '本月与上月的销售采购金额环比、审批中订单与待办数', risks: '预警中心实时计算的经营风险列表', knowledge: '查询本地操作指南',
 };
 
+/** 仅脱敏真正的密钥/邮箱/手机号/UUID，避免把日期、订单号、金额等正常业务数据误伤。 */
 export function scrub(text: string) {
-  return text.replace(/(?:bearer\s+|sk-|(?:密码|密钥|令牌|password|token|api[_ -]?key)\s*[:：=]?\s*)[^\s，。；]{1,}/gi, t('ai.scrub.redacted'))
-    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]+/g, t('ai.scrub.email')).replace(/(?:\d[\s-]?){7,}[\dXx]/g, t('ai.scrub.phone'))
+  return text
+    .replace(/(?:bearer\s+[A-Za-z0-9._~+/=-]{8,}|sk-[A-Za-z0-9_-]{16,})/gi, t('ai.scrub.redacted'))
+    .replace(/(?:密码|密钥|令牌)\s*(?:[:：=]|为|是)\s*[^\s，。；]{3,}|(?:password|passwd|secret|api[_ -]?key|token)s?\s*[:：=]\s*[^\s，。；]{3,}/gi, t('ai.scrub.redacted'))
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]+/g, t('ai.scrub.email'))
+    .replace(/(?<!\d)1[3-9]\d(?:[\s-]?\d{4}){2}(?!\d)/g, t('ai.scrub.phone'))
     .replace(/[A-Fa-f\d]{8}-(?:[A-Fa-f\d]{4}-){3}[A-Fa-f\d]{12}/g, t('ai.scrub.id'));
 }
 
@@ -35,18 +41,15 @@ export function localPlan(question: string, prior: ReadTool[] = []): ReadTool[] 
 
 @Injectable()
 export class AgentModel {
-  available(tenantId: string) {
-    const { endpoint, model, key, tenants } = config.ai;
-    if (!endpoint || !model || !key || !tenants.includes(tenantId) || !URL.canParse(endpoint)) return false;
-    const url = new URL(endpoint);
-    return !url.username && !url.password && !url.search && !url.hash && (url.protocol === 'https:' ||
-      (url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)));
+  available() {
+    const { endpoint, model, key } = config.ai;
+    return Boolean(endpoint && model && key && assertSafeEndpoint(endpoint));
   }
 
-  async run(tenantId: string, question: string, prior: ReadTool[], tools: ReadTool[], read: (name: ReadTool) => Promise<AgentMetric>) {
-    if (!this.available(tenantId)) throw new ServiceUnavailableException(t('ai.answer.modelNotConfigured'));
+  async run(question: string, prior: ReadTool[], tools: ReadTool[], read: (name: ReadTool) => Promise<AgentMetric>) {
+    if (!this.available()) throw new ServiceUnavailableException(t('ai.answer.modelNotConfigured'));
     const model = new ChatOpenAI({
-      apiKey: config.ai.key, model: config.ai.model, temperature: 0, maxTokens: 600, maxRetries: 0, timeout: 15000,
+      apiKey: config.ai.key, model: config.ai.model, temperature: 0, maxTokens: 600, maxRetries: 0, timeout: MODEL_TIMEOUTS.legacyAgentMs,
       configuration: { baseURL: config.ai.endpoint },
     });
     const bound = model.bindTools(tools.map(name => ({ type: 'function' as const, function: {
@@ -57,7 +60,7 @@ export class AgentModel {
       new HumanMessage(t('ai.model.prior', { prior: prior.join('、') || t('ai.model.priorNone'), question: scrub(question) })),
     ];
     const used = new Map<string, AgentMetric>();
-    const budget = AbortSignal.timeout(22000);
+    const budget = AbortSignal.timeout(MODEL_TIMEOUTS.legacyAgentBudgetMs);
     for (let round = 0; round < 3; round++) {
       const result = await bound.invoke(messages, { signal: budget });
       if (result.invalid_tool_calls?.length) throw new Error('无效工具参数');

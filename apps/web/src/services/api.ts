@@ -16,6 +16,18 @@ export class ApiError extends Error {
   }
 }
 
+export const AUTH_UNAUTHORIZED_EVENT = 'nx:unauthorized';
+
+/** 会话失效（服务重启/过期）时通知应用层回到登录页；登录接口自身的 401 不触发。 */
+function notifyUnauthorized(path?: string) {
+  if (typeof window === 'undefined') return;
+  if (path && path.startsWith('/auth/login')) return;
+  if (path && path !== '/auth/me') {
+    try { sessionStorage.setItem('nx_session_expired', '1'); } catch { /* ignore */ }
+  }
+  window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+}
+
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
   if (options?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -28,6 +40,7 @@ export async function apiFetch<T>(path: string, options?: RequestInit): Promise<
     headers,
   });
   if (!res.ok) {
+    if (res.status === 401) notifyUnauthorized(path);
     let body: { message?: string | string[]; code?: string } | null = null;
     try {
       body = await res.json();
@@ -187,6 +200,53 @@ export const identityApi = {
     apiFetch<{ ok: true }>(`/identity/users/${id}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword }) }),
   roles: () => apiFetch<RoleItem[]>('/identity/roles'),
   permissions: () => apiFetch<PermissionItem[]>('/identity/permissions'),
+  navOptions: () => apiFetch<{
+    groups: { key: string; labelKey: string }[];
+    submenus: { key: string; labelKey: string }[];
+    entries: { key: string; labelKey: string; groupKey: string; parentKey: string | null; need: string | string[] | null }[];
+  }>('/identity/nav/options'),
+  roleNav: (id: string) => apiFetch<{
+    roleId: string;
+    roleCode: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+  }>(`/identity/roles/${id}/nav`),
+  updateRoleNav: (id: string, entries: string[]) => apiFetch<{
+    roleId: string;
+    roleCode: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+  }>(`/identity/roles/${id}/nav`, { method: 'PATCH', body: JSON.stringify({ entries }) }),
+  resetRoleNav: (id: string) => apiFetch<{
+    roleId: string;
+    roleCode: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+  }>(`/identity/roles/${id}/nav/reset`, { method: 'POST' }),
+  userNav: (id: string) => apiFetch<{
+    userId: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+    inheritedFromRoles: string[];
+  }>(`/identity/users/${id}/nav`),
+  updateUserNav: (id: string, entries: string[]) => apiFetch<{
+    userId: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+    inheritedFromRoles: string[];
+  }>(`/identity/users/${id}/nav`, { method: 'PATCH', body: JSON.stringify({ entries }) }),
+  resetUserNav: (id: string) => apiFetch<{
+    userId: string;
+    entries: string[] | null;
+    effective: string[];
+    allowedByPermissions: string[];
+    inheritedFromRoles: string[];
+  }>(`/identity/users/${id}/nav/reset`, { method: 'POST' }),
   rolePermissions: (id: string) =>
     apiFetch<{ role: { id: string; roleCode: string; roleName: string; isSystem: boolean }; permissionIds: string[] }>(
       `/identity/roles/${id}/permissions`,
@@ -992,48 +1052,58 @@ export const aiApi = {
   ask: (body: AgentQuestion) => apiFetch<AgentTurn>('/ai/questions', { method: 'POST', body: JSON.stringify(body) }),
   confirm: (id: string) => apiFetch<AgentProposal>(`/ai/proposals/${id}/confirm`, { method: 'POST', body: '{}' }),
   cancel: (id: string) => apiFetch<AgentProposal>(`/ai/proposals/${id}/cancel`, { method: 'POST', body: '{}' }),
-  tools: () => apiFetch<{ modelAvailable: boolean; tenantWhitelisted: boolean; tools: AgentCatalogTool[] }>('/ai/tools'),
+  tools: () => apiFetch<{
+    modelAvailable: boolean; modelUseAllowed: boolean; canConfirm: boolean; tools: AgentCatalogTool[];
+  }>('/ai/tools'),
   config: () => apiFetch<AiConfigView>('/ai/config'),
-  updateProvider: (body: Record<string, unknown>) =>
-    apiFetch<{ ok: boolean; hasSecrets: boolean; configuredSecrets: string[] }>('/ai/config/provider', { method: 'PATCH', body: JSON.stringify(body) }),
   updateAgent: (body: Record<string, unknown>) =>
     apiFetch<{ ok: boolean }>('/ai/config/agent', { method: 'PATCH', body: JSON.stringify(body) }),
+  updatePrompt: (body: { key: AiPromptKey; value: string | null }) =>
+    apiFetch<{ ok: boolean; key: AiPromptKey; value: string; customized: boolean }>(
+      '/ai/config/prompts', { method: 'PATCH', body: JSON.stringify(body) }),
   updatePolicy: (body: Record<string, unknown>) =>
     apiFetch<{ ok: boolean }>('/ai/config/policies', { method: 'PATCH', body: JSON.stringify(body) }),
-  testProvider: () => apiFetch<{ ok: boolean; status: string }>('/ai/config/test', { method: 'POST', body: '{}' }),
-  preferences: () => apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean }>('/ai/preferences'),
+  updatePolicies: (body: { toolNames: string[]; enabled?: boolean; requireConfirm?: boolean }) =>
+    apiFetch<{ ok: boolean; updated: number }>('/ai/config/policies/batch', { method: 'PATCH', body: JSON.stringify(body) }),
+  resetPolicies: (body: { toolNames?: string[] } = {}) =>
+    apiFetch<{ ok: boolean; reset: number }>('/ai/config/policies/reset', { method: 'POST', body: JSON.stringify(body) }),
+  preferences: () => apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean; autoApproveDanger: boolean }>('/ai/preferences'),
   updatePreferences: (body: Record<string, unknown>) =>
-    apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean }>('/ai/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
+    apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean; autoApproveDanger: boolean }>('/ai/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
+  usage: (days?: number, userId?: string) => apiFetch<AiUsageResult>(`/ai/usage${qs({ days, userId })}`),
+  audit: (days?: number) => apiFetch<AiAuditResult>(`/ai/audit${qs({ days })}`),
   resumeRun: (runId: string, body: { decision: 'approve' | 'reject'; confirmKey: string }) =>
-    apiFetch<{ status: string; runId: string; turn?: AgentTurn; pendingConfirm?: unknown }>(`/ai/runs/${runId}/resume`, { method: 'POST', body: JSON.stringify(body) }),
-  knowledgeDocs: (params: { page?: number; size?: number } = {}) =>
-    apiFetch<PagedResult<{ id: string; title: string; category: string; enabled: boolean; updatedAt: string; chunks: number }>>(`/ai/knowledge${qs(params)}`),
-  createKnowledgeDoc: (body: { title: string; category: string; content: string; enabled?: boolean }) =>
-    apiFetch<{ id: string; chunks: number }>('/ai/knowledge', { method: 'POST', body: JSON.stringify(body) }),
-  updateKnowledgeDoc: (id: string, body: Record<string, unknown>) =>
-    apiFetch<{ id: string; chunks: number | null }>(`/ai/knowledge/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  deleteKnowledgeDoc: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/ai/knowledge/${id}`, { method: 'DELETE' }),
-  searchKnowledge: (q: string, limit = 5) =>
-    apiFetch<{ docId: string; title: string; category: string; chunkIndex: number; content: string; score: number }[]>(`/ai/knowledge/search${qs({ q, limit })}`),
+    apiFetch<{ status: string; runId: string; turn?: ChatTurn; pendingConfirm?: AgentPendingConfirm | null; answer?: string }>(
+      `/ai/runs/${runId}/resume`, { method: 'POST', body: JSON.stringify(body) }),
   streamAsk: async (
     body: AgentQuestion,
     onEvent: (event: string, data: Record<string, unknown>) => void,
     signal?: AbortSignal,
     lastEventId?: number,
   ): Promise<void> => {
+    const locale = typeof localStorage !== 'undefined' ? localStorage.getItem('nx_locale') : null;
     const response = await fetch('/api/v1/ai/stream', {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
         'content-type': 'application/json',
         'x-nexus-csrf': '1',
+        ...(locale ? { 'x-nexus-locale': locale } : {}),
         ...(lastEventId ? { 'last-event-id': String(lastEventId) } : {}),
       },
       body: JSON.stringify(body),
       signal,
     });
-    if (!response.ok || !response.body) throw new ApiError(response.status, `请求失败（HTTP ${response.status}）`);
+    if (!response.ok || !response.body) {
+      if (response.status === 401) notifyUnauthorized('/ai/stream');
+      let msg = `请求失败（HTTP ${response.status}）`;
+      try {
+        const parsed = await response.json() as { message?: string | string[] };
+        if (Array.isArray(parsed.message)) msg = parsed.message.join('，');
+        else if (parsed.message) msg = parsed.message;
+      } catch { /* ignore */ }
+      throw new ApiError(response.status, msg);
+    }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -1045,14 +1115,857 @@ export const aiApi = {
       while ((index = buffer.indexOf('\n\n')) >= 0) {
         const chunk = buffer.slice(0, index);
         buffer = buffer.slice(index + 2);
-        const eventLine = chunk.split('\n').find(l => l.startsWith('event: '));
-        const dataLine = chunk.split('\n').find(l => l.startsWith('data: '));
-        if (eventLine && dataLine) {
-          try { onEvent(eventLine.slice(7), JSON.parse(dataLine.slice(6))); } catch { /* 忽略非法分片 */ }
+        let event = 'message';
+        let data = '';
+        for (const line of chunk.split('\n')) {
+          if (line.startsWith('event: ')) event = line.slice(7).trim();
+          else if (line.startsWith('data: ')) data += line.slice(6);
         }
+        if (!data) continue;
+        try { onEvent(event, JSON.parse(data) as Record<string, unknown>); } catch { /* 忽略非法分片 */ }
       }
     }
   },
+};
+
+export type ChatRagMode = 'off' | 'auto' | 'force';
+export type ChatOutputStyle = 'concise' | 'standard' | 'detailed';
+
+export interface ChatCitation {
+  chunkId: string;
+  docId: string;
+  title: string;
+  category: string;
+  chunkIndex: number;
+  heading: string | null;
+  score: number;
+  excerpt: string;
+  spaceId?: string;
+  kind?: string;
+  sourceUrl?: string | null;
+  sourceName?: string | null;
+  docVersion?: number;
+}
+
+export interface ChatRagStats {
+  mode: ChatRagMode;
+  hits: number;
+  insufficient: boolean;
+  compacted: boolean;
+  providerId?: string;
+  model?: string;
+  contextUsed?: number;
+  contextWindow?: number;
+  citedSources?: number;
+  invalidCitations?: number;
+  grounded?: boolean;
+  uncited?: boolean;
+  modelError?: string;
+}
+
+export type ChatAttachmentKind = 'image' | 'video' | 'audio' | 'document' | 'text' | 'file';
+
+export interface ChatAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  kind: ChatAttachmentKind;
+  size: number;
+  parsed: boolean;
+  warnings: string[];
+  url: string;
+}
+
+export interface ChatTraceEntry {
+  tool: string;
+  source: 'explicit' | 'openapi' | string;
+  args?: Record<string, unknown>;
+  status: 'ok' | 'denied' | 'error' | 'confirm_required' | 'running' | string;
+  durationMs: number;
+  permissions?: string[];
+  summary?: string;
+  confirmKey?: string;
+}
+
+export interface AgentPendingConfirm {
+  runId: string;
+  tool: string;
+  confirmKey: string;
+  args: Record<string, unknown>;
+  description: string;
+}
+
+export interface ChatToolSource {
+  id: string;
+  tool: string;
+  title: string;
+  endpoint: string | null;
+  args: Record<string, unknown>;
+  recordCount: number | null;
+  excerpt: string;
+}
+
+export interface ChatFeedback {
+  rating: 'up' | 'down';
+  reason: string | null;
+  comment: string | null;
+}
+
+export interface ChatTurn {
+  id: string;
+  conversationId: string;
+  question: string;
+  answer: string;
+  reasoning?: string;
+  mode: string;
+  citations: ChatCitation[];
+  ragStats: ChatRagStats;
+  attachments: ChatAttachment[];
+  trace?: ChatTraceEntry[];
+  toolSources?: ChatToolSource[];
+  feedback?: ChatFeedback | null;
+  usage: { inputTokens: number; outputTokens: number };
+  durationMs: number;
+  createdAt: string;
+  compacted?: boolean;
+}
+
+export interface ChatActiveRun {
+  runId: string;
+  conversationId: string | null;
+  startedAt: string;
+  question: string;
+}
+
+export interface ChatSuspended {
+  status: 'SUSPENDED';
+  runId: string;
+  pendingConfirm: AgentPendingConfirm;
+  answer: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  title: string;
+  pinned: boolean;
+  archived: boolean;
+  model: string | null;
+  providerId?: string | null;
+  ragMode: ChatRagMode;
+  outputStyle: ChatOutputStyle;
+  kbIds: string[];
+  compactedCount?: number;
+  hasSummary?: boolean;
+  updatedAt: string;
+  createdAt?: string;
+}
+
+export interface ChatPreference {
+  providerId: string | null;
+  model: string | null;
+  ragMode: ChatRagMode;
+  outputStyle: ChatOutputStyle;
+  kbIds: string[];
+  maxSteps: number | null;
+  streaming: boolean;
+  maxRetries: number;
+  autoApproveDanger: boolean;
+}
+
+export interface ChatRequest {
+  conversationId?: string;
+  question: string;
+  providerId?: string | null;
+  model?: string | null;
+  ragMode?: ChatRagMode;
+  outputStyle?: ChatOutputStyle;
+  kbIds?: string[];
+  attachmentIds?: string[];
+  editTurnId?: string;
+  regenerateTurnId?: string;
+}
+
+export interface ChatModelOption {
+  id: string;
+  providerId: string;
+  name: string;
+  model: string;
+  displayName: string | null;
+  contextWindow: number;
+  isDefault: boolean;
+  hasKey: boolean;
+  inputPrice?: string;
+  outputPrice?: string;
+}
+
+async function streamChatSse(
+  url: string,
+  init: RequestInit,
+  onEvent: (event: string, data: Record<string, unknown>) => void,
+  onRunId?: (runId: string) => void,
+): Promise<void> {
+  const locale = typeof localStorage !== 'undefined' ? localStorage.getItem('nx_locale') : null;
+  const response = await fetch(url, {
+    ...init,
+    credentials: 'same-origin',
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      ...(locale ? { 'x-nexus-locale': locale } : {}),
+    },
+  });
+  if (!response.ok || !response.body) {
+    if (response.status === 401) notifyUnauthorized(url.replace('/api/v1', '').split('?')[0]);
+    let msg = `请求失败（HTTP ${response.status}）`;
+    try {
+      const parsed = await response.json() as { message?: string | string[] };
+      if (Array.isArray(parsed.message)) msg = parsed.message.join('，');
+      else if (parsed.message) msg = parsed.message;
+    } catch { /* ignore */ }
+    throw new ApiError(response.status, msg);
+  }
+  const runId = response.headers.get('x-nexus-run-id');
+  if (runId) onRunId?.(runId);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let index: number;
+    while ((index = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, index);
+      buffer = buffer.slice(index + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of chunk.split('\n')) {
+        if (line.startsWith('event: ')) event = line.slice(7).trim();
+        else if (line.startsWith('data: ')) data += line.slice(6);
+      }
+      if (!data) continue;
+      try { onEvent(event, JSON.parse(data) as Record<string, unknown>); } catch { /* 忽略非法分片 */ }
+    }
+  }
+}
+
+export const chatApi = {
+  preferences: () => apiFetch<ChatPreference>('/ai/chat/preferences'),
+  updatePreferences: (body: Partial<ChatPreference>) =>
+    apiFetch<ChatPreference>('/ai/chat/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
+  conversations: (params: { keyword?: string; archived?: boolean; page?: number; size?: number } = {}) =>
+    apiFetch<PagedResult<ChatConversation>>(`/ai/chat/conversations${qs({
+      keyword: params.keyword,
+      archived: params.archived === undefined ? undefined : (params.archived ? 'true' : 'false'),
+      page: params.page,
+      size: params.size,
+    })}`),
+  createConversation: (body: {
+    title?: string; model?: string | null; providerId?: string | null;
+    ragMode?: ChatRagMode; outputStyle?: ChatOutputStyle; kbIds?: string[];
+  } = {}) => apiFetch<ChatConversation>('/ai/chat/conversations', { method: 'POST', body: JSON.stringify(body) }),
+  history: (id: string, limit = 100) =>
+    apiFetch<{ conversation: ChatConversation; items: ChatTurn[] }>(`/ai/chat/conversations/${id}${qs({ limit })}`),
+  patchConversation: (id: string, body: Record<string, unknown>) =>
+    apiFetch<ChatConversation>(`/ai/chat/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteConversation: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/chat/conversations/${id}/delete`, { method: 'POST', body: '{}' }),
+  clearConversation: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/chat/conversations/${id}/clear`, { method: 'POST', body: '{}' }),
+  compactConversation: (id: string) =>
+    apiFetch<{ compactedTurns: number; savedTokens: number; usedModel: boolean; keptTurns: number; summary: string }>(
+      `/ai/chat/conversations/${id}/compact`, { method: 'POST', body: '{}' }),
+  exportConversation: (id: string) =>
+    apiFetch<{ fileName: string; markdown: string }>(`/ai/chat/conversations/${id}/export`),
+  ask: (body: ChatRequest, signal?: AbortSignal) =>
+    apiFetch<ChatTurn | ChatSuspended>('/ai/chat/ask', { method: 'POST', body: JSON.stringify(body), signal }),
+  resumeRun: (runId: string, body: { decision: 'approve' | 'reject'; confirmKey: string }) =>
+    apiFetch<{ status: 'COMPLETED' | 'SUSPENDED'; runId: string; turn?: ChatTurn; pendingConfirm?: AgentPendingConfirm | null; answer?: string }>(
+      `/ai/chat/runs/${runId}/resume`, { method: 'POST', body: JSON.stringify(body) }),
+  runEvents: (runId: string, afterSeq = 0) =>
+    apiFetch<{ runId: string; items: { seq: number; event: string; data: Record<string, unknown> }[] }>(
+      `/ai/chat/runs/${runId}/events${qs({ afterSeq })}`),
+  uploadAttachment: (body: { fileName: string; mimeType?: string; contentBase64: string }) =>
+    apiFetch<ChatAttachment>('/ai/chat/attachments', { method: 'POST', body: JSON.stringify(body) }),
+  deleteAttachment: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/chat/attachments/${id}`, { method: 'DELETE' }),
+  activeRuns: () =>
+    apiFetch<{ items: ChatActiveRun[] }>('/ai/chat/runs/active'),
+  streamRun: async (
+    runId: string,
+    afterSeq: number,
+    onEvent: (event: string, data: Record<string, unknown>) => void,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    await streamChatSse(`/api/v1/ai/chat/runs/${runId}/stream${qs({ afterSeq })}`, {
+      method: 'GET',
+      headers: {},
+      signal,
+    }, onEvent);
+  },
+  streamAsk: async (
+    body: ChatRequest,
+    onEvent: (event: string, data: Record<string, unknown>) => void,
+    signal?: AbortSignal,
+    onRunId?: (runId: string) => void,
+  ): Promise<void> => {
+    await streamChatSse('/api/v1/ai/chat/stream', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-nexus-csrf': '1' },
+      body: JSON.stringify(body),
+      signal,
+    }, onEvent, onRunId);
+  },
+  stopRun: (runId: string) =>
+    apiFetch<{ ok: boolean; runId: string }>(`/ai/chat/runs/${runId}/stop`, { method: 'POST', body: '{}' }),
+  autoTitle: (conversationId: string) =>
+    apiFetch<{ id: string; title: string; generated: boolean }>(
+      `/ai/chat/conversations/${conversationId}/auto-title`, { method: 'POST', body: '{}' }),
+  compare: (body: AiCompareRequest) =>
+    apiFetch<AiCompareResult>('/ai/chat/compare', { method: 'POST', body: JSON.stringify(body) }),
+  submitFeedback: (turnId: string, body: { rating: 'up' | 'down' | null; reason?: string | null; comment?: string | null }) =>
+    apiFetch<{ turnId: string; feedback: ChatFeedback | null }>(
+      `/ai/chat/turns/${turnId}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
+  feedbackList: (params: { rating?: string; status?: string; keyword?: string; days?: number; page?: number; size?: number } = {}) =>
+    apiFetch<AiFeedbackListResult>(`/ai/feedback${qs({
+      rating: params.rating, status: params.status, keyword: params.keyword,
+      days: params.days, page: params.page, size: params.size,
+    })}`),
+  updateFeedback: (id: string, body: { status?: 'OPEN' | 'RESOLVED'; note?: string | null }) =>
+    apiFetch<{ id: string; status: string; note: string | null; handledBy: string | null; handledAt: string | null; updatedAt: string }>(
+      `/ai/feedback/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  promptLibrary: (params: { keyword?: string; kind?: string; includeDisabled?: boolean } = {}) =>
+    apiFetch<{ items: AiPromptLibraryItem[]; canManage: boolean }>(`/ai/prompts/library${qs({
+      keyword: params.keyword, kind: params.kind,
+      includeDisabled: params.includeDisabled ? 'true' : undefined,
+    })}`),
+  createPromptItem: (body: AiPromptLibraryInput) =>
+    apiFetch<AiPromptLibraryItem>('/ai/prompts/library', { method: 'POST', body: JSON.stringify(body) }),
+  importPromptItems: (items: AiPromptLibraryInput[]) =>
+    apiFetch<{ imported: number; skipped: number; items: AiPromptLibraryItem[] }>(
+      '/ai/prompts/library/import', { method: 'POST', body: JSON.stringify({ items }) }),
+  updatePromptItem: (id: string, body: Partial<AiPromptLibraryInput>) =>
+    apiFetch<AiPromptLibraryItem>(`/ai/prompts/library/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deletePromptItem: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/prompts/library/${id}`, { method: 'DELETE' }),
+  usePromptItem: (id: string) =>
+    apiFetch<AiPromptLibraryItem>(`/ai/prompts/library/${id}/use`, { method: 'POST', body: '{}' }),
+  createShare: (conversationId: string, body: { expiresInDays?: number | null }) =>
+    apiFetch<AiConversationShare>(
+      `/ai/chat/conversations/${conversationId}/share`, { method: 'POST', body: JSON.stringify(body) }),
+  listShares: (conversationId: string) =>
+    apiFetch<{ items: AiConversationShare[] }>(`/ai/chat/conversations/${conversationId}/shares`),
+  revokeShare: (shareId: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/chat/shares/${shareId}`, { method: 'DELETE' }),
+  sharedConversation: (token: string) =>
+    apiFetch<AiSharedConversation>(`/ai/chat/shares/${encodeURIComponent(token)}`),
+};
+
+export interface AiProviderModelItem {
+  id: string;
+  modelId: string;
+  displayName: string | null;
+  source: string;
+  enabled: boolean;
+  isDefault: boolean;
+  contextWindow: number | null;
+  inputPrice?: string;
+  outputPrice?: string;
+}
+
+export interface AiModelManaged {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  contextWindow: number;
+  temperature: string;
+  maxTokens: number;
+  isDefault: boolean;
+  enabled: boolean;
+  hasKey: boolean;
+  configuredSecrets?: string[];
+  models: AiProviderModelItem[];
+  modelsSyncedAt: string | null;
+  modelsSyncStatus: string | null;
+  lastTestAt: string | null;
+  lastTestStatus: string | null;
+}
+
+export interface AiModelDiscoverResult {
+  ok: boolean;
+  status: string;
+  discovered: number;
+  added: number;
+  total: number;
+  syncedAt: string | null;
+}
+
+export interface AiModelCatalog {
+  items: ChatModelOption[];
+  envFallback: { name: string; model: string; endpoint: string } | null;
+  modelUseAllowed: boolean;
+}
+
+export interface AiModelList {
+  items: AiModelManaged[];
+  envFallback: { name: string; model: string; endpoint: string } | null;
+}
+
+export const modelApi = {
+  catalog: () => apiFetch<AiModelCatalog>('/ai/models'),
+  manage: () => apiFetch<AiModelList>('/ai/models/manage'),
+  create: (body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string }>('/ai/models', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string }>(`/ai/models/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id: string) => apiFetch<{ ok: boolean }>(`/ai/models/${id}`, { method: 'DELETE' }),
+  test: (id: string, model?: string) =>
+    apiFetch<{ ok: boolean; status: string; model?: string }>(`/ai/models/${id}/test`, {
+      method: 'POST', body: JSON.stringify(model ? { model } : {}),
+    }),
+  discover: (id: string) =>
+    apiFetch<AiModelDiscoverResult>(`/ai/models/${id}/discover`, { method: 'POST', body: '{}' }),
+  addModel: (id: string, body: Record<string, unknown>) =>
+    apiFetch<AiProviderModelItem>(`/ai/models/${id}/models`, { method: 'POST', body: JSON.stringify(body) }),
+  updateModel: (id: string, modelRowId: string, body: Record<string, unknown>) =>
+    apiFetch<AiProviderModelItem>(`/ai/models/${id}/models/${modelRowId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  removeModel: (id: string, modelRowId: string) =>
+    apiFetch<{ ok: boolean }>(`/ai/models/${id}/models/${modelRowId}`, { method: 'DELETE' }),
+};
+
+export interface RagSpace {
+  id: string;
+  name: string;
+  description: string | null;
+  chunkSize: number;
+  chunkOverlap: number;
+  acl: string[];
+  enabled: boolean;
+  documents: number;
+  embeddingProvider: string;
+  embeddingProviderId: string | null;
+  embeddingModel: string;
+  embeddingDim: number;
+  embeddingFingerprint: string;
+  reindexRequired: boolean;
+  updatedAt: string;
+}
+
+export type RagDocKind = 'doc' | 'qa' | 'file' | 'url';
+export type RagSearchMode = 'hybrid' | 'keyword' | 'vector';
+
+export interface RagDocument {
+  id: string;
+  spaceId: string;
+  title: string;
+  category: string;
+  kind: RagDocKind;
+  tags: string[];
+  externalId: string | null;
+  sourceType: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  fileSize: number;
+  fileMime: string | null;
+  status: string;
+  chunkCount: number;
+  activeVersion: number;
+  acl: string[];
+  enabled: boolean;
+  syncIntervalMinutes: number;
+  lastSyncedAt: string | null;
+  nextSyncAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncError: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  updatedAt: string;
+  qaCount: number;
+}
+
+export interface RagQaPair {
+  question: string;
+  answer: string;
+  variants?: string[];
+}
+
+export interface RagChunk {
+  id: string;
+  chunkIndex: number;
+  heading: string | null;
+  content: string;
+  tokens: number;
+  version: number;
+  embeddingModel: string;
+}
+
+export interface RagDocumentDetail {
+  id: string;
+  spaceId: string;
+  title: string;
+  category: string;
+  kind: RagDocKind;
+  tags: string[];
+  externalId: string | null;
+  sourceType: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  fileSize: number;
+  fileMime: string | null;
+  hasFile: boolean;
+  content: string;
+  status: string;
+  activeVersion: number;
+  acl: string[];
+  enabled: boolean;
+  chunkCount: number;
+  syncIntervalMinutes: number;
+  lastSyncedAt: string | null;
+  nextSyncAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncError: string | null;
+  qa: RagQaPair[] | null;
+  chunks: RagChunk[];
+}
+
+export interface RagDocumentVersion {
+  id: string;
+  docId: string;
+  version: number;
+  title: string;
+  category: string;
+  sourceType: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  fileSize: number;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  active: boolean;
+  contentLength: number;
+}
+
+export interface RagDocumentVersionDetail {
+  id: string;
+  docId: string;
+  version: number;
+  title: string;
+  category: string;
+  content: string;
+  sourceType: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  fileSize: number;
+  acl: string[];
+  metadata: Record<string, unknown>;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  active: boolean;
+}
+
+export interface RagUploadResult {
+  id: string;
+  chunks: number;
+  version: number;
+  warnings: string[];
+  pageCount: number | null;
+  kind?: string;
+}
+
+export interface RagImportResult {
+  created: number;
+  updated: number;
+  skipped: number;
+  total: number;
+  ids: string[];
+}
+
+export interface RagBatchResult {
+  affected: number;
+}
+
+export interface RagReindexResult {
+  documents: number;
+  chunks: number;
+}
+
+export interface RagSyncResult {
+  changed: boolean;
+  status: 'SYNCED' | 'UNCHANGED' | 'FAILED';
+  version?: number;
+  error?: string;
+}
+
+export interface RagFileDownload {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  contentBase64: string;
+}
+
+export interface RagHit extends ChatCitation {
+  spaceId: string;
+  bm25: number;
+  vector: number;
+  rrf: number;
+  coverage: number;
+}
+
+export interface RagSearchResult {
+  hits: RagHit[];
+  insufficient: boolean;
+  candidates: number;
+  coverage: number;
+}
+
+export interface RagEvaluateResult {
+  recall: number;
+  mrr: number;
+  ndcg: number;
+  details: { question: string; hit: boolean; firstRank: number | null }[];
+}
+
+export interface RagSyncLogItem {
+  id: string;
+  tenantId: string;
+  spaceId: string;
+  docId: string | null;
+  action: string;
+  status: string;
+  detail: Record<string, unknown>;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface RagDocumentQuery {
+  spaceId?: string;
+  keyword?: string;
+  kind?: string;
+  category?: string;
+  tag?: string;
+  source?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface KbConnector {
+  id: string;
+  name: string;
+  provider: string;
+  spaceId: string;
+  appId: string;
+  hasSecret: boolean;
+  configuredSecrets: string[];
+  wikiSpaceId: string | null;
+  rootNodeToken: string | null;
+  category: string;
+  tags: string[];
+  acl: string[];
+  syncIntervalMinutes: number;
+  maxDocuments: number;
+  enabled: boolean;
+  lastSyncedAt: string | null;
+  nextSyncAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncError: string | null;
+  lastTestAt: string | null;
+  lastTestStatus: string | null;
+  documentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KbConnectorInput {
+  name: string;
+  spaceId: string;
+  appId: string;
+  appSecret?: string;
+  wikiSpaceId?: string | null;
+  rootNodeToken?: string | null;
+  category?: string;
+  tags?: string[];
+  acl?: string[];
+  syncIntervalMinutes?: number;
+  maxDocuments?: number;
+  enabled?: boolean;
+}
+
+export interface KbConnectorTestResult {
+  ok: boolean;
+  status: string;
+  spaces: number;
+}
+
+export interface KbConnectorSyncResult {
+  connectorId: string;
+  status: 'SYNCED' | 'FAILED';
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  failed: number;
+  spaces: number;
+  nodes: number;
+  error?: string;
+}
+
+export interface FeishuDiscoverSpace {
+  spaceId: string;
+  name: string;
+  description: string;
+}
+
+export interface FeishuDiscoverNode {
+  nodeToken: string;
+  objType: string;
+  objToken: string;
+  title: string;
+  parentNodeToken: string | null;
+  hasChild: boolean;
+}
+
+export interface FeishuDiscoverResult {
+  spaces: FeishuDiscoverSpace[];
+  nodes: FeishuDiscoverNode[];
+  wikiSpaceId: string | null;
+  hasMore: boolean;
+}
+
+export const ragApi = {
+  spaces: () => apiFetch<RagSpace[]>('/ai/rag/spaces'),
+  createSpace: (body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string }>('/ai/rag/spaces', { method: 'POST', body: JSON.stringify(body) }),
+  updateSpace: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string; reindexRequired?: boolean }>(`/ai/rag/spaces/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  reindexSpace: (id: string) => apiFetch<RagReindexResult>(`/ai/rag/spaces/${id}/reindex`, { method: 'POST', body: '{}' }),
+  deleteSpace: (id: string) => apiFetch<{ ok: boolean }>(`/ai/rag/spaces/${id}`, { method: 'DELETE' }),
+  documents: (params: RagDocumentQuery = {}) =>
+    apiFetch<PagedResult<RagDocument>>(`/ai/rag/documents${qs({
+      spaceId: params.spaceId, keyword: params.keyword, kind: params.kind,
+      category: params.category, tag: params.tag, source: params.source, page: params.page, size: params.size,
+    })}`),
+  document: (id: string) => apiFetch<RagDocumentDetail>(`/ai/rag/documents/${id}`),
+  createDocument: (body: Record<string, unknown>) =>
+    apiFetch<{ id: string; chunks: number; version: number }>('/ai/rag/documents', { method: 'POST', body: JSON.stringify(body) }),
+  uploadDocument: (body: {
+    spaceId: string; fileName: string; mimeType?: string; contentBase64: string;
+    category?: string; acl?: string[]; tags?: string[]; title?: string;
+  }) => apiFetch<RagUploadResult>('/ai/rag/documents/upload', { method: 'POST', body: JSON.stringify(body) }),
+  createUrlDocument: (body: {
+    spaceId: string; sourceUrl: string; title?: string; category?: string;
+    tags?: string[]; acl?: string[]; enabled?: boolean; syncIntervalMinutes?: number;
+  }) => apiFetch<{ id: string; chunks: number; version: number; kind: string }>(
+    '/ai/rag/documents/url', { method: 'POST', body: JSON.stringify(body) }),
+  importDocuments: (body: {
+    spaceId: string; format?: 'json' | 'csv' | 'auto'; items?: Record<string, unknown>[]; text?: string;
+  }) => apiFetch<RagImportResult>('/ai/rag/documents/import', { method: 'POST', body: JSON.stringify(body) }),
+  batchDocuments: (body: {
+    action: 'delete' | 'enable' | 'disable' | 'reindex' | 'move' | 'tags';
+    ids: string[]; spaceId?: string; tags?: string[]; tagAction?: 'add' | 'remove' | 'set';
+  }) => apiFetch<RagBatchResult>('/ai/rag/documents/batch', { method: 'POST', body: JSON.stringify(body) }),
+  updateDocument: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ id: string; chunks: number; version: number }>(`/ai/rag/documents/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  reindexDocument: (id: string) => apiFetch<RagReindexResult>(`/ai/rag/documents/${id}/reindex`, { method: 'POST', body: '{}' }),
+  syncDocument: (id: string) => apiFetch<RagSyncResult>(`/ai/rag/documents/${id}/sync`, { method: 'POST', body: '{}' }),
+  downloadFile: (id: string) => apiFetch<RagFileDownload>(`/ai/rag/documents/${id}/file`),
+  replaceFile: (id: string, body: { fileName: string; mimeType?: string; contentBase64: string }) =>
+    apiFetch<{ id: string; chunks: number; version: number; warnings: string[]; pageCount: number | null }>(
+      `/ai/rag/documents/${id}/file`, { method: 'POST', body: JSON.stringify(body) }),
+  versions: (id: string) => apiFetch<RagDocumentVersion[]>(`/ai/rag/documents/${id}/versions`),
+  version: (id: string, version: number) => apiFetch<RagDocumentVersionDetail>(`/ai/rag/documents/${id}/versions/${version}`),
+  restoreVersion: (id: string, version: number) =>
+    apiFetch<{ id: string; chunks: number; version: number }>(`/ai/rag/documents/${id}/versions/${version}/restore`, { method: 'POST', body: '{}' }),
+  deleteDocument: (id: string) => apiFetch<{ ok: boolean }>(`/ai/rag/documents/${id}`, { method: 'DELETE' }),
+  search: (body: { question: string; spaceIds?: string[]; limit?: number; mode?: RagSearchMode }) =>
+    apiFetch<RagSearchResult>('/ai/rag/search', { method: 'POST', body: JSON.stringify(body) }),
+  evaluate: (cases: { question: string; expectedDocIds: string[] }[]) =>
+    apiFetch<RagEvaluateResult>('/ai/rag/evaluate', { method: 'POST', body: JSON.stringify({ cases }) }),
+  syncLog: (limit = 30, spaceId?: string) => apiFetch<RagSyncLogItem[]>(`/ai/rag/sync-log${qs({ limit, spaceId })}`),
+  connectors: () => apiFetch<KbConnector[]>('/ai/rag/connectors'),
+  createConnector: (body: KbConnectorInput) =>
+    apiFetch<KbConnector>('/ai/rag/connectors', { method: 'POST', body: JSON.stringify(body) }),
+  updateConnector: (id: string, body: Partial<KbConnectorInput>) =>
+    apiFetch<KbConnector>(`/ai/rag/connectors/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteConnector: (id: string) => apiFetch<{ ok: boolean }>(`/ai/rag/connectors/${id}`, { method: 'DELETE' }),
+  testConnector: (id: string) =>
+    apiFetch<KbConnectorTestResult>(`/ai/rag/connectors/${id}/test`, { method: 'POST', body: '{}' }),
+  syncConnector: (id: string) =>
+    apiFetch<KbConnectorSyncResult>(`/ai/rag/connectors/${id}/sync`, { method: 'POST', body: '{}' }),
+  discoverConnector: (id: string, body: { wikiSpaceId?: string; parentNodeToken?: string } = {}) =>
+    apiFetch<FeishuDiscoverResult>(`/ai/rag/connectors/${id}/discover`, { method: 'POST', body: JSON.stringify(body) }),
+};
+
+export interface AiEmbeddingProvider {
+  id: string;
+  name: string;
+  providerType: 'openai' | 'local';
+  baseUrl: string;
+  model: string;
+  dim: number;
+  isDefault: boolean;
+  enabled: boolean;
+  hasKey: boolean;
+  configuredSecrets: string[];
+  lastTestAt: string | null;
+  lastTestStatus: string | null;
+}
+
+export interface AiEmbeddingList {
+  builtin: { model: string; dim: number; fingerprint: string };
+  items: AiEmbeddingProvider[];
+}
+
+export interface LocalEmbeddingRuntime {
+  status: 'READY' | 'PYTHON_MISSING' | 'SCRIPT_MISSING' | 'DEPENDENCY_MISSING' | 'ERROR';
+  python: string | null;
+  pythonDetected: boolean;
+  version: string | null;
+  torch: string | null;
+  scriptPath: string;
+  modelsDir: string;
+  mirror: string;
+  error: string | null;
+}
+
+export interface LocalEmbeddingDownload {
+  model: string;
+  status: 'DOWNLOADING' | 'READY' | 'FAILED';
+  error?: string;
+  startedAt: string;
+}
+
+export interface LocalEmbeddingModel {
+  id: string;
+  label: string;
+  dim: number;
+  size: string;
+  note: string;
+  cached: boolean;
+  download: LocalEmbeddingDownload | null;
+}
+
+export interface LocalEmbeddingCatalog {
+  runtime: LocalEmbeddingRuntime;
+  models: LocalEmbeddingModel[];
+  cachedIds: string[];
+}
+
+export const embeddingApi = {
+  list: () => apiFetch<AiEmbeddingList>('/ai/embeddings'),
+  create: (body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string }>('/ai/embeddings', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ id: string; name: string }>(`/ai/embeddings/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id: string) => apiFetch<{ ok: boolean }>(`/ai/embeddings/${id}`, { method: 'DELETE' }),
+  test: (id: string) => apiFetch<{ ok: boolean; status: string; dim: number | null }>(
+    `/ai/embeddings/${id}/test`, { method: 'POST', body: '{}' }),
+  localModels: (refresh = false) =>
+    apiFetch<LocalEmbeddingCatalog>(`/ai/embeddings/local/models${qs({ refresh: refresh ? '1' : undefined })}`),
+  downloadLocalModel: (model: string) =>
+    apiFetch<LocalEmbeddingDownload>('/ai/embeddings/local/models/download', {
+      method: 'POST', body: JSON.stringify({ model }),
+    }),
 };
 
 export interface AgentCatalogTool {
@@ -1063,9 +1976,20 @@ export interface AgentCatalogTool {
   risk: 'safe' | 'write' | 'danger';
   tags: string[];
   requiredPermissions: string[];
+  requiredAnyPermissions: string[];
   needsConfirm: boolean;
   enabled: boolean;
   requireConfirm: boolean;
+}
+
+export type AiPromptKey = 'assistant.system' | 'assistant.knowledge' | 'assistant.agent';
+
+export interface AiPromptTemplate {
+  key: AiPromptKey;
+  placeholders: string[];
+  defaultValue: string;
+  value: string;
+  customized: boolean;
 }
 
 export interface AiConfigView {
@@ -1074,11 +1998,256 @@ export interface AiConfigView {
     configuredSecrets: string[]; hasSecrets: boolean; lastTestAt: string | null;
     lastTestStatus: string | null; envFallback: boolean;
   };
-  agent: { systemPrompt: string | null; maxSteps: number; dailyTokenLimit: number; autoApproveDanger: boolean };
+  agent: {
+    systemPrompt: string | null; maxSteps: number; dailyTokenLimit: number;
+    defaultRagMode: ChatRagMode; defaultOutputStyle: ChatOutputStyle;
+    defaultStreaming: boolean; defaultMaxRetries: number;
+  };
+  prompts: AiPromptTemplate[];
+  safetyFooter: string;
   policies: { toolName: string; enabled: boolean; requireConfirm: boolean }[];
-  tenantWhitelisted: boolean;
+  catalog: { ready: boolean; providers: number; models: number; defaultModel: string | null };
   modelReady: boolean;
   blockers: string[];
+}
+
+export interface AiUsageDay {
+  date: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  requests: number;
+}
+
+export interface AiUsageUser {
+  userId: string;
+  loginName: string;
+  displayName: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  requests: number;
+  todayTokens: number;
+}
+
+export interface AiUsageModelRow {
+  providerId: string | null;
+  providerName: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  requests: number;
+  costMicros: number;
+}
+
+export interface AiUsageQuota {
+  limit: number;
+  used: number;
+  remaining: number;
+  ratio: number;
+  level: 'ok' | 'warning' | 'critical' | 'exceeded';
+}
+
+export interface AiUsageResult {
+  scope: 'tenant' | 'self';
+  days: number;
+  dailyTokenLimit: number;
+  filterUserId: string | null;
+  users: { userId: string; loginName: string; displayName: string }[];
+  totals: { inputTokens: number; outputTokens: number; totalTokens: number; requests: number };
+  today: AiUsageDay;
+  byDate: AiUsageDay[];
+  byUser: AiUsageUser[];
+  byModel: AiUsageModelRow[];
+  costMicros: number;
+  quota: AiUsageQuota;
+}
+
+export interface AiCompareRequest {
+  question: string;
+  models: { providerId: string; model: string }[];
+  ragMode?: ChatRagMode;
+  outputStyle?: ChatOutputStyle;
+  kbIds?: string[];
+}
+
+export interface AiCompareModelResult {
+  providerId: string;
+  providerName: string;
+  model: string;
+  displayName: string;
+  answer: string;
+  reasoning: string;
+  usage: { inputTokens: number; outputTokens: number };
+  durationMs: number;
+  citedSources: number;
+  invalidCitations: number;
+  grounded: boolean;
+  error: string | null;
+}
+
+export interface AiCompareResult {
+  question: string;
+  ragMode: ChatRagMode;
+  outputStyle: ChatOutputStyle;
+  citations: ChatCitation[];
+  insufficient: boolean;
+  results: AiCompareModelResult[];
+}
+
+export interface AiFeedbackItem {
+  id: string;
+  queryId: string;
+  userId: string;
+  loginName: string;
+  displayName: string;
+  rating: 'up' | 'down';
+  reason: string | null;
+  comment: string | null;
+  status: 'OPEN' | 'RESOLVED' | string;
+  note: string | null;
+  handledBy: string | null;
+  handledByName: string;
+  handledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  question: string;
+  answer: string;
+  mode: string;
+  model: string | null;
+}
+
+export interface AiFeedbackListResult {
+  days: number;
+  stats: {
+    total: number; up: number; down: number; open: number; resolved: number;
+    reasons: { reason: string; count: number }[];
+  };
+  total: number;
+  page: number;
+  size: number;
+  items: AiFeedbackItem[];
+}
+
+export interface AiPromptLibraryItem {
+  id: string;
+  title: string;
+  description: string | null;
+  content: string;
+  kind: 'prompt' | 'question' | string;
+  tags: string[];
+  enabled: boolean;
+  usageCount: number;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiPromptLibraryInput {
+  title: string;
+  description?: string | null;
+  content: string;
+  kind?: 'prompt' | 'question';
+  tags?: string[];
+  enabled?: boolean;
+}
+
+export interface AiConversationShare {
+  id: string;
+  conversationId: string;
+  token: string;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  expired: boolean;
+  active: boolean;
+  viewCount: number;
+  lastViewedAt: string | null;
+}
+
+export interface AiSharedTurn {
+  id: string;
+  question: string;
+  answer: string;
+  reasoning: string;
+  mode: string;
+  citations: ChatCitation[];
+  ragStats: { mode: string; hits: number; insufficient: boolean; grounded: boolean; model: string | null };
+  toolSources: ChatToolSource[];
+  attachments: { fileName: string; mimeType: string; kind: string; size: number }[];
+  createdAt: string;
+}
+
+export interface AiSharedConversation {
+  token: string;
+  title: string;
+  ownerName: string;
+  createdAt: string;
+  expiresAt: string | null;
+  viewCount: number;
+  conversation: { id: string; title: string; updatedAt: string };
+  items: AiSharedTurn[];
+}
+
+export interface AiAuditToolRow {
+  toolName: string;
+  source: string;
+  calls: number;
+  failures: number;
+  failureRate: number;
+  confirmRequests: number;
+  avgDurationMs: number;
+}
+
+export interface AiAuditUserRow {
+  userId: string;
+  loginName: string;
+  displayName: string;
+  requests: number;
+  failures: number;
+  failureRate: number;
+  avgDurationMs: number;
+  toolCalls: number;
+  toolFailures: number;
+  toolFailureRate: number;
+  tokens: number;
+  usageRequests: number;
+}
+
+export interface AiAuditFailureRow {
+  id: string;
+  toolName: string;
+  source: string;
+  status: string;
+  durationMs: number;
+  userId: string;
+  loginName: string;
+  displayName: string;
+  argsPreview: string;
+  resultSummary: string;
+  createdAt: string;
+}
+
+export interface AiAuditResult {
+  days: number;
+  from: string;
+  totals: {
+    requests: number;
+    failures: number;
+    failureRate: number;
+    avgDurationMs: number;
+    toolCalls: number;
+    toolFailures: number;
+    toolFailureRate: number;
+    confirmRequests: number;
+    tokens: number;
+    costMicros: number;
+  };
+  byTool: AiAuditToolRow[];
+  byUser: AiAuditUserRow[];
+  recentFailures: AiAuditFailureRow[];
 }
 
 export interface OrderMetricData {
@@ -1823,6 +2992,27 @@ export interface InspectionDispositionResult {
   voucherNo: string;
 }
 
+export interface PayrollSummary {
+  period: string | null;
+  count: number;
+  accruedCount: number;
+  paidCount: number;
+  grossTotal: string;
+  deductionTotal: string;
+  socialInsuranceTotal: string;
+  taxTotal: string;
+  netTotal: string;
+  paidNetTotal: string;
+}
+
+export interface PayrollActionResult {
+  record: Record<string, unknown>;
+  entryId: string;
+  voucherNo: string;
+  grossPay: string;
+  netPay: string;
+}
+
 export const extendedApi = {
   list: (entity: string, params: { page?: number; size?: number; keyword?: string; status?: string }) =>
     apiFetch<PagedResult<Record<string, unknown>>>(`/extended/${entity}${qs(params)}`),
@@ -1897,6 +3087,20 @@ export const extendedApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  allocateManufacturingOverheadByHours: (id: string, body: { businessDate?: string; dryRun?: boolean }) =>
+    apiFetch<{
+      dryRun: boolean;
+      overhead: Record<string, unknown>;
+      totalHours: string;
+      allocations: { productionOrderId: string; productionNo: string; productName: string; workHours: string; amount: string }[];
+      entryId: string | null;
+      voucherNo: string;
+      allocatedAmount: string;
+      remaining: string;
+    }>(`/extended/manufacturing-overheads/${id}/allocate-by-hours`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   contractChanges: (id: string) => apiFetch<{ items: Record<string, unknown>[] }>(`/extended/contracts/${id}/changes`),
   addContractChange: (id: string, body: { changeNo: string; changeAmount: string; changeDate?: string; description?: string }) =>
     apiFetch<{ change: Record<string, unknown>; contract: Record<string, unknown> }>(`/extended/contracts/${id}/changes`, {
@@ -1921,6 +3125,18 @@ export const extendedApi = {
       categories: { category: string; amount: string }[];
       taskCount: number; completedTaskCount: number;
     }>(`/extended/projects/${id}/settlement`),
+  payrollSummary: (period?: string) =>
+    apiFetch<PayrollSummary>(`/extended/payroll-records/summary${qs({ period })}`),
+  accruePayroll: (id: string, body: { voucherDate?: string }) =>
+    apiFetch<PayrollActionResult>(`/extended/payroll-records/${id}/accrue`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  payPayroll: (id: string, body: { paidDate?: string; voucherDate?: string }) =>
+    apiFetch<PayrollActionResult>(`/extended/payroll-records/${id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };
 
 

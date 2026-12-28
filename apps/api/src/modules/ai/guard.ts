@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import { aiUsageDaily } from '../../db/schema';
+import { aiModelUsageDaily, aiUsageDaily } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 
 export interface GuardState {
@@ -44,10 +44,34 @@ export async function checkDailyQuota(
   });
 }
 
+export interface UsageDimension {
+  providerId?: string | null;
+  providerName?: string;
+  model?: string;
+  inputPrice?: string;
+  outputPrice?: string;
+}
+
+/** 按每百万 token 单价（USD）计算成本，返回整数微美元（1e-6 USD），全程整数运算避免浮点误差。 */
+export function costMicrosFor(tokens: number, pricePerMillion: string | undefined | null): number {
+  const raw = (pricePerMillion ?? '').trim();
+  if (!raw) return 0;
+  const match = /^(\d{1,8})(?:\.(\d{1,4}))?$/.exec(raw);
+  if (!match) return 0;
+  const fraction = (match[2] ?? '').padEnd(4, '0');
+  const units = BigInt(match[1]) * 10000n + BigInt(fraction);
+  const micros = (BigInt(Math.max(0, Math.floor(tokens))) * units + 5000n) / 10000n;
+  return Number(micros);
+}
+
 export async function recordTokenUsage(
   db: Database, tenantId: string, userId: string, inputTokens: number, outputTokens: number,
+  dimension?: UsageDimension,
 ) {
   const usageDate = new Date().toISOString().slice(0, 10);
+  const costMicros = dimension?.model
+    ? costMicrosFor(inputTokens, dimension.inputPrice) + costMicrosFor(outputTokens, dimension.outputPrice)
+    : 0;
   return withTenant(db, tenantId, async tx => {
     await tx.execute(sqlUser(userId));
     await tx.insert(aiUsageDaily)
@@ -61,6 +85,30 @@ export async function recordTokenUsage(
           updatedAt: new Date(),
         },
       });
+    if (dimension?.model) {
+      const providerId = dimension.providerId ?? null;
+      const providerKey = providerId ?? 'env';
+      const providerName = dimension.providerName ?? (providerId ? '' : 'env');
+      await tx.insert(aiModelUsageDaily)
+        .values({
+          tenantId, userId, usageDate, providerKey, providerId, providerName,
+          model: dimension.model, inputTokens, outputTokens, requestCount: 1, costMicros,
+        })
+        .onConflictDoUpdate({
+          target: [
+            aiModelUsageDaily.tenantId, aiModelUsageDaily.userId, aiModelUsageDaily.usageDate,
+            aiModelUsageDaily.providerKey, aiModelUsageDaily.model,
+          ],
+          set: {
+            inputTokens: sqlInc(aiModelUsageDaily.inputTokens, inputTokens),
+            outputTokens: sqlInc(aiModelUsageDaily.outputTokens, outputTokens),
+            requestCount: sqlInc(aiModelUsageDaily.requestCount, 1),
+            costMicros: sqlInc(aiModelUsageDaily.costMicros, costMicros),
+            providerName: dimension.providerName ?? sql`${aiModelUsageDaily.providerName}`,
+            updatedAt: new Date(),
+          },
+        });
+    }
   });
 }
 

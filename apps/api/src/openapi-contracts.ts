@@ -50,6 +50,25 @@ register('post org/units', org, shared.orgUnitCreateSchema);
 register('patch org/units/{id}', org, shared.orgUnitUpdateSchema);
 register('get identity/users', page(z.object({ id, loginName: str, displayName: str, accountStatus: str, email: nullable, lastLoginAt: nullable, orgUnitId: nullable, orgUnitName: nullable, defaultLegalEntityId: nullable, defaultLegalEntityName: nullable, legalEntityIds: z.array(id), roles: z.array(z.object({ id, code: str, name: str })) })), undefined, list);
 register('get identity/roles', z.array(z.object({ id, roleName: str, roleCode: str, scopeType: str, permissionCount: num, userCount: num, isSystem: z.boolean() })));
+register('get identity/nav/options', z.object({
+  groups: z.array(z.object({ key: str, labelKey: str })),
+  submenus: z.array(z.object({ key: str, labelKey: str })),
+  entries: z.array(z.object({ key: str, labelKey: str, groupKey: str, parentKey: nullable, need: z.union([str, z.array(str), z.null()]) })),
+}));
+const userNavOut = z.object({
+  userId: id, entries: z.array(str).nullable(), effective: z.array(str),
+  allowedByPermissions: z.array(str), inheritedFromRoles: z.array(str),
+});
+const roleNavOut = z.object({
+  roleId: id, roleCode: str, entries: z.array(str).nullable(),
+  allowedByPermissions: z.array(str), effective: z.array(str),
+});
+register('get identity/users/{id}/nav', userNavOut);
+register('patch identity/users/{id}/nav', userNavOut, shared.userNavUpdateSchema);
+register('post identity/users/{id}/nav/reset', userNavOut);
+register('get identity/roles/{id}/nav', roleNavOut);
+register('patch identity/roles/{id}/nav', roleNavOut, shared.roleNavUpdateSchema);
+register('post identity/roles/{id}/nav/reset', roleNavOut);
 register('post identity/users', z.object({ id, loginName: str }), shared.userCreateSchema);
 register('patch identity/users/{id}', ok, shared.userUpdateSchema);
 register('post identity/users/{id}/reset-password', ok, shared.userResetPasswordSchema);
@@ -225,9 +244,19 @@ const aiConfigView = z.object({
     configuredSecrets: str.array(), hasSecrets: z.boolean(),
     lastTestAt: nullable, lastTestStatus: nullable, envFallback: z.boolean(),
   }),
-  agent: z.object({ systemPrompt: nullable, maxSteps: num, dailyTokenLimit: num, autoApproveDanger: z.boolean() }),
+  agent: z.object({
+    systemPrompt: nullable, maxSteps: num, dailyTokenLimit: num,
+    defaultRagMode: z.enum(['off', 'auto', 'force']),
+    defaultOutputStyle: z.enum(['concise', 'standard', 'detailed']),
+    defaultStreaming: z.boolean(), defaultMaxRetries: num,
+  }),
+  prompts: z.array(z.object({
+    key: z.enum(['assistant.system', 'assistant.knowledge', 'assistant.agent']),
+    placeholders: str.array(), defaultValue: str, value: str, customized: z.boolean(),
+  })),
+  safetyFooter: str,
   policies: z.array(z.object({ toolName: str, enabled: z.boolean(), requireConfirm: z.boolean() })),
-  tenantWhitelisted: z.boolean(),
+  catalog: z.object({ ready: z.boolean(), providers: num, models: num, defaultModel: nullable }),
   modelReady: z.boolean(),
   blockers: str.array(),
 });
@@ -235,15 +264,42 @@ register('get ai/config', aiConfigView);
 register('patch ai/config/provider', z.object({ ok: z.boolean(), hasSecrets: z.boolean(), configuredSecrets: str.array() }), shared.aiProviderConfigSchema);
 register('patch ai/config/agent', z.object({ ok: z.boolean() }), shared.aiAgentConfigSchema);
 register('patch ai/config/policies', z.object({ ok: z.boolean() }), shared.aiToolPolicySchema);
+register('patch ai/config/policies/batch', z.object({ ok: z.boolean(), updated: num }), shared.aiToolPolicyBatchSchema);
+register('post ai/config/policies/reset', z.object({ ok: z.boolean(), reset: num }), shared.aiToolPolicyResetSchema);
+register('patch ai/config/prompts', z.object({ ok: z.boolean(), key: str, value: str, customized: z.boolean() }), shared.aiPromptSchema);
 register('post ai/config/test', z.object({ ok: z.boolean(), status: str }));
-const aiPreference = z.object({ model: nullable, maxSteps: nullable, streaming: z.boolean() });
+const aiPreference = z.object({ model: nullable, maxSteps: nullable, streaming: z.boolean(), autoApproveDanger: z.boolean() });
 register('get ai/preferences', aiPreference);
 register('patch ai/preferences', aiPreference, shared.aiUserPreferenceSchema);
+const aiUsageDay = z.object({ date: str, inputTokens: num, outputTokens: num, totalTokens: num, requests: num });
+const aiUsageTotals = z.object({ inputTokens: num, outputTokens: num, totalTokens: num, requests: num });
+register('get ai/usage', z.object({
+  scope: z.enum(['tenant', 'self']),
+  days: num,
+  dailyTokenLimit: num,
+  filterUserId: id.nullable(),
+  users: z.array(z.object({ userId: id, loginName: str, displayName: str })),
+  totals: aiUsageTotals,
+  today: aiUsageDay,
+  byDate: z.array(aiUsageDay),
+  byUser: z.array(aiUsageTotals.extend({ userId: id, loginName: str, displayName: str, todayTokens: num })),
+  byModel: z.array(z.object({
+    providerId: id.nullable(), providerName: str, model: str,
+    inputTokens: num, outputTokens: num, totalTokens: num, requests: num, costMicros: num,
+  })),
+  costMicros: num,
+  quota: z.object({
+    limit: num, used: num, remaining: num, ratio: z.number(), level: z.enum(['ok', 'warning', 'critical', 'exceeded']),
+  }),
+}), undefined, ['days', 'userId']);
 register('get ai/tools', z.object({
-  modelAvailable: z.boolean(), tenantWhitelisted: z.boolean(),
+  modelAvailable: z.boolean(),
+  modelUseAllowed: z.boolean(),
+  canConfirm: z.boolean(),
   tools: z.array(z.object({
     name: str, title: str, description: str, source: z.enum(['explicit','openapi']),
     risk: z.enum(['safe','write','danger']), tags: str.array(), requiredPermissions: str.array(),
+    requiredAnyPermissions: str.array(),
     needsConfirm: z.boolean(), enabled: z.boolean(), requireConfirm: z.boolean(),
   })),
 }));
@@ -269,6 +325,421 @@ register('post ai/knowledge', z.object({ id: id, chunks: num }), z.object({ titl
 register('patch ai/knowledge/{id}', z.object({ id: id, chunks: num.nullable() }), z.object({ title: str.min(1).max(200).optional(), category: str.min(1).max(60).optional(), content: str.min(10).max(20000).optional(), enabled: z.boolean().optional() }));
 register('delete ai/knowledge/{id}', z.object({ ok: z.boolean() }));
 register('get ai/knowledge/search', z.array(knowledgeHit), undefined, ['q','limit']);
+const aiModelOption = z.object({ id, providerId: id, name: str, model: str, displayName: nullable, contextWindow: num, isDefault: z.boolean(), hasKey: z.boolean(), inputPrice: str, outputPrice: str });
+const aiModelItem = z.object({
+  id, modelId: str, displayName: nullable, source: str, enabled: z.boolean(), isDefault: z.boolean(),
+  contextWindow: num.nullable(), inputPrice: str, outputPrice: str,
+});
+const aiModelEnv = z.object({ name: str, model: str, endpoint: str }).nullable();
+register('get ai/models', z.object({ items: aiModelOption.array(), envFallback: aiModelEnv, modelUseAllowed: z.boolean() }));
+register('get ai/models/manage', z.object({
+  items: z.array(z.object({
+    id, name: str, baseUrl: str, model: str, contextWindow: num, temperature: str, maxTokens: num,
+    isDefault: z.boolean(), enabled: z.boolean(), hasKey: z.boolean(), configuredSecrets: str.array().optional(),
+    models: aiModelItem.array(), modelsSyncedAt: nullable, modelsSyncStatus: nullable,
+    lastTestAt: nullable, lastTestStatus: nullable,
+  })),
+  envFallback: aiModelEnv,
+}));
+const aiModelInput = z.object({
+  name: str.min(1).max(120), baseUrl: str.min(1).max(500), model: str.min(1).max(200).optional(),
+  apiKey: str.max(500).optional(), contextWindow: num.optional(), temperature: str.optional(),
+  maxTokens: num.optional(), isDefault: z.boolean().optional(), enabled: z.boolean().optional(),
+});
+register('post ai/models', z.object({ id, name: str }), aiModelInput);
+register('patch ai/models/{id}', z.object({ id, name: str }), aiModelInput.partial());
+register('delete ai/models/{id}', z.object({ ok: z.boolean() }));
+register('post ai/models/{id}/test', z.object({ ok: z.boolean(), status: str, model: str.optional() }), z.object({ model: str.optional() }));
+register('post ai/models/{id}/discover', z.object({
+  ok: z.boolean(), status: str, discovered: num, added: num, total: num, syncedAt: nullable,
+}));
+const aiModelCreateInput = z.object({
+  modelId: str.min(1).max(200), displayName: str.max(200).optional(),
+  enabled: z.boolean().optional(), isDefault: z.boolean().optional(), contextWindow: num.optional(),
+  inputPrice: str.optional(), outputPrice: str.optional(),
+});
+const aiModelUpdateInput = z.object({
+  enabled: z.boolean().optional(), isDefault: z.boolean().optional(),
+  displayName: nullable.optional(), contextWindow: num.nullable().optional(),
+  inputPrice: nullable.optional(), outputPrice: nullable.optional(),
+});
+register('post ai/models/{id}/models', aiModelItem, aiModelCreateInput);
+register('patch ai/models/{id}/models/{modelRowId}', aiModelItem, aiModelUpdateInput);
+register('delete ai/models/{id}/models/{modelRowId}', z.object({ ok: z.boolean() }));
+const ragCitation = z.object({
+  chunkId: id, docId: id, title: str, category: str, chunkIndex: num, heading: nullable,
+  score: z.number(), excerpt: str,
+  spaceId: id.optional(), kind: str.optional(), sourceUrl: nullable.optional(),
+  sourceName: nullable.optional(), docVersion: num.optional(),
+});
+const ragSpace = z.object({
+  id, name: str, description: nullable, chunkSize: num, chunkOverlap: num,
+  acl: str.array(), enabled: z.boolean(), documents: num,
+  embeddingProvider: str, embeddingProviderId: nullable, embeddingModel: str,
+  embeddingDim: num, embeddingFingerprint: str, reindexRequired: z.boolean(),
+  updatedAt: stamp,
+});
+const ragSpaceInput = z.object({
+  name: str.min(1).max(120), description: str.max(1000).optional(),
+  chunkSize: num.optional(), chunkOverlap: num.optional(), acl: str.array().optional(), enabled: z.boolean().optional(),
+  embeddingProviderId: id.nullable().optional(),
+});
+register('get ai/rag/spaces', ragSpace.array());
+register('post ai/rag/spaces', z.object({ id, name: str }), ragSpaceInput);
+register('patch ai/rag/spaces/{id}', z.object({ id, name: str, reindexRequired: z.boolean() }), ragSpaceInput.partial());
+register('post ai/rag/spaces/{id}/reindex', z.object({ documents: num, chunks: num }));
+register('delete ai/rag/spaces/{id}', z.object({ ok: z.boolean() }));
+const ragDoc = z.object({
+  id, spaceId: id, title: str, category: str, kind: str, tags: str.array(),
+  externalId: nullable, sourceType: str, sourceName: nullable, sourceUrl: nullable,
+  fileSize: num, fileMime: nullable, status: str, chunkCount: num, activeVersion: num,
+  acl: str.array(), enabled: z.boolean(), syncIntervalMinutes: num,
+  lastSyncedAt: nullable, nextSyncAt: nullable, lastSyncStatus: nullable, lastSyncError: nullable,
+  effectiveFrom: nullable, effectiveTo: nullable, updatedAt: stamp, qaCount: num,
+});
+const ragQaPair = z.object({
+  question: str.min(1).max(500), answer: str.min(1).max(4000), variants: str.array().optional(),
+});
+const ragDocInput = z.object({
+  spaceId: id, title: str.min(1).max(200), category: str.max(60).optional(),
+  kind: z.enum(['doc', 'qa']).optional(), content: str.min(10).max(400000).optional(),
+  qa: ragQaPair.array().optional(), tags: str.array().optional(), externalId: str.max(200).optional(),
+  sourceType: str.optional(), sourceName: str.optional(),
+  acl: str.array().optional(), enabled: z.boolean().optional(),
+  effectiveFrom: stamp.nullable().optional(), effectiveTo: stamp.nullable().optional(), note: str.max(200).optional(),
+});
+register('get ai/rag/documents', z.object({ items: ragDoc.array(), total: num, page: num, size: num }), undefined, ['spaceId','keyword','kind','category','tag','source','page','size']);
+register('get ai/rag/documents/{id}', z.object({
+  id, spaceId: id, title: str, category: str, kind: str, tags: str.array(), externalId: nullable,
+  sourceType: str, sourceName: nullable, sourceUrl: nullable, fileSize: num, fileMime: nullable,
+  hasFile: z.boolean(), content: str, status: str, activeVersion: num,
+  acl: str.array(), enabled: z.boolean(), chunkCount: num,
+  syncIntervalMinutes: num, lastSyncedAt: nullable, nextSyncAt: nullable,
+  lastSyncStatus: nullable, lastSyncError: nullable,
+  qa: z.array(z.record(str, z.unknown())).nullable(),
+  chunks: z.array(z.object({ id, chunkIndex: num, heading: nullable, content: str, tokens: num, version: num, embeddingModel: str })),
+}));
+const ragDocResult = z.object({ id, chunks: num, version: num });
+register('post ai/rag/documents', ragDocResult, ragDocInput);
+const ragUploadResult = z.object({
+  id, chunks: num, version: num, warnings: str.array(), pageCount: num.nullable(), kind: str,
+});
+const ragUploadInput = z.object({
+  spaceId: id, fileName: str.min(1).max(260), mimeType: str.optional(), contentBase64: str.min(1),
+  category: str.optional(), acl: str.array().optional(), tags: str.array().optional(), title: str.optional(),
+});
+register('post ai/rag/documents/upload', ragUploadResult, ragUploadInput);
+register('post ai/rag/documents/url', z.object({ id, chunks: num, version: num, kind: str }), z.object({
+  spaceId: id, sourceUrl: str.min(1).max(1000), title: str.optional(), category: str.optional(),
+  tags: str.array().optional(), acl: str.array().optional(), enabled: z.boolean().optional(),
+  syncIntervalMinutes: num.optional(),
+}));
+register('post ai/rag/documents/import', z.object({
+  created: num, updated: num, skipped: num, total: num, ids: id.array(),
+}), z.object({
+  spaceId: id, format: z.enum(['json', 'csv', 'auto']).optional(),
+  items: z.array(z.record(str, z.unknown())).optional(), text: str.optional(),
+}));
+register('post ai/rag/documents/batch', z.object({ affected: num }), z.object({
+  action: z.enum(['delete', 'enable', 'disable', 'reindex', 'move', 'tags']),
+  ids: id.array(), spaceId: id.optional(), tags: str.array().optional(), tagAction: z.enum(['add', 'remove', 'set']).optional(),
+}));
+register('patch ai/rag/documents/{id}', ragDocResult, ragDocInput.omit({ spaceId: true }).partial());
+register('post ai/rag/documents/{id}/reindex', z.object({ documents: num, chunks: num }));
+register('post ai/rag/documents/{id}/sync', z.object({
+  changed: z.boolean(), status: z.enum(['SYNCED', 'UNCHANGED', 'FAILED']), version: num.optional(), error: str.optional(),
+}));
+register('get ai/rag/documents/{id}/file', z.object({
+  fileName: str, mimeType: str, size: num, contentBase64: str,
+}));
+register('post ai/rag/documents/{id}/file', z.object({
+  id, chunks: num, version: num, warnings: str.array(), pageCount: num.nullable(),
+}), z.object({ fileName: str.min(1).max(260), mimeType: str.optional(), contentBase64: str.min(1) }));
+register('get ai/rag/documents/{id}/versions', z.array(z.object({
+  id, docId: id, version: num, title: str, category: str, sourceType: str,
+  sourceName: nullable, sourceUrl: nullable, fileSize: num, note: nullable,
+  createdBy: nullable, createdAt: stamp, active: z.boolean(), contentLength: num,
+})));
+register('get ai/rag/documents/{id}/versions/{version}', z.object({
+  id, docId: id, version: num, title: str, category: str, content: str, sourceType: str,
+  sourceName: nullable, sourceUrl: nullable, fileSize: num, acl: str.array(),
+  metadata: z.record(str, z.unknown()), note: nullable, createdBy: nullable,
+  createdAt: stamp, active: z.boolean(),
+}));
+register('post ai/rag/documents/{id}/versions/{version}/restore', ragDocResult);
+register('delete ai/rag/documents/{id}', z.object({ ok: z.boolean() }));
+const ragHit = z.object({
+  chunkId: id, docId: id, spaceId: id, title: str, category: str, chunkIndex: num, heading: nullable,
+  score: z.number(), bm25: z.number(), vector: z.number(), rrf: z.number(), coverage: z.number(), excerpt: str,
+  content: str.optional(),
+  kind: str.optional(), sourceUrl: nullable.optional(), sourceName: nullable.optional(), docVersion: num.optional(),
+});
+register('post ai/rag/search', z.object({
+  hits: ragHit.array(), insufficient: z.boolean(), candidates: num, coverage: z.number(),
+}), z.object({
+  question: str.min(1).max(1000), spaceIds: id.array().optional(), limit: num.optional(),
+  mode: z.enum(['hybrid', 'keyword', 'vector']).optional(),
+}));
+register('post ai/rag/evaluate', z.object({
+  recall: z.number(), mrr: z.number(), ndcg: z.number(),
+  details: z.array(z.object({ question: str, hit: z.boolean(), firstRank: num.nullable() })),
+}), z.object({
+  cases: z.array(z.object({ question: str.min(1).max(1000), expectedDocIds: id.array().min(1).max(10) })).min(1).max(30),
+}));
+register('get ai/rag/sync-log', z.array(z.object({
+  id, tenantId: id, spaceId: id, docId: nullable, action: str, status: str,
+  detail: z.record(str, z.unknown()), createdBy: nullable, createdAt: stamp,
+})), undefined, ['limit', 'spaceId']);
+const kbConnector = z.object({
+  id, name: str, provider: str, spaceId: id, appId: str, hasSecret: z.boolean(),
+  configuredSecrets: str.array(), wikiSpaceId: nullable, rootNodeToken: nullable,
+  category: str, tags: str.array(), acl: str.array(),
+  syncIntervalMinutes: num, maxDocuments: num, enabled: z.boolean(),
+  lastSyncedAt: nullable, nextSyncAt: nullable, lastSyncStatus: nullable, lastSyncError: nullable,
+  lastTestAt: nullable, lastTestStatus: nullable, documentCount: num,
+  createdAt: stamp, updatedAt: stamp,
+});
+const kbConnectorInput = z.object({
+  name: str.min(1).max(120), spaceId: id, appId: str.min(3).max(120), appSecret: str.min(6).max(500),
+  wikiSpaceId: nullable.optional(), rootNodeToken: nullable.optional(),
+  category: str.min(1).max(60).optional(), tags: str.array().optional(), acl: str.array().optional(),
+  syncIntervalMinutes: num.optional(), maxDocuments: num.optional(), enabled: z.boolean().optional(),
+});
+register('get ai/rag/connectors', kbConnector.array());
+register('post ai/rag/connectors', kbConnector, kbConnectorInput);
+register('patch ai/rag/connectors/{id}', kbConnector, kbConnectorInput.partial());
+register('delete ai/rag/connectors/{id}', z.object({ ok: z.boolean() }));
+register('post ai/rag/connectors/{id}/test', z.object({ ok: z.boolean(), status: str, spaces: num }));
+register('post ai/rag/connectors/{id}/sync', z.object({
+  connectorId: id, status: z.enum(['SYNCED', 'FAILED']), created: num, updated: num, unchanged: num,
+  skipped: num, failed: num, spaces: num, nodes: num, error: str.optional(),
+}));
+const feishuNodeOption = z.object({
+  nodeToken: str, objType: str, objToken: str, title: str, parentNodeToken: nullable, hasChild: z.boolean(),
+});
+register('post ai/rag/connectors/{id}/discover', z.object({
+  spaces: z.array(z.object({ spaceId: str, name: str, description: str })),
+  nodes: feishuNodeOption.array(), wikiSpaceId: nullable, hasMore: z.boolean(),
+}), z.object({
+  wikiSpaceId: str.max(200).optional(), parentNodeToken: str.max(200).optional(),
+}));
+const embeddingProviderType = z.enum(['openai', 'local']);
+const aiEmbeddingProviderOut = z.object({
+  id, name: str, providerType: embeddingProviderType, baseUrl: str, model: str, dim: num,
+  isDefault: z.boolean(), enabled: z.boolean(),
+  hasKey: z.boolean(), configuredSecrets: str.array(),
+  lastTestAt: nullable, lastTestStatus: nullable,
+});
+const aiEmbeddingProviderInput = z.object({
+  name: str.min(1).max(120), providerType: embeddingProviderType.optional(),
+  baseUrl: str.max(500).optional(), model: str.min(1).max(200),
+  apiKey: str.max(500).optional(), dim: num.optional(), isDefault: z.boolean().optional(), enabled: z.boolean().optional(),
+});
+register('get ai/embeddings', z.object({
+  builtin: z.object({ model: str, dim: num, fingerprint: str }),
+  items: aiEmbeddingProviderOut.array(),
+}));
+register('post ai/embeddings', z.object({ id, name: str }), aiEmbeddingProviderInput);
+register('patch ai/embeddings/{id}', z.object({ id, name: str }), aiEmbeddingProviderInput.partial());
+register('delete ai/embeddings/{id}', z.object({ ok: z.boolean() }));
+register('post ai/embeddings/{id}/test', z.object({ ok: z.boolean(), status: str, dim: num.nullable() }));
+const localEmbeddingDownload = z.object({
+  model: str, status: z.enum(['DOWNLOADING', 'READY', 'FAILED']), error: str.optional(), startedAt: str,
+});
+const localEmbeddingModel = z.object({
+  id: str, label: str, dim: num, size: str, note: str, cached: z.boolean(),
+  download: localEmbeddingDownload.nullable(),
+});
+register('get ai/embeddings/local/models', z.object({
+  runtime: z.object({
+    status: z.enum(['READY', 'PYTHON_MISSING', 'SCRIPT_MISSING', 'DEPENDENCY_MISSING', 'ERROR']),
+    python: nullable, pythonDetected: z.boolean(), version: nullable, torch: nullable,
+    scriptPath: str, modelsDir: str, mirror: str, error: nullable,
+  }),
+  models: localEmbeddingModel.array(),
+  cachedIds: str.array(),
+}), undefined, ['refresh']);
+register('post ai/embeddings/local/models/download', localEmbeddingDownload, z.object({
+  model: str.min(1).max(200),
+}));
+const ragStats = z.object({
+  mode: z.enum(['off','auto','force']), hits: num, insufficient: z.boolean(), compacted: z.boolean(),
+  providerId: id.optional(), model: str.optional(), contextUsed: num.optional(), contextWindow: num.optional(),
+  attachments: num.optional(), citedSources: num.optional(), invalidCitations: num.optional(),
+  grounded: z.boolean().optional(), uncited: z.boolean().optional(),
+});
+const chatAttachment = z.object({
+  id, fileName: str, mimeType: str,
+  kind: z.enum(['image', 'video', 'audio', 'document', 'text', 'file']),
+  size: num, parsed: z.boolean(), warnings: str.array(), url: str,
+});
+const chatToolSource = z.object({
+  id: str, tool: str, title: str, endpoint: nullable,
+  args: z.record(str, z.unknown()), recordCount: num.nullable(), excerpt: str,
+});
+const chatFeedback = z.object({ rating: z.enum(['up', 'down']), reason: nullable, comment: nullable });
+const chatTurn = z.object({
+  ...base, conversationId: id, question: str, answer: str, reasoning: str, mode: str,
+  citations: ragCitation.array(), ragStats, attachments: chatAttachment.array(), trace: agentTrace.array(),
+  toolSources: chatToolSource.array(), feedback: chatFeedback.nullable(),
+  usage: agentUsage, durationMs: num, compacted: z.boolean().optional(),
+});
+const chatSuspended = z.object({
+  status: z.literal('SUSPENDED'), runId: id, pendingConfirm: agentPending, answer: str,
+});
+const chatConversation = z.object({
+  id, title: str, pinned: z.boolean(), archived: z.boolean(), model: nullable,
+  providerId: nullable.or(z.undefined()),
+  ragMode: str, outputStyle: str, kbIds: id.array(), compactedCount: num.optional(),
+  hasSummary: z.boolean().optional(), updatedAt: stamp, createdAt: stamp.optional(),
+});
+const chatPreference = z.object({
+  providerId: nullable, model: nullable, ragMode: str, outputStyle: str, kbIds: id.array(),
+  maxSteps: num.nullable(), streaming: z.boolean(), maxRetries: num, autoApproveDanger: z.boolean(),
+});
+const chatRequestInput = z.object({
+  conversationId: id.optional(), question: str.min(1).max(2000), providerId: id.nullable().optional(),
+  model: str.nullable().optional(), ragMode: z.enum(['off','auto','force']).optional(),
+  outputStyle: z.enum(['concise','standard','detailed']).optional(), kbIds: id.array().optional(),
+  attachmentIds: id.array().optional(), editTurnId: id.optional(), regenerateTurnId: id.optional(),
+});
+register('get ai/chat/preferences', chatPreference);
+register('patch ai/chat/preferences', chatPreference, chatPreference.partial());
+register('get ai/chat/conversations', z.object({
+  items: chatConversation.array(), total: num, page: num, size: num,
+}), undefined, ['keyword','archived','page','size']);
+register('post ai/chat/conversations', chatConversation, z.object({
+  title: str.max(100).optional(), model: str.nullable().optional(), providerId: id.nullable().optional(),
+  ragMode: z.enum(['off','auto','force']).optional(), outputStyle: z.enum(['concise','standard','detailed']).optional(),
+  kbIds: id.array().optional(),
+}));
+register('get ai/chat/conversations/{id}', z.object({
+  conversation: chatConversation, items: chatTurn.array(),
+}), undefined, ['limit']);
+register('patch ai/chat/conversations/{id}', chatConversation, z.object({
+  title: str.max(100).optional(), pinned: z.boolean().optional(), archived: z.boolean().optional(),
+  model: str.nullable().optional(), providerId: id.nullable().optional(),
+  ragMode: z.enum(['off','auto','force']).optional(), outputStyle: z.enum(['concise','standard','detailed']).optional(),
+  kbIds: id.array().optional(),
+}));
+register('post ai/chat/conversations/{id}/delete', z.object({ ok: z.boolean() }));
+register('post ai/chat/conversations/{id}/clear', z.object({ ok: z.boolean() }));
+register('post ai/chat/conversations/{id}/compact', z.object({
+  compactedTurns: num, savedTokens: num, usedModel: z.boolean(), keptTurns: num, summary: str,
+}));
+register('get ai/chat/conversations/{id}/export', z.object({ fileName: str, markdown: str }));
+register('post ai/chat/conversations/{id}/auto-title', z.object({ id, title: str, generated: z.boolean() }));
+register('post ai/chat/compare', z.object({
+  question: str, ragMode: str, outputStyle: str, citations: ragCitation.array(), insufficient: z.boolean(),
+  results: z.array(z.object({
+    providerId: str, providerName: str, model: str, displayName: str,
+    answer: str, reasoning: str, usage: agentUsage, durationMs: num,
+    citedSources: num, invalidCitations: num, grounded: z.boolean(), error: nullable,
+  })),
+}), shared.aiCompareSchema);
+register('post ai/chat/ask', z.union([chatTurn, chatSuspended]), chatRequestInput);
+register('post ai/chat/stream', z.object({ event: str, data: z.record(str, z.unknown()) }), chatRequestInput);
+register('get ai/chat/runs/active', z.object({
+  items: z.array(z.object({ runId: id, conversationId: id.nullable(), startedAt: str, question: str })),
+}));
+register('get ai/chat/runs/{runId}/stream', z.object({
+  event: str, data: z.record(str, z.unknown()),
+}), undefined, ['afterSeq']);
+register('post ai/chat/runs/{runId}/stop', z.object({ ok: z.boolean(), runId: id }));
+register('get ai/chat/runs/{runId}/events', z.object({
+  runId: id, items: z.array(z.object({ seq: num, event: str, data: z.record(str, z.unknown()) })),
+}), undefined, ['afterSeq']);
+register('post ai/chat/runs/{runId}/resume', z.object({
+  status: z.enum(['COMPLETED', 'SUSPENDED']), runId: id, turn: chatTurn.optional(),
+  pendingConfirm: agentPending.nullable().optional(), answer: str.optional(),
+}), shared.aiRunResumeSchema);
+register('post ai/chat/attachments', chatAttachment, z.object({
+  fileName: str.min(1).max(260), mimeType: str.max(120).optional(), contentBase64: str.min(1),
+}));
+register('get ai/chat/attachments/{id}/content', z.string());
+register('delete ai/chat/attachments/{id}', z.object({ ok: z.boolean() }));
+register('post ai/chat/turns/{id}/feedback', z.object({
+  turnId: id, feedback: chatFeedback.nullable(),
+}), shared.aiChatFeedbackSchema);
+const feedbackItem = z.object({
+  id, queryId: id, userId: id, loginName: str, displayName: str,
+  rating: str, reason: nullable, comment: nullable, status: str, note: nullable,
+  handledBy: nullable, handledByName: str, handledAt: nullable, createdAt: stamp, updatedAt: stamp,
+  question: str, answer: str, mode: str, model: nullable,
+});
+register('get ai/feedback', z.object({
+  days: num,
+  stats: z.object({
+    total: num, up: num, down: num, open: num, resolved: num,
+    reasons: z.array(z.object({ reason: str, count: num })),
+  }),
+  total: num, page: num, size: num, items: feedbackItem.array(),
+}), undefined, ['rating', 'status', 'keyword', 'days', 'page', 'size']);
+register('patch ai/feedback/{id}', z.object({
+  id, status: str, note: nullable, handledBy: nullable, handledAt: nullable, updatedAt: stamp,
+}), shared.aiFeedbackUpdateSchema);
+const promptLibraryItem = z.object({
+  id, title: str, description: nullable, content: str, kind: str, tags: str.array(),
+  enabled: z.boolean(), usageCount: num, createdBy: id, updatedBy: nullable,
+  createdAt: stamp, updatedAt: stamp,
+});
+register('get ai/prompts/library', z.object({
+  items: promptLibraryItem.array(), canManage: z.boolean(),
+}), undefined, ['keyword', 'kind', 'includeDisabled']);
+register('post ai/prompts/library', promptLibraryItem, shared.aiPromptLibraryCreateSchema);
+register('post ai/prompts/library/import', z.object({
+  imported: num, skipped: num, items: promptLibraryItem.array(),
+}), shared.aiPromptLibraryImportSchema);
+register('patch ai/prompts/library/{id}', promptLibraryItem, shared.aiPromptLibraryUpdateSchema);
+register('delete ai/prompts/library/{id}', z.object({ ok: z.boolean() }));
+register('post ai/prompts/library/{id}/use', promptLibraryItem);
+const shareItem = z.object({
+  id, conversationId: id, token: str, createdAt: stamp, expiresAt: nullable,
+  revokedAt: nullable, expired: z.boolean(), active: z.boolean(),
+  viewCount: num, lastViewedAt: nullable,
+});
+register('post ai/chat/conversations/{id}/share', shareItem, shared.aiConversationShareSchema);
+register('get ai/chat/conversations/{id}/shares', z.object({ items: shareItem.array() }));
+register('delete ai/chat/shares/{id}', z.object({ ok: z.boolean() }));
+register('get ai/chat/shares/{token}', z.object({
+  token: str, title: str, ownerName: str, createdAt: stamp, expiresAt: nullable, viewCount: num,
+  conversation: z.object({ id, title: str, updatedAt: stamp }),
+  items: z.array(z.object({
+    id, question: str, answer: str, reasoning: str, mode: str,
+    citations: ragCitation.array(),
+    ragStats: z.object({
+      mode: str, hits: num, insufficient: z.boolean(), grounded: z.boolean(), model: nullable,
+    }),
+    toolSources: chatToolSource.array(),
+    attachments: z.array(z.object({
+      fileName: str, mimeType: str,
+      kind: z.enum(['image', 'video', 'audio', 'document', 'text', 'file']),
+      size: num,
+    })),
+    createdAt: stamp,
+  })),
+}));
+register('get ai/audit', z.object({
+  days: num, from: str,
+  totals: z.object({
+    requests: num, failures: num, failureRate: z.number(), avgDurationMs: num,
+    toolCalls: num, toolFailures: num, toolFailureRate: z.number(), confirmRequests: num,
+    tokens: num, costMicros: num,
+  }),
+  byTool: z.array(z.object({
+    toolName: str, source: str, calls: num, failures: num, failureRate: z.number(),
+    confirmRequests: num, avgDurationMs: num,
+  })),
+  byUser: z.array(z.object({
+    userId: id, loginName: str, displayName: str, requests: num, failures: num, failureRate: z.number(),
+    avgDurationMs: num, toolCalls: num, toolFailures: num, toolFailureRate: z.number(),
+    tokens: num, usageRequests: num,
+  })),
+  recentFailures: z.array(z.object({
+    id, toolName: str, source: str, status: str, durationMs: num, userId: id,
+    loginName: str, displayName: str, argsPreview: str, resultSummary: str, createdAt: stamp,
+  })),
+}), undefined, ['days']);
 const orderMetric = z.object({ count: num, drafts: num, pending: num, approved: num, month: str, amounts: z.array(z.object({ month: str, currency: str, total: str })) });
 register('get reports/orders', z.object({ sales: orderMetric.nullable(), purchase: orderMetric.nullable() }));
 register('get reports/tax', z.object({
@@ -570,6 +1041,15 @@ register('post extended/manufacturing-overheads', z.object({
 register('post extended/manufacturing-overheads/{id}/allocate', z.object({
   overhead: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str, allocatedAmount: str,
 }), shared.manufacturingOverheadAllocateSchema);
+register('post extended/manufacturing-overheads/{id}/allocate-by-hours', z.object({
+  dryRun: z.boolean(),
+  overhead: z.record(z.string(), z.unknown()),
+  totalHours: str,
+  allocations: z.array(z.object({
+    productionOrderId: id, productionNo: str, productName: str, workHours: str, amount: str,
+  })),
+  entryId: id.nullable(), voucherNo: str, allocatedAmount: str, remaining: str,
+}), shared.manufacturingOverheadAllocateByHoursSchema);
 register('get extended/contracts/{id}/changes', z.object({ items: z.array(z.record(z.string(), z.unknown())) }));
 register('post extended/contracts/{id}/changes', z.object({
   change: z.record(z.string(), z.unknown()), contract: z.record(z.string(), z.unknown()),
@@ -587,6 +1067,17 @@ register('get extended/projects/{id}/settlement', z.object({
   categories: z.array(z.object({ category: str, amount: str })),
   taskCount: num, completedTaskCount: num,
 }));
+register('get extended/payroll-records/summary', z.object({
+  period: nullable, count: num, accruedCount: num, paidCount: num,
+  grossTotal: str, deductionTotal: str, socialInsuranceTotal: str, taxTotal: str,
+  netTotal: str, paidNetTotal: str,
+}), undefined, ['period']);
+register('post extended/payroll-records/{id}/accrue', z.object({
+  record: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str, grossPay: str, netPay: str,
+}), z.object({ voucherDate: z.string().optional().or(z.literal('')) }));
+register('post extended/payroll-records/{id}/pay', z.object({
+  record: z.record(z.string(), z.unknown()), entryId: id, voucherNo: str, grossPay: str, netPay: str,
+}), z.object({ paidDate: z.string().optional().or(z.literal('')), voucherDate: z.string().optional().or(z.literal('')) }));
 register('get extended/{entity}', page(z.record(z.string(), z.unknown())), undefined, [...list, 'status']);
 register('post extended/{entity}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
 register('patch extended/{entity}/{id}', z.record(z.string(), z.unknown()), z.record(z.string(), z.unknown()));
@@ -938,7 +1429,7 @@ export function describeContracts(document: OpenAPIObject) {
       });
       for (const [, name] of path.matchAll(/\{(\w+)\}/g)) {
         const declared = (op.parameters ?? []).some(p => 'in' in p && p.in === 'path' && p.name === name);
-        const schema = name === 'token' || name === 'entity' || name === 'kind' || name === 'provider' || name === 'period'
+        const schema = name === 'token' || name === 'entity' || name === 'kind' || name === 'provider' || name === 'period' || name === 'version'
           ? { type: 'string' }
           : { type: 'string', format: 'uuid' };
         if (!declared) op.parameters.push({ name, in: 'path', required: true, schema });

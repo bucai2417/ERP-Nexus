@@ -100,3 +100,31 @@ export const userRole = pgTable(
   },
   (t) => [uniqueIndex('uk_user_role').on(t.tenantId, t.userId, t.roleId)],
 );
+
+/** 管理员为单个用户定制的侧边栏入口；entries 为 null 表示按权限默认显示。 */
+export const userNavConfig = pgTable(
+  'user_nav_config',
+  {
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    userId: uuid('user_id').notNull().references(() => userAccount.id),
+    entries: jsonb('entries').$type<string[] | null>(),
+    updatedBy: uuid('updated_by').references(() => userAccount.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
+);
+
+/** 管理员按角色定制的侧边栏入口；用户个人定制优先于角色定制，两者均受权限交集约束。 */
+export const roleNavConfig = pgTable(
+  'role_nav_config',
+  {
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    roleId: uuid('role_id').notNull().references(() => role.id, { onDelete: 'cascade' }),
+    entries: jsonb('entries').$type<string[]>().notNull(),
+    updatedBy: uuid('updated_by').references(() => userAccount.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.roleId] })],
+);

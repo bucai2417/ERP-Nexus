@@ -79,6 +79,23 @@ export const API_PATHS = {
   "/api/v1/identity/users/{id}/reset-password": [
     "POST"
   ],
+  "/api/v1/identity/nav/options": [
+    "GET"
+  ],
+  "/api/v1/identity/users/{id}/nav": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/identity/users/{id}/nav/reset": [
+    "POST"
+  ],
+  "/api/v1/identity/roles/{id}/nav": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/identity/roles/{id}/nav/reset": [
+    "POST"
+  ],
   "/api/v1/identity/roles": [
     "GET",
     "POST"
@@ -369,12 +386,24 @@ export const API_PATHS = {
   "/api/v1/ai/config/policies": [
     "PATCH"
   ],
+  "/api/v1/ai/config/policies/batch": [
+    "PATCH"
+  ],
+  "/api/v1/ai/config/policies/reset": [
+    "POST"
+  ],
+  "/api/v1/ai/config/prompts": [
+    "PATCH"
+  ],
   "/api/v1/ai/config/test": [
     "POST"
   ],
   "/api/v1/ai/preferences": [
     "GET",
     "PATCH"
+  ],
+  "/api/v1/ai/usage": [
+    "GET"
   ],
   "/api/v1/ai/knowledge": [
     "GET",
@@ -394,6 +423,222 @@ export const API_PATHS = {
     "GET"
   ],
   "/api/v1/reports/tax": [
+    "GET"
+  ],
+  "/api/v1/ai/rag/spaces": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/rag/spaces/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/rag/spaces/{id}/reindex": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/{id}": [
+    "GET",
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/rag/documents/upload": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/url": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/import": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/batch": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/{id}/reindex": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/{id}/sync": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/{id}/file": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/rag/documents/{id}/versions": [
+    "GET"
+  ],
+  "/api/v1/ai/rag/documents/{id}/versions/{version}": [
+    "GET"
+  ],
+  "/api/v1/ai/rag/documents/{id}/versions/{version}/restore": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/search": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/evaluate": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/sync-log": [
+    "GET"
+  ],
+  "/api/v1/ai/embeddings": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/embeddings/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/embeddings/{id}/test": [
+    "POST"
+  ],
+  "/api/v1/ai/embeddings/local/models": [
+    "GET"
+  ],
+  "/api/v1/ai/embeddings/local/models/download": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/preferences": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/ai/chat/conversations": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/delete": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/clear": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/compact": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/export": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/auto-title": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/compare": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/ask": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/stream": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/runs/active": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/runs/{runId}/stream": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/runs/{runId}/stop": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/runs/{runId}/events": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/runs/{runId}/resume": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/attachments": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/attachments/{id}/content": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/attachments/{id}": [
+    "DELETE"
+  ],
+  "/api/v1/ai/models": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/models/manage": [
+    "GET"
+  ],
+  "/api/v1/ai/models/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/models/{id}/test": [
+    "POST"
+  ],
+  "/api/v1/ai/models/{id}/discover": [
+    "POST"
+  ],
+  "/api/v1/ai/models/{id}/models": [
+    "POST"
+  ],
+  "/api/v1/ai/models/{id}/models/{modelRowId}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/rag/connectors": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/rag/connectors/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/rag/connectors/{id}/test": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/connectors/{id}/sync": [
+    "POST"
+  ],
+  "/api/v1/ai/rag/connectors/{id}/discover": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/turns/{id}/feedback": [
+    "POST"
+  ],
+  "/api/v1/ai/feedback": [
+    "GET"
+  ],
+  "/api/v1/ai/feedback/{id}": [
+    "PATCH"
+  ],
+  "/api/v1/ai/prompts/library": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/prompts/library/import": [
+    "POST"
+  ],
+  "/api/v1/ai/prompts/library/{id}": [
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/prompts/library/{id}/use": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/share": [
+    "POST"
+  ],
+  "/api/v1/ai/chat/conversations/{id}/shares": [
+    "GET"
+  ],
+  "/api/v1/ai/chat/shares/{id}": [
+    "DELETE"
+  ],
+  "/api/v1/ai/chat/shares/{token}": [
+    "GET"
+  ],
+  "/api/v1/ai/audit": [
     "GET"
   ],
   "/api/v1/finance/summary": [
@@ -561,6 +806,9 @@ export const API_PATHS = {
   "/api/v1/extended/manufacturing-overheads/{id}/allocate": [
     "POST"
   ],
+  "/api/v1/extended/manufacturing-overheads/{id}/allocate-by-hours": [
+    "POST"
+  ],
   "/api/v1/extended/contracts/{id}/changes": [
     "GET",
     "POST"
@@ -576,6 +824,15 @@ export const API_PATHS = {
   ],
   "/api/v1/extended/projects/{id}/settlement": [
     "GET"
+  ],
+  "/api/v1/extended/payroll-records/summary": [
+    "GET"
+  ],
+  "/api/v1/extended/payroll-records/{id}/accrue": [
+    "POST"
+  ],
+  "/api/v1/extended/payroll-records/{id}/pay": [
+    "POST"
   ],
   "/api/v1/extended/{entity}": [
     "GET",

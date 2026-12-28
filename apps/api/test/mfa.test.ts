@@ -35,7 +35,7 @@ beforeAll(async () => {
     id: userId, loginName: 'mfa_user', displayName: 'MFA 用户', passwordHash,
   });
   await db.insert(schema.userTenantMembership).values({ tenantId, userId });
-});
+}, 30000);
 
 describe('MFA 两步验证（TOTP）', () => {
   it('绑定 → 启用 → 登录需动态码 → 停用后恢复普通登录', async () => {

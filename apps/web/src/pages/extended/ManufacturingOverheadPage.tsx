@@ -29,6 +29,7 @@ export function ManufacturingOverheadPage() {
   const [period, setPeriod] = useState(currentPeriod());
   const [creating, setCreating] = useState(false);
   const [allocating, setAllocating] = useState<Record<string, unknown> | null>(null);
+  const [allocatingByHours, setAllocatingByHours] = useState<Record<string, unknown> | null>(null);
 
   const canView = can('manufacturing:view');
   const canManage = can('manufacturing:manage');
@@ -77,9 +78,12 @@ export function ManufacturingOverheadPage() {
               ),
             },
             {
-              title: t('common.actions'), width: 90,
+              title: t('common.actions'), width: 170,
               render: (_: unknown, row: Record<string, unknown>) => canManage && canLedger && row.status !== 'ALLOCATED' ? (
-                <Button size="small" type="link" onClick={() => setAllocating(row)}>{t('ext.mfgOverheadAllocate')}</Button>
+                <Space size={0}>
+                  <Button size="small" type="link" onClick={() => setAllocating(row)}>{t('ext.mfgOverheadAllocate')}</Button>
+                  <Button size="small" type="link" onClick={() => setAllocatingByHours(row)}>{t('ext.mfgOverheadAllocateByHours')}</Button>
+                </Space>
               ) : null,
             },
           ]}
@@ -87,6 +91,7 @@ export function ManufacturingOverheadPage() {
       </Card>
       {creating && <CreateOverheadModal period={period} onClose={() => setCreating(false)} />}
       {allocating && <AllocateOverheadModal overhead={allocating} onClose={() => setAllocating(null)} />}
+      {allocatingByHours && <AllocateByHoursModal overhead={allocatingByHours} onClose={() => setAllocatingByHours(null)} />}
     </div>
   );
 }
@@ -167,6 +172,73 @@ function AllocateOverheadModal({ overhead, onClose }: { overhead: Record<string,
         </Form.Item>
         <Form.Item label={t('ext.mfgOverheadAmount')} required>
           <Input className="num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+type ByHoursAllocation = { productionOrderId: string; productionNo: string; productName: string; workHours: string; amount: string };
+
+function AllocateByHoursModal({ overhead, onClose }: { overhead: Record<string, unknown>; onClose: () => void }) {
+  const { message } = App.useApp();
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [businessDate, setBusinessDate] = useState('');
+  const overheadId = String(overhead.id);
+  const preview = useQuery({
+    queryKey: ['extended', 'manufacturing-overheads', overheadId, 'by-hours-preview'],
+    queryFn: () => extendedApi.allocateManufacturingOverheadByHours(overheadId, { dryRun: true }),
+  });
+  const allocate = useMutation({
+    mutationFn: () => extendedApi.allocateManufacturingOverheadByHours(overheadId, {
+      dryRun: false, businessDate: businessDate || undefined,
+    }),
+    onSuccess: async (res) => {
+      message.success(t('ext.mfgOverheadByHoursDone', { amount: decimalText(res.allocatedAmount) }));
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['extended', 'manufacturing-overheads'] }),
+        qc.invalidateQueries({ queryKey: ['extended', 'production-orders'] }),
+        qc.invalidateQueries({ queryKey: ['finance'] }),
+      ]);
+      onClose();
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ext.saveFailed')),
+  });
+  const rows = preview.data?.allocations ?? [];
+  const fallbackRemaining = (Number(overhead.amount ?? 0) - Number(overhead.allocatedAmount ?? 0)).toFixed(6);
+  return (
+    <Modal open title={`${t('ext.mfgOverheadAllocateByHours')} · ${String(overhead.period ?? '')}`} onCancel={onClose} destroyOnHidden
+      okText={t('ext.mfgOverheadAllocateByHours')} cancelText={t('common.back')}
+      okButtonProps={{ loading: allocate.isPending, disabled: preview.isLoading || preview.isError || rows.length === 0 }}
+      onOk={() => allocate.mutate()}>
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('ext.mfgOverheadByHoursHint')} />
+      {preview.isError && (
+        <Alert type="error" showIcon style={{ marginBottom: 12 }}
+          message={preview.error instanceof ApiError ? preview.error.message : t('ext.loadFailed')} />
+      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <span>{t('ext.mfgOverheadRemaining')}: <b className="num">{decimalText(preview.data?.remaining ?? fallbackRemaining)}</b></span>
+        <span>{t('ext.mfgOverheadTotalHours')}: <b className="num">{decimalText(preview.data?.totalHours ?? '0')}</b></span>
+      </div>
+      <Table<ByHoursAllocation>
+        size="small"
+        rowKey="productionOrderId"
+        loading={preview.isFetching}
+        dataSource={rows}
+        pagination={false}
+        columns={[
+          {
+            title: t('ext.mfgOverheadOrder'), dataIndex: 'productionNo',
+            render: (_: unknown, row: ByHoursAllocation) => `${row.productionNo} · ${row.productName}`,
+          },
+          { title: t('ext.mfgOverheadHours'), dataIndex: 'workHours', align: 'right', className: 'num', render: (v: string) => decimalText(String(v)) },
+          { title: t('ext.mfgOverheadAllocatedAmount'), dataIndex: 'amount', align: 'right', className: 'num', render: (v: string) => decimalText(String(v)) },
+        ]}
+      />
+      <Form layout="vertical" style={{ marginTop: 12 }}>
+        <Form.Item label={t('ext.mfgOverheadBusinessDate')}>
+          <Input type="date" value={businessDate} onChange={(e) => setBusinessDate(e.target.value)} />
         </Form.Item>
       </Form>
     </Modal>

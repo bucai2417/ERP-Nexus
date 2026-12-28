@@ -192,6 +192,121 @@ describe('制造费用归集与分摊', () => {
   });
 });
 
+describe('制造费用按工时分摊', () => {
+  async function inProgressOrder(no: string) {
+    const order = await newOrder(no, '10');
+    await service.issueProductionOrder(tenantId, actorId, order.id, { quantity: '10', businessDate: '2026-05-01' }, {});
+    return order;
+  }
+
+  it('按报工工时比例分摊剩余金额，尾差计入最后一张工单并生成 5001/5101 凭证', async () => {
+    const orderA = await inProgressOrder('MO-HOUR-A');
+    const orderB = await inProgressOrder('MO-HOUR-B');
+    const orderC = await inProgressOrder('MO-HOUR-C');
+    await db.insert(schema.productionReport).values([
+      { tenantId, productionOrderId: orderA.id, reportDate: '2026-05-10', quantity: '1', workHours: '6' },
+      { tenantId, productionOrderId: orderB.id, reportDate: '2026-05-11', quantity: '1', workHours: '3' },
+      { tenantId, productionOrderId: orderC.id, reportDate: '2026-05-12', quantity: '1', workHours: '1' },
+      // 期间外与未开工工单的报工不计入
+      { tenantId, productionOrderId: orderA.id, reportDate: '2026-04-30', quantity: '1', workHours: '100' },
+      { tenantId, productionOrderId: orderC.id, reportDate: '2026-01-15', quantity: '1', workHours: '100' },
+    ]);
+    const planned = await newOrder('MO-HOUR-PLAN', '1');
+    await db.insert(schema.productionReport).values({ tenantId, productionOrderId: planned.id, reportDate: '2026-05-15', quantity: '1', workHours: '50' });
+
+    const pool = await service.createManufacturingOverhead(tenantId, actorId, null, {
+      period: '2026-05', description: '按工时分摊池', amount: '1000',
+    }, {});
+    await service.allocateManufacturingOverhead(tenantId, actorId, pool.overhead.id, {
+      allocations: [{ productionOrderId: orderA.id, amount: '200' }],
+    }, {});
+
+    const preview = await service.allocateManufacturingOverheadByHours(tenantId, actorId, pool.overhead.id, { dryRun: true }, {});
+    expect(preview.dryRun).toBe(true);
+    expect(preview.entryId).toBeNull();
+    expect(preview.totalHours).toBe('10.000000');
+    expect(preview.remaining).toBe('800.000000');
+    expect(preview.allocations.map((x) => [x.productionNo, x.workHours, x.amount])).toEqual([
+      ['MO-HOUR-A', '6.000000', '480.000000'],
+      ['MO-HOUR-B', '3.000000', '240.000000'],
+      ['MO-HOUR-C', '1.000000', '80.000000'],
+    ]);
+    const [before] = await db.select().from(schema.manufacturingOverhead).where(eq(schema.manufacturingOverhead.id, pool.overhead.id));
+    expect(before.allocatedAmount).toBe('200.000000');
+    const [orderBefore] = await db.select().from(schema.productionOrder).where(eq(schema.productionOrder.id, orderA.id));
+    expect(orderBefore.overheadCost).toBe('200.000000');
+
+    const result = await service.allocateManufacturingOverheadByHours(tenantId, actorId, pool.overhead.id, {}, {});
+    expect(result.dryRun).toBe(false);
+    expect(result.totalHours).toBe('10.000000');
+    expect(result.allocatedAmount).toBe('1000.000000');
+    expect(result.remaining).toBe('0.000000');
+    expect(result.overhead.status).toBe('ALLOCATED');
+    expect(await entryShape(result.entryId!)).toEqual(['5001:D800.000000', '5101:C800.000000']);
+    const stored = (result.overhead.allocations ?? []) as { productionOrderId: string; amount: string }[];
+    expect(stored).toHaveLength(4);
+    expect(stored[0]).toEqual({ productionOrderId: orderA.id, amount: '200.000000' });
+    const costs = await db.select({ id: schema.productionOrder.id, overheadCost: schema.productionOrder.overheadCost })
+      .from(schema.productionOrder).where(eq(schema.productionOrder.tenantId, tenantId));
+    const byId = new Map(costs.map((row) => [row.id, row.overheadCost]));
+    expect(byId.get(orderA.id)).toBe('680.000000');
+    expect(byId.get(orderB.id)).toBe('240.000000');
+    expect(byId.get(orderC.id)).toBe('80.000000');
+    expect(byId.get(planned.id)).toBe('0.000000');
+
+    await expect(service.allocateManufacturingOverheadByHours(tenantId, actorId, pool.overhead.id, {}, {}))
+      .rejects.toMatchObject({ status: 409 });
+  });
+
+  it('按工时等比例分摊出现尾差时由最后一张工单兜底，合计与凭证金额一致', async () => {
+    const orders = [await inProgressOrder('MO-HOUR-E1'), await inProgressOrder('MO-HOUR-E2'), await inProgressOrder('MO-HOUR-E3')];
+    await db.insert(schema.productionReport).values(orders.map((order) => ({
+      tenantId, productionOrderId: order.id, reportDate: '2026-06-10', quantity: '1', workHours: '1',
+    })));
+    const pool = await service.createManufacturingOverhead(tenantId, actorId, null, {
+      period: '2026-06', description: '尾差池', amount: '100',
+    }, {});
+    const result = await service.allocateManufacturingOverheadByHours(tenantId, actorId, pool.overhead.id, {}, {});
+    expect(result.totalHours).toBe('3.000000');
+    expect(result.allocations.map((x) => x.amount)).toEqual(['33.333333', '33.333333', '33.333334']);
+    const sum = result.allocations.reduce((acc, row) => acc + Number(row.amount), 0);
+    expect(sum).toBe(100);
+    expect(await entryShape(result.entryId!)).toEqual(['5001:D100.000000', '5101:C100.000000']);
+    expect(result.overhead.status).toBe('ALLOCATED');
+  });
+
+  it('无在产工单有效工时时拒绝分摊；按账套过滤工时', async () => {
+    const noHours = await service.createManufacturingOverhead(tenantId, actorId, null, {
+      period: '2026-07', description: '无工时池', amount: '50',
+    }, {});
+    await expect(service.allocateManufacturingOverheadByHours(tenantId, actorId, noHours.overhead.id, {}, {}))
+      .rejects.toMatchObject({ status: 400 });
+    const planned = await newOrder('MO-HOUR-P', '1');
+    await db.insert(schema.productionReport).values({ tenantId, productionOrderId: planned.id, reportDate: '2026-07-05', quantity: '1', workHours: '8' });
+    await expect(service.allocateManufacturingOverheadByHours(tenantId, actorId, noHours.overhead.id, {}, {}))
+      .rejects.toMatchObject({ status: 400 });
+    const [row] = await db.select().from(schema.manufacturingOverhead).where(eq(schema.manufacturingOverhead.id, noHours.overhead.id));
+    expect(row.allocatedAmount).toBe('0.000000');
+
+    // 账套 A 的池只分摊给账套 A 的在产工单，共享账套报工不参与
+    const [bookOrder] = await db.insert(schema.productionOrder).values({
+      tenantId, legalEntityId: bookA, productionNo: 'MO-HOUR-BOOK', productName: '账套A成品', quantity: '5', status: 'IN_PROGRESS',
+    }).returning();
+    await db.insert(schema.productionReport).values([
+      { tenantId, legalEntityId: bookA, productionOrderId: bookOrder.id, reportDate: '2026-08-05', quantity: '1', workHours: '2' },
+      { tenantId, productionOrderId: planned.id, reportDate: '2026-08-06', quantity: '1', workHours: '10' },
+    ]);
+    const bookPool = await service.createManufacturingOverhead(tenantId, actorId, bookA, {
+      period: '2026-08', description: '账套A工时池', amount: '120',
+    }, {});
+    const bookResult = await service.allocateManufacturingOverheadByHours(tenantId, actorId, bookPool.overhead.id, {}, {}, bookA);
+    expect(bookResult.totalHours).toBe('2.000000');
+    expect(bookResult.allocations).toHaveLength(1);
+    expect(bookResult.allocations[0]).toMatchObject({ productionOrderId: bookOrder.id, workHours: '2.000000', amount: '120.000000' });
+    expect(await entryShape(bookResult.entryId!)).toEqual(['5001:D120.000000', '5101:C120.000000']);
+  });
+});
+
 describe('合同变更、预算占用与项目结算', () => {
   it('合同变更回写合同金额并保留变更记录', async () => {
     const contract = await service.create('contracts', tenantId, actorId, {

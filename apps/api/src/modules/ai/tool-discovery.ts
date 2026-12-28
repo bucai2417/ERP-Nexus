@@ -11,9 +11,10 @@ interface AgentExtension {
   requiresConfirm?: boolean;
   maxRows?: number;
   requiredPermissions?: string[];
+  requiredAnyPermissions?: string[];
 }
 
-const DENIED_PATH = /\/payment|fund|journal|voucher|period|closing|reopen|reverse|\/post|export|backup|secret|token|sso|audit|password|reset|import|batch|approve|reject|submit|cancel|sql|config/i;
+const DENIED_PATH = /\/payment|fund|journal|voucher|period|closing|reopen|reverse|\/post|export|backup|secret|token|sso|audit|password|reset|import|batch|approve|reject|submit|cancel|sql|config|\/download|\/render/i;
 const DENIED_TAGS = new Set(['ai', 'auth', 'health', 'system', 'backup', 'data', 'integrations', 'platform', 'scheduler', 'custom-fields']);
 const SENSITIVE_FIELD = /secret|password|api[_ -]?key|token|hash/i;
 const TAG_LABELS: Record<string, string> = {
@@ -23,12 +24,30 @@ const TAG_LABELS: Record<string, string> = {
   project: '项目', quality: '质检', asset: '资产', contract: '合同', budget: '预算',
 };
 
-function querySchema(parameters: ParameterObject[]): z.ZodObject<Record<string, z.ZodTypeAny>> | null {
+function toolSchema(
+  path: string, parameters: ParameterObject[],
+): { schema: z.ZodObject<Record<string, z.ZodTypeAny>>; pathParams: string[] } | null {
+  const pathParams = [...path.matchAll(/\{([^}]+)\}/g)].map(match => match[1]);
+  if (pathParams.length > 4) return null;
   const shape: Record<string, z.ZodTypeAny> = {};
+  for (const name of pathParams) {
+    if (SENSITIVE_FIELD.test(name)) return null;
+    const param = parameters.find(p => 'in' in p && p.in === 'path' && p.name === name);
+    if (!param) return null;
+    const schema = (param.schema ?? {}) as SchemaObject;
+    if (schema.type === 'string') {
+      if (schema.format === 'uuid') shape[name] = z.string().uuid();
+      else if (Array.isArray(schema.enum) && schema.enum.length && schema.enum.every(v => typeof v === 'string')) {
+        shape[name] = z.enum(schema.enum as [string, ...string[]]);
+      } else shape[name] = z.string().trim().min(1).max(200);
+    } else if (schema.type === 'integer' || schema.type === 'number') {
+      shape[name] = z.coerce.number().int().min(0).max(1000000000);
+    } else return null;
+  }
   const queries = parameters.filter(p => 'in' in p && p.in === 'query');
   if (queries.length > 6) return null;
   for (const param of queries) {
-    if (SENSITIVE_FIELD.test(param.name)) return null;
+    if (SENSITIVE_FIELD.test(param.name) || pathParams.includes(param.name)) return null;
     const schema = (param.schema ?? {}) as SchemaObject;
     if (schema.type === 'string') shape[param.name] = z.string().trim().max(param.name === 'keyword' ? 100 : 80).optional();
     else if (schema.type === 'integer' || schema.type === 'number') {
@@ -37,7 +56,7 @@ function querySchema(parameters: ParameterObject[]): z.ZodObject<Record<string, 
     } else if (schema.type === 'boolean') shape[param.name] = z.enum(['true', 'false']).optional();
     else return null;
   }
-  return z.object(shape).strict();
+  return { schema: z.object(shape).strict(), pathParams };
 }
 
 function hasSensitiveResponse(op: OperationObject): boolean {
@@ -67,8 +86,9 @@ export function discoverOpenApiTools(
     const tags = ext.tags ?? op.tags ?? [];
     if (tags.some(tag => DENIED_TAGS.has(tag))) continue;
     if (hasSensitiveResponse(op)) continue;
-    const argsSchema = querySchema((op.parameters ?? []) as ParameterObject[]);
-    if (!argsSchema) continue;
+    const built = toolSchema(path, (op.parameters ?? []) as ParameterObject[]);
+    if (!built) continue;
+    const { schema: argsSchema, pathParams } = built;
     const tag = tags[0] ?? 'data';
     const name = `get_${tag}_${path.replace(/^\/api\/v1\//, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase()}`;
     const maxRows = ext.maxRows ?? 20;
@@ -78,6 +98,7 @@ export function discoverOpenApiTools(
       description: describeTool(tag, path, ext.summary),
       argsSchema,
       requiredPermissions: ext.requiredPermissions ?? [],
+      requiredAnyPermissions: ext.requiredAnyPermissions ?? [],
       risk: 'safe',
       tags,
       source: 'openapi',
@@ -85,10 +106,18 @@ export function discoverOpenApiTools(
       timeoutMs: 8000,
       maxRows,
       href: path,
+      endpoint: path,
       handler: async (ctx, args) => {
-        const query = { ...args, size: Math.min(Number(args.size ?? maxRows), maxRows) };
+        const query: Record<string, unknown> = { ...args };
+        let endpoint = path;
+        for (const name of pathParams) {
+          const value = query[name];
+          delete query[name];
+          endpoint = endpoint.replace(`{${name}}`, encodeURIComponent(String(value)));
+        }
+        query.size = Math.min(Number(query.size ?? maxRows), maxRows);
         if (!ctx.transport) throw new Error('工具传输通道未配置');
-        const response = await ctx.transport.get(path, query, {
+        const response = await ctx.transport.get(endpoint, query, {
           cookie: ctx.cookie ?? '',
           'x-nexus-locale': ctx.locale ?? 'zh-CN',
         });

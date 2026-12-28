@@ -25,6 +25,15 @@ export function Login() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const [expiredNotice, setExpiredNotice] = useState(() => {
+    try {
+      const flag = sessionStorage.getItem('nx_session_expired') === '1';
+      if (flag) sessionStorage.removeItem('nx_session_expired');
+      return flag;
+    } catch {
+      return false;
+    }
+  });
   const [mfaRequired, setMfaRequired] = useState(false);
   const ssoProviders = useQuery({
     queryKey: ['sso', 'providers'],
@@ -140,6 +149,9 @@ export function Login() {
             <div style={{ fontSize: 13.5, color: '#64748B', marginTop: 6 }}>{t('login.subtitle')}</div>
           </div>
 
+          {expiredNotice && !error && (
+            <Alert type="info" message={t('login.sessionExpired')} style={{ marginBottom: 18, borderRadius: 8 }} showIcon />
+          )}
           {error && <Alert type="error" message={error} style={{ marginBottom: 18, borderRadius: 8 }} showIcon />}
 
           <Form<LoginForm>

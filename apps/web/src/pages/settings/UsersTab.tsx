@@ -3,7 +3,7 @@ import {
   CopyOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Form, Input, Modal, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { App, Button, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Tooltip } from 'antd';
 import { useState } from 'react';
 import { USER_STATUS_LABEL } from '@nexus/shared';
 import { orgApi, identityApi, authApi, ApiError, type UserItem } from '../../services/api';
@@ -109,35 +109,44 @@ function CreateUserModal({ onClose, ...access }: AccessFieldsProps & { onClose: 
           })
         }
       >
-        <div className="nx-modal-section" style={{ marginTop: 14 }}>
-          <div className="nx-modal-section-title">{t('users.sectionAccount')}</div>
-          <div className="nx-modal-grid">
-            <Form.Item label={t('users.column.loginName')} name="loginName" rules={[{ required: true, message: t('users.loginNameRequired') }]}>
-              <Input maxLength={64} autoComplete="off" />
-            </Form.Item>
-            <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true, message: t('users.displayNameRequired') }]}>
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item label={t('users.column.email')} name="email" rules={[{ type: 'email', message: t('users.emailInvalid') }]}>
-              <Input maxLength={200} />
-            </Form.Item>
-            <Form.Item
-              label={t('users.initialPassword')}
-              name="password"
-              extra={t('users.passwordExtra')}
-              rules={[{ required: true, min: 8, message: t('users.passwordMin') }]}
-            >
-              <Input.Password autoComplete="new-password" maxLength={128} />
-            </Form.Item>
-          </div>
-        </div>
-        <div className="nx-modal-section">
-          <div className="nx-modal-section-title">
-            {t('users.sectionAccess')}
-            <span className="nx-modal-section-extra">{t('users.sectionAccessExtra')}</span>
-          </div>
-          <AccessFields {...access} />
-        </div>
+        <Tabs
+          className="nx-subtabs"
+          style={{ marginTop: 14 }}
+          items={[
+            { key: 'account', label: t('users.sectionAccount'), children: (
+              <div className="nx-modal-section" style={{ marginTop: 0 }}>
+                <div className="nx-modal-grid">
+                  <Form.Item label={t('users.column.loginName')} name="loginName" rules={[{ required: true, message: t('users.loginNameRequired') }]}>
+                    <Input maxLength={64} autoComplete="off" />
+                  </Form.Item>
+                  <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true, message: t('users.displayNameRequired') }]}>
+                    <Input maxLength={100} />
+                  </Form.Item>
+                  <Form.Item label={t('users.column.email')} name="email" rules={[{ type: 'email', message: t('users.emailInvalid') }]}>
+                    <Input maxLength={200} />
+                  </Form.Item>
+                  <Form.Item
+                    label={t('users.initialPassword')}
+                    name="password"
+                    extra={t('users.passwordExtra')}
+                    rules={[{ required: true, min: 8, message: t('users.passwordMin') }]}
+                  >
+                    <Input.Password autoComplete="new-password" maxLength={128} />
+                  </Form.Item>
+                </div>
+              </div>
+            ) },
+            { key: 'access', label: t('users.sectionAccess'), children: (
+              <div className="nx-modal-section" style={{ marginTop: 0 }}>
+                <div className="nx-modal-section-title">
+                  {t('users.sectionAccess')}
+                  <span className="nx-modal-section-extra">{t('users.sectionAccessExtra')}</span>
+                </div>
+                <AccessFields {...access} />
+              </div>
+            ) },
+          ]}
+        />
         <div className="nx-modal-actions">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="primary" icon={<PlusOutlined />} loading={create.isPending} onClick={() => form.submit()}>
@@ -200,29 +209,38 @@ function EditUserModal({ user, onClose, ...access }: AccessFieldsProps & { user:
         }}
         onFinish={(values) => update.mutate(values)}
       >
-        <div className="nx-modal-section" style={{ marginTop: 14 }}>
-          <div className="nx-modal-section-title">{t('users.sectionBasic')}</div>
-          <div className="nx-modal-grid">
-            <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true, message: t('users.displayNameRequired') }]}>
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item label={t('users.accountStatus')} name="accountStatus" rules={[{ required: true }]}>
-              <Select
-                options={[
-                  { value: 'ACTIVE', label: t('users.statusActive') },
-                  { value: 'DISABLED', label: t('users.statusDisabled') },
-                ]}
-              />
-            </Form.Item>
-          </div>
-        </div>
-        <div className="nx-modal-section">
-          <div className="nx-modal-section-title">
-            {t('users.sectionAccess')}
-            <span className="nx-modal-section-extra">{t('users.sectionAccessExtra')}</span>
-          </div>
-          <AccessFields {...access} />
-        </div>
+        <Tabs
+          className="nx-subtabs"
+          style={{ marginTop: 14 }}
+          items={[
+            { key: 'basic', label: t('users.sectionBasic'), children: (
+              <div className="nx-modal-section" style={{ marginTop: 0 }}>
+                <div className="nx-modal-grid">
+                  <Form.Item label={t('users.column.displayName')} name="displayName" rules={[{ required: true, message: t('users.displayNameRequired') }]}>
+                    <Input maxLength={100} />
+                  </Form.Item>
+                  <Form.Item label={t('users.accountStatus')} name="accountStatus" rules={[{ required: true }]}>
+                    <Select
+                      options={[
+                        { value: 'ACTIVE', label: t('users.statusActive') },
+                        { value: 'DISABLED', label: t('users.statusDisabled') },
+                      ]}
+                    />
+                  </Form.Item>
+                </div>
+              </div>
+            ) },
+            { key: 'access', label: t('users.sectionAccess'), children: (
+              <div className="nx-modal-section" style={{ marginTop: 0 }}>
+                <div className="nx-modal-section-title">
+                  {t('users.sectionAccess')}
+                  <span className="nx-modal-section-extra">{t('users.sectionAccessExtra')}</span>
+                </div>
+                <AccessFields {...access} />
+              </div>
+            ) },
+          ]}
+        />
         <div className="nx-modal-actions">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="primary" loading={update.isPending} onClick={() => form.submit()}>
@@ -379,7 +397,7 @@ export function UsersTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="nx-page-toolbar">
         <Input.Search
           placeholder={t('users.search')}
           allowClear
@@ -389,7 +407,7 @@ export function UsersTab() {
             setKeyword(v.trim());
           }}
         />
-        <div style={{ flex: 1 }} />
+        <div className="nx-toolbar-spacer" />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           {t('users.new')}
         </Button>
@@ -401,6 +419,7 @@ export function UsersTab() {
         rowKey="id"
         loading={users.isLoading}
         dataSource={users.data?.items ?? []}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: page,
           pageSize: 20,

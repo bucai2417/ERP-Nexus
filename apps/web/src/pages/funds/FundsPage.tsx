@@ -458,7 +458,7 @@ export function FundsPage() {
       </div>
 
       <Card size="small">
-        <Tabs
+        <Tabs className="nx-subtabs"
           activeKey={tab}
           onChange={setTab}
           items={[

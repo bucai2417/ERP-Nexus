@@ -79,6 +79,10 @@ export const SURCHARGE_EXPENSE_CODE = '6403';
 export const SURCHARGE_SOURCE = 'TAX_SURCHARGE';
 export const INPUT_TAX_TRANSFER_CODE = '2221';
 export const INPUT_TAX_TRANSFER_SOURCE = 'INPUT_TAX_TRANSFER';
+export const PAYROLL_ACCRUAL_SOURCE = 'PAYROLL_ACCRUAL';
+export const PAYROLL_PAYMENT_SOURCE = 'PAYROLL_PAYMENT';
+export const PAYROLL_EXPENSE_CODE = '6602';
+export const TAX_PAYABLE_CODE = '2221';
 
 export async function ensureDefaultAccounts(tx: Database, tenantId: string, legalEntityId: string | null = null) {
   const bookId = legalEntityId ?? null;

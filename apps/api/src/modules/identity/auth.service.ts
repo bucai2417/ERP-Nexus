@@ -185,6 +185,7 @@ export class AuthService {
         legalEntityIds: books?.ids ?? [],
         roles: access.roles,
         permissions: access.permissions,
+        navEntries: access.navEntries,
         orgUnitId: access.orgUnitId ?? null,
         mustChangePassword: accepted.mustChangePassword,
         credentialVersion: access.credentialVersion,

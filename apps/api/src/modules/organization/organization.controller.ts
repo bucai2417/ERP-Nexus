@@ -9,7 +9,7 @@ import {
   orgUnitUpdateSchema,
 } from '@nexus/shared';
 import { parsePageQuery } from '../../common/pagination';
-import { RequirePermissions } from '../../common/permissions.decorator';
+import { RequireAnyPermissions, RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
 import type { AuthenticatedRequest } from '../identity/session.guard';
 import { OrganizationService } from './organization.service';
@@ -21,6 +21,7 @@ export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
 
   @Get('legal-entities')
+  @RequireAnyPermissions(PERMISSIONS.PLATFORM_ORG_VIEW, PERMISSIONS.IDENTITY_USER_MANAGE, PERMISSIONS.PLATFORM_LEGAL_ENTITY_MANAGE)
   listLegalEntities(@Req() req: AuthenticatedRequest) {
     const perms = req.session!.permissions;
     if (
@@ -59,6 +60,7 @@ export class OrganizationController {
   }
 
   @Get('units')
+  @RequireAnyPermissions(PERMISSIONS.PLATFORM_ORG_VIEW, PERMISSIONS.IDENTITY_USER_MANAGE)
   listUnits(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     const perms = req.session!.permissions;
     if (!perms.includes(PERMISSIONS.PLATFORM_ORG_VIEW) && !perms.includes(PERMISSIONS.IDENTITY_USER_MANAGE)) {

@@ -1,11 +1,12 @@
 import { useI18n } from '../../i18n';
 import {
-  EditOutlined, PlusOutlined, SafetyCertificateOutlined, SafetyOutlined, SearchOutlined,
+  DownOutlined, EditOutlined, PlusOutlined, RightOutlined, SafetyCertificateOutlined, SafetyOutlined, SearchOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Checkbox, Form, Input, Modal, Popconfirm, Result, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { PERMISSIONS, ROLE_DATA_SCOPES } from '@nexus/shared';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   ApiError,
   authApi,
@@ -60,13 +61,19 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
   const { message } = App.useApp();
   const { t } = useI18n();
   const qc = useQueryClient();
+  const isMobile = useIsMobile(768);
   const permissions = useQuery({ queryKey: ['identity', 'permissions'], queryFn: identityApi.permissions });
+  const roles = useQuery({ queryKey: ['roles'], queryFn: identityApi.roles });
   const rolePerms = useQuery({
     queryKey: ['identity', 'role-permissions', role.id],
     queryFn: () => identityApi.rolePermissions(role.id),
   });
   const [checked, setChecked] = useState<Set<string> | null>(null);
   const [keyword, setKeyword] = useState('');
+  const [onlySelected, setOnlySelected] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [copyRoleId, setCopyRoleId] = useState<string | undefined>(undefined);
+  const [copyLoading, setCopyLoading] = useState(false);
   useEffect(() => {
     if (rolePerms.data && checked === null) setChecked(new Set(rolePerms.data.permissionIds));
   }, [rolePerms.data, checked]);
@@ -97,7 +104,19 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
   }, [permissions.data]);
 
   const allIds = useMemo(() => (permissions.data ?? []).map((p) => p.id), [permissions.data]);
+  const initialSet = useMemo(() => new Set(rolePerms.data?.permissionIds ?? []), [rolePerms.data]);
   const checkedSet = checked ?? new Set<string>();
+  const addedCount = useMemo(() => {
+    let n = 0;
+    for (const id of checkedSet) if (!initialSet.has(id)) n += 1;
+    return n;
+  }, [checkedSet, initialSet]);
+  const removedCount = useMemo(() => {
+    let n = 0;
+    for (const id of initialSet) if (!checkedSet.has(id)) n += 1;
+    return n;
+  }, [checkedSet, initialSet]);
+  const dirty = addedCount > 0 || removedCount > 0;
   const toggle = (ids: string[], on: boolean) =>
     setChecked((prev) => {
       const next = new Set(prev ?? []);
@@ -107,11 +126,42 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
       }
       return next;
     });
+  const toggleCollapsed = (code: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  const copyFromRole = async (roleId: string) => {
+    if (!roleId) return;
+    setCopyLoading(true);
+    try {
+      const res = await identityApi.rolePermissions(roleId);
+      setChecked(new Set(res.permissionIds));
+      message.info(t('roles.copiedPerms', { n: res.permissionIds.length }));
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : t('roles.copyFailed'));
+    } finally {
+      setCopyLoading(false);
+      setCopyRoleId(undefined);
+    }
+  };
 
   const kw = keyword.trim().toLowerCase();
   const moduleLabel = (code: string) => (MODULE_CODES.has(code) ? t('roles.module.' + code) : code);
   const visibleGroups = groups
     .map(([code, items]) => {
+      if (onlySelected) {
+        const selected = items.filter((p) => checkedSet.has(p.id));
+        if (!kw) return [code, selected] as const;
+        const labelHit = moduleLabel(code).toLowerCase().includes(kw);
+        return [code, labelHit ? selected : selected.filter(
+          (p) =>
+            p.permissionName.toLowerCase().includes(kw) ||
+            p.permissionCode.toLowerCase().includes(kw),
+        )] as const;
+      }
       if (!kw) return [code, items] as const;
       const labelHit = moduleLabel(code).toLowerCase().includes(kw);
       const filtered = labelHit
@@ -124,12 +174,14 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
       return [code, filtered] as const;
     })
     .filter(([, items]) => items.length > 0);
+  const otherRoles = (roles.data ?? []).filter((item) => item.id !== role.id);
 
   return (
     <Modal
       open
       title={t('roles.permTitle', { name: role.roleName, code: role.roleCode })}
-      width={820}
+      width={isMobile ? '100%' : 820}
+      style={isMobile ? { top: 8, maxWidth: 'calc(100vw - 16px)' } : undefined}
       footer={null}
       onCancel={onClose}
       destroyOnHidden
@@ -147,11 +199,17 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
             <div className="nx-modal-lead-body">
               <div className="nx-modal-lead-title">
                 {t('roles.permSelected', { selected: checkedSet.size, total: allIds.length })}
+                {dirty && (
+                  <span className="nx-perm-diff">
+                    {addedCount > 0 && <Tag bordered={false} color="green" style={{ margin: 0 }}>+{addedCount}</Tag>}
+                    {removedCount > 0 && <Tag bordered={false} color="red" style={{ margin: 0 }}>-{removedCount}</Tag>}
+                  </span>
+                )}
               </div>
               {t('roles.leadPerm')}
             </div>
           </div>
-          <div className="nx-modal-toolbar">
+          <div className="nx-modal-toolbar nx-perm-toolbar">
             <Input
               allowClear
               prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
@@ -159,6 +217,22 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
             />
+            <Select
+              size="small"
+              allowClear
+              style={{ width: isMobile ? '100%' : 210 }}
+              placeholder={t('roles.copyFromPlaceholder')}
+              value={copyRoleId}
+              loading={copyLoading}
+              options={otherRoles.map((item) => ({ value: item.id, label: item.roleName }))}
+              onChange={(value) => {
+                setCopyRoleId(value);
+                if (value) void copyFromRole(value);
+              }}
+            />
+            <Checkbox checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)}>
+              {t('roles.onlySelected')}
+            </Checkbox>
             <div style={{ flex: 1 }} />
             <Button size="small" onClick={() => setChecked(new Set(allIds))} disabled={checked === null}>
               {t('roles.selectAll')}
@@ -169,16 +243,26 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
           </div>
           <div className="nx-perm-groups">
             {visibleGroups.length === 0 ? (
-              <div className="nx-perm-empty">{t('roles.noMatch')}</div>
+              <div className="nx-perm-empty">{onlySelected ? t('roles.noSelected') : t('roles.noMatch')}</div>
             ) : (
               visibleGroups.map(([moduleCode, items]) => {
                 const ids = items.map((p) => p.id);
                 const selectedCount = ids.filter((id) => checkedSet.has(id)).length;
                 const allChecked = selectedCount === ids.length && ids.length > 0;
                 const someChecked = selectedCount > 0 && !allChecked;
+                const isCollapsed = collapsed.has(moduleCode);
                 return (
-                  <div key={moduleCode} className={`nx-perm-group${allChecked ? ' is-full' : ''}`}>
+                  <div key={moduleCode} className={`nx-perm-group${allChecked ? ' is-full' : ''}${isCollapsed ? ' is-collapsed' : ''}`}>
                     <div className="nx-perm-group-head">
+                      <button
+                        type="button"
+                        className="nx-perm-group-toggle"
+                        aria-expanded={!isCollapsed}
+                        aria-label={isCollapsed ? t('roles.expandGroup') : t('roles.collapseGroup')}
+                        onClick={() => toggleCollapsed(moduleCode)}
+                      >
+                        {isCollapsed ? <RightOutlined /> : <DownOutlined />}
+                      </button>
                       <Checkbox
                         checked={allChecked}
                         indeterminate={someChecked}
@@ -190,18 +274,20 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
                         {moduleCode} · {selectedCount}/{ids.length}
                       </span>
                     </div>
-                    <div className="nx-perm-items">
-                      {items.map((p) => (
-                        <Checkbox
-                          key={p.id}
-                          checked={checkedSet.has(p.id)}
-                          onChange={(e) => toggle([p.id], e.target.checked)}
-                        >
-                          {p.permissionName}
-                          <span className="nx-perm-item-code">{p.permissionCode}</span>
-                        </Checkbox>
-                      ))}
-                    </div>
+                    {!isCollapsed && (
+                      <div className="nx-perm-items">
+                        {items.map((p) => (
+                          <Checkbox
+                            key={p.id}
+                            checked={checkedSet.has(p.id)}
+                            onChange={(e) => toggle([p.id], e.target.checked)}
+                          >
+                            {p.permissionName}
+                            <span className="nx-perm-item-code">{p.permissionCode}</span>
+                          </Checkbox>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -213,7 +299,7 @@ function RolePermissionModal({ role, onClose }: { role: RoleItem; onClose: () =>
               type="primary"
               icon={<SafetyCertificateOutlined />}
               loading={save.isPending}
-              disabled={checked === null}
+              disabled={checked === null || !dirty}
               onClick={() => save.mutate()}
             >
               {t('roles.savePerms')}
@@ -343,6 +429,13 @@ export function RolesTab() {
   const [configuring, setConfiguring] = useState<RoleItem | null>(null);
   const [editing, setEditing] = useState<RoleItem | null>(null);
   const [creating, setCreating] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const filteredRoles = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return (roles.data ?? []).filter((r) => !kw
+      || r.roleName.toLowerCase().includes(kw)
+      || r.roleCode.toLowerCase().includes(kw));
+  }, [roles.data, keyword]);
 
   const remove = useMutation({
     mutationFn: (id: string) => identityApi.deleteRole(id),
@@ -355,7 +448,15 @@ export function RolesTab() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+      <div className="nx-page-toolbar" style={{ justifyContent: 'space-between' }}>
+        <Input
+          allowClear
+          prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+          placeholder={t('roles.searchRoles')}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          style={{ width: 260, maxWidth: '100%' }}
+        />
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
             {t('roles.new')}
@@ -367,8 +468,10 @@ export function RolesTab() {
         size="small"
         rowKey="id"
         loading={roles.isLoading}
-        dataSource={roles.data ?? []}
+        dataSource={filteredRoles}
+        locale={{ emptyText: keyword.trim() ? t('roles.noRolesMatch') : undefined }}
         pagination={false}
+        scroll={{ x: 'max-content' }}
         columns={[
           { title: t('roles.column.code'), dataIndex: 'roleCode', width: 160 },
           { title: t('roles.column.name'), dataIndex: 'roleName' },
@@ -384,7 +487,15 @@ export function RolesTab() {
             width: 90,
             render: (v: boolean) => (v ? <Tag color="blue">{t('masterdata.yes')}</Tag> : <Tag>{t('masterdata.no')}</Tag>),
           },
-          { title: t('roles.column.permissionCount'), dataIndex: 'permissionCount', width: 80, align: 'right', className: 'num' },
+          {
+            title: t('roles.column.permissionCount'),
+            dataIndex: 'permissionCount',
+            width: 80,
+            align: 'right',
+            render: (v: number, r: RoleItem) => (canManage && !r.isSystem
+              ? <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setConfiguring(r)}>{v}</Button>
+              : <span className="num">{v}</span>),
+          },
           { title: t('roles.column.userCount'), dataIndex: 'userCount', width: 80, align: 'right', className: 'num' },
           ...(canManage
             ? [

@@ -62,6 +62,7 @@ const PERMISSION_DEFS: { code: string; name: string; module: string }[] = [
   { code: PERMISSIONS.FINANCE_CONSOLIDATION_VIEW, name: '合并报表查看', module: 'finance' },
   { code: PERMISSIONS.FINANCE_CONSOLIDATION_MANAGE, name: '合并抵销管理', module: 'finance' },
   { code: PERMISSIONS.SYSTEM_AUDIT_VIEW, name: '审计日志查询', module: 'audit' },
+  { code: PERMISSIONS.AI_KNOWLEDGE_USE, name: '使用知识库', module: 'ai' },
   { code: PERMISSIONS.AI_ASSISTANT_USE, name: '使用智能助手', module: 'ai' },
   { code: PERMISSIONS.AI_PROPOSAL_CONFIRM, name: '确认智能助手草稿', module: 'ai' },
   { code: PERMISSIONS.AI_CONFIG_MANAGE, name: 'AI 助手配置管理', module: 'ai' },

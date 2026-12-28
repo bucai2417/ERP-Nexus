@@ -304,7 +304,7 @@ export function ExpensePage() {
         </Space>
       </div>
       <Card size="small" className="nx-table">
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <div className="nx-page-toolbar">
           <Input.Search placeholder={t('expense.search')} allowClear style={{ width: 280 }} onSearch={(v) => { setPage(1); setKeyword(v.trim()); }} />
           <Select
             allowClear

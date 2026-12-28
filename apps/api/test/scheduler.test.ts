@@ -37,7 +37,7 @@ describe('作业调度中心：内置任务、到期执行、手动触发与库�
     await scheduler.ensureJobs();
     await scheduler.ensureJobs(); // 幂等
     const jobs = await scheduler.listJobs();
-    expect(jobs.items.map((j) => j.jobCode).sort()).toEqual(['AUTO_REPLENISH', 'DAILY_BRIEFING', 'INVENTORY_CHECK', 'REPORT_SUBSCRIPTION', 'WORKFLOW_ESCALATION']);
+    expect(jobs.items.map((j) => j.jobCode).sort()).toEqual(['AI_KB_CONNECTOR_SYNC', 'AI_KB_SYNC', 'AUTO_REPLENISH', 'DAILY_BRIEFING', 'INVENTORY_CHECK', 'REPORT_SUBSCRIPTION', 'WORKFLOW_ESCALATION']);
 
     await scheduler.tick();
     const escalation = jobs.items.find((j) => j.jobCode === 'WORKFLOW_ESCALATION')!;

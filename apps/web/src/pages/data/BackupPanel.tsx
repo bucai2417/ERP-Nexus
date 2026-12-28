@@ -53,7 +53,7 @@ export function BackupPanel() {
         style={{ marginBottom: 12 }}
         message={t('backup.hint')}
       />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <div className="nx-page-toolbar">
         <Input
           placeholder={t('backup.notePlaceholder')}
           value={note}

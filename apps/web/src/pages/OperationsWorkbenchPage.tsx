@@ -547,7 +547,7 @@ export function OperationsWorkbenchPage() {
         <Button icon={<ReloadOutlined />} onClick={() => void invalidate()}>{t('ow.refresh')}</Button>
       </div>
       <Card size="small" className="nx-table">
-        <Tabs
+        <Tabs className="nx-subtabs"
           activeKey={tabItems.some((i) => i.key === searchParams.get('tab')) ? searchParams.get('tab')! : tabItems[0].key}
           onChange={(key) => setSearchParams({ tab: key })}
           items={tabItems}

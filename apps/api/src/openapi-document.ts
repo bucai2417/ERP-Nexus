@@ -3,26 +3,33 @@ import { Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { describeContracts } from './openapi-contracts';
 import { AGENT_TOOL_META, type AgentToolMeta } from './common/agent-tool.decorator';
-import { REQUIRED_PERMISSIONS } from './common/permissions.decorator';
+import { REQUIRED_ANY_PERMISSIONS, REQUIRED_PERMISSIONS } from './common/permissions.decorator';
 
 export function attachAgentMetadata(app: NestFastifyApplication, document: ReturnType<typeof describeContracts>) {
   const reflector = app.get(Reflector);
-  const byOperationId = new Map<string, { permissions: string[]; agent?: AgentToolMeta }>();
-  const container = (app as unknown as { container: { getModules(): Map<string, { controllers: Map<string, { instance?: object }> }> } }).container;
+  const byOperationId = new Map<string, { permissions: string[]; anyPermissions: string[]; agent?: AgentToolMeta }>();
+  const container = (app as unknown as { container: { getModules(): Map<string, { controllers: Map<string, { instance?: object; metatype?: unknown }> }> } }).container;
   for (const module of container.getModules().values()) {
     for (const wrapper of module.controllers.values()) {
       const instance = wrapper.instance as object | undefined;
       if (!instance || typeof instance !== 'object') continue;
+      const classTarget = (wrapper.metatype ?? instance.constructor) as Function;
       let proto = Object.getPrototypeOf(instance);
       while (proto && proto !== Object.prototype) {
         for (const name of Object.getOwnPropertyNames(proto)) {
           if (name === 'constructor') continue;
           const method = (instance as Record<string, unknown>)[name];
           if (typeof method !== 'function') continue;
-          const meta = reflector.get<AgentToolMeta>(AGENT_TOOL_META, method);
-          const permissions = reflector.get<string[]>(REQUIRED_PERMISSIONS, method);
-          if (!meta && !permissions) continue;
-          byOperationId.set(`${instance.constructor.name}_${method.name}`, { permissions: permissions ?? [], agent: meta });
+          const scope: Function[] = [method, classTarget];
+          const meta = reflector.getAllAndOverride<AgentToolMeta>(AGENT_TOOL_META, scope);
+          const permissions = reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, scope);
+          const anyPermissions = reflector.getAllAndOverride<string[]>(REQUIRED_ANY_PERMISSIONS, scope);
+          if (!meta && !permissions && !anyPermissions) continue;
+          byOperationId.set(`${instance.constructor.name}_${method.name}`, {
+            permissions: permissions ?? [],
+            anyPermissions: anyPermissions ?? [],
+            agent: meta,
+          });
         }
         proto = Object.getPrototypeOf(proto);
       }
@@ -35,6 +42,7 @@ export function attachAgentMetadata(app: NestFastifyApplication, document: Retur
       if (!found) continue;
       op['x-nexus-agent'] = {
         requiredPermissions: found.permissions,
+        ...(found.anyPermissions.length ? { requiredAnyPermissions: found.anyPermissions } : {}),
         ...(found.agent ?? {}),
       };
     }

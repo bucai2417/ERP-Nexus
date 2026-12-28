@@ -427,7 +427,7 @@ export function FinancePage() {
       )}
 
       <Card size="small" className="nx-table">
-        <Tabs
+        <Tabs className="nx-subtabs"
           activeKey={activeTab}
           onChange={(v) => {
             setSearchParams((prev) => {
