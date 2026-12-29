@@ -4,11 +4,12 @@ import { AutomationModule } from '../automation/automation.module';
 import { InsightsModule } from '../insights/insights.module';
 import { SubscriptionModule } from '../subscriptions/subscription.module';
 import { WorkflowModule } from '../workflow/workflow.module';
+import { PlatformModule } from '../platform/platform.module';
 import { SchedulerController } from './scheduler.controller';
 import { SchedulerService } from './scheduler.service';
 
 @Module({
-  imports: [WorkflowModule, SubscriptionModule, AutomationModule, InsightsModule, AgentModule],
+  imports: [WorkflowModule, SubscriptionModule, AutomationModule, InsightsModule, AgentModule, PlatformModule],
   controllers: [SchedulerController],
   providers: [SchedulerService],
 })

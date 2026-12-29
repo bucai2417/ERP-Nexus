@@ -31,6 +31,7 @@ register('get system/metrics', z.object({
   }),
 }));
 register('post auth/login', ok, shared.loginSchema);
+register('get auth/demo-hint', z.object({ loginName: str, password: str }).nullable());
 register('post auth/change-password', ok, shared.changePasswordSchema);
 register('post auth/logout', ok);
 register('get auth/me', z.object({ user: shared.sessionUserSchema }));
@@ -303,6 +304,31 @@ register('get ai/tools', z.object({
     needsConfirm: z.boolean(), enabled: z.boolean(), requireConfirm: z.boolean(),
   })),
 }));
+const externalConfigView = z.object({
+  enabled: z.boolean(), toolNames: str.array(), requireConfirmForAll: z.boolean(),
+  rateLimitPerMinute: num, mcpEndpoint: str, protocolVersion: str,
+  blockedTools: z.array(z.object({ name: str, reason: str })),
+  legalEntityId: nullable, legalEntityIds: str.array(), grantablePermissions: str.array(),
+  availableTools: z.array(z.object({
+    name: str, title: str, risk: z.enum(['safe','write','danger']), tags: str.array(),
+    requiredPermissions: str.array(), requireConfirm: z.boolean(),
+  })),
+  exposedTools: str.array(),
+});
+const selfTokenView = z.object({
+  id, name: str, tokenPrefix: str, scopes: nullable, legalEntityId: nullable, expiresAt: stamp.nullable(), neverExpires: z.boolean(),
+  revokedAt: stamp.nullable(), lastUsedAt: stamp.nullable(), createdAt: stamp,
+});
+register('get ai/external-access', externalConfigView);
+register('patch ai/external-access', externalConfigView, shared.aiExternalAccessSchema);
+register('get ai/external-access/tokens', z.array(selfTokenView));
+register('post ai/external-access/tokens', selfTokenView.extend({ token: str }), shared.aiSelfApiTokenSchema);
+register('post ai/external-access/tokens/{id}/revoke', z.object({ id, revokedAt: stamp }));
+register('get ai/mcp', z.object({
+  protocolVersion: str, capabilities: z.record(z.unknown()), serverInfo: z.record(z.unknown()),
+  transport: str, auth: str, endpoint: str,
+}));
+register('post ai/mcp', z.object({ jsonrpc: str, id: nullable, result: z.record(z.unknown()).optional(), error: z.record(z.unknown()).optional() }));
 register('post ai/stream', z.object({
   event: str, data: z.record(str, z.unknown()),
 }), shared.agentQuestionSchema);
@@ -638,6 +664,41 @@ register('post ai/chat/compare', z.object({
   })),
 }), shared.aiCompareSchema);
 register('post ai/chat/ask', z.union([chatTurn, chatSuspended]), chatRequestInput);
+
+const aiScheduledTaskOut = z.object({
+  id, tenantId: id, createdBy: id, name: str, question: str, scheduleType: str,
+  scheduleConfig: shared.aiTaskScheduleConfigSchema, nextRunAt: stamp,
+  lastRunAt: stamp.nullable(), status: str, consecutiveFailures: num, conversationId: nullable,
+  ragMode: nullable, outputStyle: nullable, kbIds: z.array(str).nullable(), notifyUserId: nullable,
+  notifyOnSuccess: z.boolean(), notifyOnFailure: z.boolean(), createTodoOnSuccess: z.boolean().optional(),
+  emitEventOnSuccess: z.boolean().optional(), timeoutSeconds: num, maxRuns: num.nullable(),
+  runCount: num, lastError: nullable, createdAt: stamp, updatedAt: stamp, creatorName: nullable.optional(),
+});
+const aiScheduledTaskRunOut = z.object({
+  id, tenantId: id, taskId: id, triggerType: str, status: str, startedAt: stamp, finishedAt: stamp.nullable(),
+  durationMs: num.nullable(), answerSummary: nullable, error: nullable, tokens: num.nullable(),
+  conversationId: nullable, turnId: nullable,
+});
+register('get ai/scheduled-tasks', z.object({ items: z.array(aiScheduledTaskOut) }));
+register('get ai/scheduled-tasks/templates', z.object({ items: z.array(z.record(str, z.unknown())) }));
+register('post ai/scheduled-tasks/templates/apply', aiScheduledTaskOut, shared.aiWorkflowTemplateApplySchema);
+register('post ai/scheduled-tasks/batch', z.object({ affected: num }), shared.aiScheduledTaskBatchSchema);
+register('post ai/scheduled-tasks/command', z.record(str, z.unknown()), shared.aiScheduledTaskCommandSchema);
+register('post ai/scheduled-tasks/todos', z.object({ ok: z.boolean(), title: str }), shared.aiScheduledTaskTodoSchema);
+register('post ai/scheduled-tasks', aiScheduledTaskOut, shared.aiScheduledTaskCreateSchema);
+register('post ai/scheduled-tasks/from-chat', aiScheduledTaskOut, shared.aiScheduledTaskFromChatSchema);
+register('get ai/scheduled-tasks/schedule/preview', z.object({ items: z.array(str) }), undefined, ['scheduleConfig']);
+register('get ai/scheduled-tasks/{id}', aiScheduledTaskOut);
+register('patch ai/scheduled-tasks/{id}', aiScheduledTaskOut, shared.aiScheduledTaskUpdateSchema);
+register('delete ai/scheduled-tasks/{id}', z.object({ ok: z.boolean() }));
+register('post ai/scheduled-tasks/{id}/run', z.object({
+  taskId: id, status: str, nextStatus: str, nextRunAt: str, answerSummary: nullable, error: nullable,
+}));
+register('post ai/scheduled-tasks/{id}/clone', aiScheduledTaskOut, shared.aiScheduledTaskCloneSchema);
+register('get ai/scheduled-tasks/{id}/runs', z.object({
+  items: z.array(aiScheduledTaskRunOut),
+  stats: z.object({ SUCCESS: num, FAILED: num, TIMEOUT: num, DENIED: num, totalTokens: num }),
+}), undefined, ['status', 'triggerType', 'limit']);
 register('post ai/chat/stream', z.object({ event: str, data: z.record(str, z.unknown()) }), chatRequestInput);
 register('get ai/chat/runs/active', z.object({
   items: z.array(z.object({ runId: id, conversationId: id.nullable(), startedAt: str, question: str })),
@@ -727,8 +788,11 @@ register('get ai/audit', z.object({
     tokens: num, costMicros: num,
   }),
   byTool: z.array(z.object({
-    toolName: str, source: str, calls: num, failures: num, failureRate: z.number(),
+    toolName: str, source: str, channels: str.array(), calls: num, failures: num, failureRate: z.number(),
     confirmRequests: num, avgDurationMs: num,
+  })),
+  byChannel: z.array(z.object({
+    channel: z.enum(['web', 'schedule', 'mcp']), calls: num, failures: num, failureRate: z.number(),
   })),
   byUser: z.array(z.object({
     userId: id, loginName: str, displayName: str, requests: num, failures: num, failureRate: z.number(),
@@ -736,7 +800,7 @@ register('get ai/audit', z.object({
     tokens: num, usageRequests: num,
   })),
   recentFailures: z.array(z.object({
-    id, toolName: str, source: str, status: str, durationMs: num, userId: id,
+    id, toolName: str, source: str, channel: str, apiTokenId: nullable, status: str, durationMs: num, userId: id,
     loginName: str, displayName: str, argsPreview: str, resultSummary: str, createdAt: stamp,
   })),
 }), undefined, ['days']);
@@ -1206,6 +1270,7 @@ const attachmentOut = z.object({
 });
 register('get attachments', z.object({ items: attachmentOut.array() }), undefined, ['entityType', 'entityId']);
 register('post attachments', attachmentOut.omit({ uploadedByName: true }), shared.attachmentCreateSchema);
+register('post attachments/multipart', attachmentOut.omit({ uploadedByName: true }));
 register('get attachments/{id}/download', z.string());
 
 const jobOut = z.object({
@@ -1290,7 +1355,8 @@ register('post integrations/{provider}/test', z.object({ ok: z.boolean(), messag
 
 const automationRuleOut = z.object({
   id, tenantId: id, name: str, triggerType: str, conditions: z.record(z.unknown()).nullable(),
-  actionType: str, enabled: z.boolean(), runCount: num, lastRunAt: stamp.nullable(), createdBy: nullable,
+  actionType: str, actionConfig: z.record(str, z.unknown()).nullable().optional(),
+  enabled: z.boolean(), runCount: num, lastRunAt: stamp.nullable(), createdBy: nullable,
   createdAt: stamp, updatedAt: stamp,
 });
 register('get automation/rules', z.object({ items: automationRuleOut.array() }));
@@ -1298,9 +1364,18 @@ register('post automation/rules', automationRuleOut, shared.automationRuleCreate
 register('patch automation/rules/{id}', automationRuleOut, shared.automationRuleUpdateSchema);
 const automationRunOut = z.object({
   id, tenantId: id, ruleId: nullable, ruleName: str, kind: str, triggerType: nullable, entityType: nullable,
-  entityId: nullable, entityNo: nullable, actionType: str, status: str, message: nullable, createdAt: stamp,
+  entityId: nullable, entityNo: nullable, actionType: str, status: str, message: nullable,
+  retryCount: num.optional(), attemptNo: num.optional(), eventPayload: z.record(str, z.unknown()).nullable().optional(), createdAt: stamp,
 });
-register('get automation/runs', page(automationRunOut), undefined, ['page', 'size', 'kind']);
+register('post automation/rules/dry-run', z.object({
+  entityNo: nullable, amount: str,
+  items: z.array(z.object({ ruleId: id, ruleName: str, actionType: str, matched: z.boolean(), reason: str })),
+}), shared.automationRuleDryRunSchema);
+register('get automation/runs', page(automationRunOut).extend({
+  stats: z.object({ SUCCESS: num, FAILED: num, SKIPPED: num }),
+}), undefined, ['page', 'size', 'kind', 'status', 'ruleId', 'entityNo']);
+register('post automation/runs/retry', z.object({ retried: num, succeeded: num, failed: num }), shared.automationRetrySchema);
+register('get automation/dead-letters', z.object({ items: z.array(z.record(str, z.unknown())) }), undefined, ['status']);
 const reorderPolicyOut = z.object({
   id, tenantId: id, warehouseId: id, warehouseName: nullable.optional(), materialId: id, materialCode: nullable.optional(),
   materialName: nullable.optional(), uomCode: nullable.optional(), supplierId: id, supplierName: nullable.optional(),
@@ -1420,7 +1495,7 @@ export function describeContracts(document: OpenAPIObject) {
       const key = `${verb} ${path.replace('/api/v1/', '')}`;
       const match = api[key];
       if (!match) throw new Error(`接口尚未登记契约：${key}`);
-      op.security = key === 'get health' || key === 'post auth/login' || key.startsWith('get auth/sso/')
+      op.security = key === 'get health' || key === 'post auth/login' || key === 'get auth/demo-hint' || key.startsWith('get auth/sso/')
         || key === 'post auth/sso/saml/acs' || path.startsWith('/api/v1/portal/{token}') ? [] : [{ nx_sid: [] }];
       op.parameters = [...(op.parameters ?? []).filter(p => 'in' in p && p.in === 'header')];
       if (verb !== 'get') op.parameters.push({

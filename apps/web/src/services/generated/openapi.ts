@@ -208,6 +208,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/demo-hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuthController_demoHint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -3152,6 +3168,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/scheduled-tasks/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AiScheduledTaskController_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/templates/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_applyTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_todoFromRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/schedule/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AiScheduledTaskController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AiScheduledTaskController_list"];
+        put?: never;
+        post: operations["AiScheduledTaskController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/from-chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_createFromChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AiScheduledTaskController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["AiScheduledTaskController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["AiScheduledTaskController_update"];
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_runNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AiScheduledTaskController_clone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/scheduled-tasks/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AiScheduledTaskController_listRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/external-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExternalAgentController_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ExternalAgentController_updateConfig"];
+        trace?: never;
+    };
+    "/api/v1/ai/external-access/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExternalAgentController_tokens"];
+        put?: never;
+        post: operations["ExternalAgentController_createToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/external-access/tokens/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExternalAgentController_revokeToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExternalAgentController_mcpInfo"];
+        put?: never;
+        post: operations["ExternalAgentController_mcp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/summary": {
         parameters: {
             query?: never;
@@ -4672,6 +4944,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attachments/multipart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AttachmentController_uploadMultipart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments/{id}/download": {
         parameters: {
             query?: never;
@@ -4848,6 +5136,22 @@ export interface paths {
         patch: operations["AutomationController_updateRule"];
         trace?: never;
     };
+    "/api/v1/automation/rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutomationController_dryRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/automation/runs": {
         parameters: {
             query?: never;
@@ -4856,6 +5160,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["AutomationController_listRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/runs/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutomationController_retryRuns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/automation/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AutomationController_listDeadLetters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7147,6 +7483,41 @@ export interface operations {
                             }[];
                         };
                     };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AuthController_demoHint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        loginName: string;
+                        password: string;
+                    } | null;
                 };
             };
             /** @description 请求失败 */
@@ -21451,11 +21822,19 @@ export interface operations {
                         byTool: {
                             toolName: string;
                             source: string;
+                            channels: string[];
                             calls: number;
                             failures: number;
                             failureRate: number;
                             confirmRequests: number;
                             avgDurationMs: number;
+                        }[];
+                        byChannel: {
+                            /** @enum {string} */
+                            channel: "web" | "schedule" | "mcp";
+                            calls: number;
+                            failures: number;
+                            failureRate: number;
                         }[];
                         byUser: {
                             /** Format: uuid */
@@ -21477,6 +21856,8 @@ export interface operations {
                             id: string;
                             toolName: string;
                             source: string;
+                            channel: string;
+                            apiTokenId: string | null;
                             status: string;
                             durationMs: number;
                             /** Format: uuid */
@@ -21488,6 +21869,1424 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                         }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_applyTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    templateId: "DAILY_SALES_BRIEFING" | "LOW_STOCK_REPLENISH" | "ORDER_TO_INVOICE" | "EXCEPTION_RISK_REVIEW";
+                    name?: string;
+                    scheduleConfig?: {
+                        /** @enum {string} */
+                        kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                        intervalSeconds?: number;
+                        timeOfDay?: string;
+                        daysOfWeek?: number[];
+                        dayOfMonth?: number;
+                        /** Format: date-time */
+                        runAt?: string;
+                        timeZoneOffsetMinutes?: number;
+                    };
+                    /** Format: uuid */
+                    notifyUserId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_batch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    action: "PAUSE" | "RESUME" | "DELETE";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        affected: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_command: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_todoFromRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    runId: string;
+                    title?: string;
+                    content?: string;
+                    /** Format: uuid */
+                    userId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        title: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_preview: {
+        parameters: {
+            query?: {
+                scheduleConfig?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: string[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                            /** Format: uuid */
+                            createdBy: string;
+                            name: string;
+                            question: string;
+                            scheduleType: string;
+                            scheduleConfig: {
+                                /** @enum {string} */
+                                kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                                intervalSeconds?: number;
+                                timeOfDay?: string;
+                                daysOfWeek?: number[];
+                                dayOfMonth?: number;
+                                /** Format: date-time */
+                                runAt?: string;
+                                timeZoneOffsetMinutes?: number;
+                            };
+                            /** Format: date-time */
+                            nextRunAt: string;
+                            /** Format: date-time */
+                            lastRunAt: string | null;
+                            status: string;
+                            consecutiveFailures: number;
+                            conversationId: string | null;
+                            ragMode: string | null;
+                            outputStyle: string | null;
+                            kbIds: string[] | null;
+                            notifyUserId: string | null;
+                            notifyOnSuccess: boolean;
+                            notifyOnFailure: boolean;
+                            createTodoOnSuccess?: boolean;
+                            emitEventOnSuccess?: boolean;
+                            timeoutSeconds: number;
+                            maxRuns: number | null;
+                            runCount: number;
+                            lastError: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            creatorName?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    question: string;
+                    scheduleConfig: {
+                        /** @enum {string} */
+                        kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                        intervalSeconds?: number;
+                        timeOfDay?: string;
+                        daysOfWeek?: number[];
+                        dayOfMonth?: number;
+                        /** Format: date-time */
+                        runAt?: string;
+                        timeZoneOffsetMinutes?: number;
+                    };
+                    /** Format: uuid */
+                    conversationId?: string | null;
+                    /** @enum {string|null} */
+                    ragMode?: "off" | "auto" | "force" | null;
+                    /** @enum {string|null} */
+                    outputStyle?: "concise" | "standard" | "detailed" | null;
+                    kbIds?: string[] | null;
+                    /** Format: uuid */
+                    notifyUserId?: string | null;
+                    notifyOnSuccess?: boolean;
+                    notifyOnFailure?: boolean;
+                    timeoutSeconds?: number;
+                    maxRuns?: number | null;
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    status?: "ACTIVE" | "PAUSED";
+                    createTodoOnSuccess?: boolean;
+                    emitEventOnSuccess?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_createFromChat: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    question: string;
+                    scheduleConfig: {
+                        /** @enum {string} */
+                        kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                        intervalSeconds?: number;
+                        timeOfDay?: string;
+                        daysOfWeek?: number[];
+                        dayOfMonth?: number;
+                        /** Format: date-time */
+                        runAt?: string;
+                        timeZoneOffsetMinutes?: number;
+                    };
+                    /** Format: uuid */
+                    conversationId?: string | null;
+                    /** @enum {string|null} */
+                    ragMode?: "off" | "auto" | "force" | null;
+                    /** @enum {string|null} */
+                    outputStyle?: "concise" | "standard" | "detailed" | null;
+                    kbIds?: string[] | null;
+                    /** Format: uuid */
+                    notifyUserId?: string | null;
+                    notifyOnSuccess?: boolean;
+                    notifyOnFailure?: boolean;
+                    timeoutSeconds?: number;
+                    maxRuns?: number | null;
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    status?: "ACTIVE" | "PAUSED";
+                    createTodoOnSuccess?: boolean;
+                    emitEventOnSuccess?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_remove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    question?: string;
+                    scheduleConfig?: {
+                        /** @enum {string} */
+                        kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                        intervalSeconds?: number;
+                        timeOfDay?: string;
+                        daysOfWeek?: number[];
+                        dayOfMonth?: number;
+                        /** Format: date-time */
+                        runAt?: string;
+                        timeZoneOffsetMinutes?: number;
+                    };
+                    /** @enum {string} */
+                    status?: "ACTIVE" | "PAUSED";
+                    /** Format: uuid */
+                    conversationId?: string | null;
+                    /** @enum {string|null} */
+                    ragMode?: "off" | "auto" | "force" | null;
+                    /** @enum {string|null} */
+                    outputStyle?: "concise" | "standard" | "detailed" | null;
+                    kbIds?: string[] | null;
+                    /** Format: uuid */
+                    notifyUserId?: string | null;
+                    notifyOnSuccess?: boolean;
+                    notifyOnFailure?: boolean;
+                    timeoutSeconds?: number;
+                    maxRuns?: number | null;
+                    createTodoOnSuccess?: boolean;
+                    emitEventOnSuccess?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_runNow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        taskId: string;
+                        status: string;
+                        nextStatus: string;
+                        nextRunAt: string;
+                        answerSummary: string | null;
+                        error: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_clone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        /** Format: uuid */
+                        createdBy: string;
+                        name: string;
+                        question: string;
+                        scheduleType: string;
+                        scheduleConfig: {
+                            /** @enum {string} */
+                            kind: "INTERVAL" | "DAILY" | "WEEKLY" | "MONTHLY" | "ONE_TIME";
+                            intervalSeconds?: number;
+                            timeOfDay?: string;
+                            daysOfWeek?: number[];
+                            dayOfMonth?: number;
+                            /** Format: date-time */
+                            runAt?: string;
+                            timeZoneOffsetMinutes?: number;
+                        };
+                        /** Format: date-time */
+                        nextRunAt: string;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        status: string;
+                        consecutiveFailures: number;
+                        conversationId: string | null;
+                        ragMode: string | null;
+                        outputStyle: string | null;
+                        kbIds: string[] | null;
+                        notifyUserId: string | null;
+                        notifyOnSuccess: boolean;
+                        notifyOnFailure: boolean;
+                        createTodoOnSuccess?: boolean;
+                        emitEventOnSuccess?: boolean;
+                        timeoutSeconds: number;
+                        maxRuns: number | null;
+                        runCount: number;
+                        lastError: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        creatorName?: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AiScheduledTaskController_listRuns: {
+        parameters: {
+            query?: {
+                status?: string;
+                triggerType?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                            /** Format: uuid */
+                            taskId: string;
+                            triggerType: string;
+                            status: string;
+                            /** Format: date-time */
+                            startedAt: string;
+                            /** Format: date-time */
+                            finishedAt: string | null;
+                            durationMs: number | null;
+                            answerSummary: string | null;
+                            error: string | null;
+                            tokens: number | null;
+                            conversationId: string | null;
+                            turnId: string | null;
+                        }[];
+                        stats: {
+                            SUCCESS: number;
+                            FAILED: number;
+                            TIMEOUT: number;
+                            DENIED: number;
+                            totalTokens: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        toolNames: string[];
+                        requireConfirmForAll: boolean;
+                        rateLimitPerMinute: number;
+                        mcpEndpoint: string;
+                        protocolVersion: string;
+                        blockedTools: {
+                            name: string;
+                            reason: string;
+                        }[];
+                        legalEntityId: string | null;
+                        legalEntityIds: string[];
+                        grantablePermissions: string[];
+                        availableTools: {
+                            name: string;
+                            title: string;
+                            /** @enum {string} */
+                            risk: "safe" | "write" | "danger";
+                            tags: string[];
+                            requiredPermissions: string[];
+                            requireConfirm: boolean;
+                        }[];
+                        exposedTools: string[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_updateConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    toolNames?: string[];
+                    requireConfirmForAll?: boolean;
+                    rateLimitPerMinute?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        toolNames: string[];
+                        requireConfirmForAll: boolean;
+                        rateLimitPerMinute: number;
+                        mcpEndpoint: string;
+                        protocolVersion: string;
+                        blockedTools: {
+                            name: string;
+                            reason: string;
+                        }[];
+                        legalEntityId: string | null;
+                        legalEntityIds: string[];
+                        grantablePermissions: string[];
+                        availableTools: {
+                            name: string;
+                            title: string;
+                            /** @enum {string} */
+                            risk: "safe" | "write" | "danger";
+                            tags: string[];
+                            requiredPermissions: string[];
+                            requireConfirm: boolean;
+                        }[];
+                        exposedTools: string[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_tokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        tokenPrefix: string;
+                        scopes: string | null;
+                        legalEntityId: string | null;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        neverExpires: boolean;
+                        /** Format: date-time */
+                        revokedAt: string | null;
+                        /** Format: date-time */
+                        lastUsedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    }[];
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_createToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    scopes?: string[] | null;
+                    expiresAt?: 0 | string | number | ("null" | null);
+                    /** Format: uuid */
+                    legalEntityId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        tokenPrefix: string;
+                        scopes: string | null;
+                        legalEntityId: string | null;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        neverExpires: boolean;
+                        /** Format: date-time */
+                        revokedAt: string | null;
+                        /** Format: date-time */
+                        lastUsedAt: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        token: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_revokeToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        revokedAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_mcpInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        protocolVersion: string;
+                        capabilities: {
+                            [key: string]: unknown;
+                        };
+                        serverInfo: {
+                            [key: string]: unknown;
+                        };
+                        transport: string;
+                        auth: string;
+                        endpoint: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    ExternalAgentController_mcp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jsonrpc: string;
+                        id: string | null;
+                        result?: {
+                            [key: string]: unknown;
+                        };
+                        error?: {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -28502,6 +30301,53 @@ export interface operations {
             };
         };
     };
+    AttachmentController_uploadMultipart: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        entityType: string;
+                        /** Format: uuid */
+                        entityId: string;
+                        fileName: string;
+                        mimeType: string;
+                        size: number;
+                        uploadedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     AttachmentController_download: {
         parameters: {
             query?: never;
@@ -29077,6 +30923,9 @@ export interface operations {
                                 [key: string]: unknown;
                             } | null;
                             actionType: string;
+                            actionConfig?: {
+                                [key: string]: unknown;
+                            } | null;
                             enabled: boolean;
                             runCount: number;
                             /** Format: date-time */
@@ -29119,12 +30968,32 @@ export interface operations {
                 "application/json": {
                     name: string;
                     /** @enum {string} */
-                    triggerType: "SALES_ORDER_APPROVED" | "PURCHASE_ORDER_APPROVED" | "SALES_ORDER_COMPLETED" | "PURCHASE_ORDER_COMPLETED" | "INVOICE_ISSUED" | "PAYMENT_REGISTERED";
+                    triggerType: "SALES_ORDER_APPROVED" | "PURCHASE_ORDER_APPROVED" | "SALES_ORDER_COMPLETED" | "PURCHASE_ORDER_COMPLETED" | "INVOICE_ISSUED" | "PAYMENT_REGISTERED" | "AI_TASK_SUCCEEDED";
                     /** @enum {string} */
-                    actionType: "NOTIFY" | "AUTO_INVOICE";
+                    actionType: "NOTIFY" | "AUTO_INVOICE" | "CREATE_DRAFT_PO" | "CREATE_DRAFT_DELIVERY" | "CREATE_TODO";
                     conditions?: {
                         minAmount?: (unknown | string) | "";
                         maxAmount?: (unknown | string) | "";
+                        partyId?: (unknown | string) | "";
+                        warehouseId?: (unknown | string) | "";
+                        materialId?: (unknown | string) | "";
+                        status?: (unknown | string) | "";
+                        orgUnitId?: (unknown | string) | "";
+                        initiatorId?: (unknown | string) | "";
+                    };
+                    actionConfig?: {
+                        /** Format: uuid */
+                        roleId?: string | null;
+                        /** Format: uuid */
+                        orgUnitId?: string | null;
+                        /** Format: uuid */
+                        userId?: string | null;
+                        title?: string | null;
+                        content?: string | null;
+                        /** Format: uuid */
+                        supplierId?: string | null;
+                        /** Format: uuid */
+                        warehouseId?: string | null;
                     };
                     enabled?: boolean;
                 };
@@ -29148,6 +31017,9 @@ export interface operations {
                             [key: string]: unknown;
                         } | null;
                         actionType: string;
+                        actionConfig?: {
+                            [key: string]: unknown;
+                        } | null;
                         enabled: boolean;
                         runCount: number;
                         /** Format: date-time */
@@ -29233,9 +31105,29 @@ export interface operations {
                     conditions?: {
                         minAmount?: (unknown | string) | "";
                         maxAmount?: (unknown | string) | "";
+                        partyId?: (unknown | string) | "";
+                        warehouseId?: (unknown | string) | "";
+                        materialId?: (unknown | string) | "";
+                        status?: (unknown | string) | "";
+                        orgUnitId?: (unknown | string) | "";
+                        initiatorId?: (unknown | string) | "";
                     };
                     /** @enum {string} */
-                    actionType?: "NOTIFY" | "AUTO_INVOICE";
+                    actionType?: "NOTIFY" | "AUTO_INVOICE" | "CREATE_DRAFT_PO" | "CREATE_DRAFT_DELIVERY" | "CREATE_TODO";
+                    actionConfig?: {
+                        /** Format: uuid */
+                        roleId?: string | null;
+                        /** Format: uuid */
+                        orgUnitId?: string | null;
+                        /** Format: uuid */
+                        userId?: string | null;
+                        title?: string | null;
+                        content?: string | null;
+                        /** Format: uuid */
+                        supplierId?: string | null;
+                        /** Format: uuid */
+                        warehouseId?: string | null;
+                    };
                     enabled?: boolean;
                 };
             };
@@ -29258,6 +31150,9 @@ export interface operations {
                             [key: string]: unknown;
                         } | null;
                         actionType: string;
+                        actionConfig?: {
+                            [key: string]: unknown;
+                        } | null;
                         enabled: boolean;
                         runCount: number;
                         /** Format: date-time */
@@ -29284,12 +31179,70 @@ export interface operations {
             };
         };
     };
+    AutomationController_dryRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    triggerType: "SALES_ORDER_APPROVED" | "PURCHASE_ORDER_APPROVED" | "SALES_ORDER_COMPLETED" | "PURCHASE_ORDER_COMPLETED" | "INVOICE_ISSUED" | "PAYMENT_REGISTERED" | "AI_TASK_SUCCEEDED";
+                    /** Format: uuid */
+                    entityId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entityNo: string | null;
+                        amount: string;
+                        items: {
+                            /** Format: uuid */
+                            ruleId: string;
+                            ruleName: string;
+                            actionType: string;
+                            matched: boolean;
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     AutomationController_listRuns: {
         parameters: {
             query?: {
                 page?: number;
                 size?: number;
                 kind?: string;
+                status?: string;
+                ruleId?: string;
+                entityNo?: string;
             };
             header?: never;
             path?: never;
@@ -29319,12 +31272,105 @@ export interface operations {
                             actionType: string;
                             status: string;
                             message: string | null;
+                            retryCount?: number;
+                            attemptNo?: number;
+                            eventPayload?: {
+                                [key: string]: unknown;
+                            } | null;
                             /** Format: date-time */
                             createdAt: string;
                         }[];
                         page: number;
                         size: number;
                         total: number;
+                        stats: {
+                            SUCCESS: number;
+                            FAILED: number;
+                            SKIPPED: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AutomationController_retryRuns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    runIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        retried: number;
+                        succeeded: number;
+                        failed: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AutomationController_listDeadLetters: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
                     };
                 };
             };

@@ -7,6 +7,7 @@ import { sessionStore } from '../../common/session-store';
 import { parseOrThrow } from '../../common/zod';
 import { sessionTtlSeconds } from '../../config';
 import { sessionCookieOptions } from '../../common/session-cookie';
+import { DEFAULT_ADMIN_PASSWORD } from '../../common/default-admin';
 import { t } from '../../common/i18n';
 import type { AuthenticatedRequest } from './session.guard';
 import { AuthService } from './auth.service';
@@ -15,6 +16,13 @@ import { AuthService } from './auth.service';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Get('demo-hint')
+  demoHint(): { loginName: string; password: string } | null {
+    if (process.env.NODE_ENV === 'production') return null;
+    return { loginName: 'admin', password: DEFAULT_ADMIN_PASSWORD };
+  }
 
   @Public()
   @Post('login')
@@ -32,11 +40,13 @@ export class AuthController {
         fieldErrors: parsed.error.flatten().fieldErrors,
       });
     }
+    const oldSid = req.cookies?.[SESSION_COOKIE];
     const { sid } = await this.authService.login(
       parsed.data.loginName,
       parsed.data.password,
       parsed.data.totp || undefined,
     );
+    if (oldSid) await sessionStore.del(oldSid);
     reply.setCookie(SESSION_COOKIE, sid, {
       ...sessionCookieOptions,
       maxAge: sessionTtlSeconds,

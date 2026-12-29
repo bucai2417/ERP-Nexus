@@ -117,10 +117,10 @@ export function discoverOpenApiTools(
         }
         query.size = Math.min(Number(query.size ?? maxRows), maxRows);
         if (!ctx.transport) throw new Error('工具传输通道未配置');
-        const response = await ctx.transport.get(endpoint, query, {
-          cookie: ctx.cookie ?? '',
-          'x-nexus-locale': ctx.locale ?? 'zh-CN',
-        });
+        const headers: Record<string, string> = { 'x-nexus-locale': ctx.locale ?? 'zh-CN' };
+        if (ctx.bearerToken) headers.authorization = `Bearer ${ctx.bearerToken}`;
+        else headers.cookie = ctx.cookie ?? '';
+        const response = await ctx.transport.get(endpoint, query, headers);
         if (response.status === 401 || response.status === 403) throw new Error(`查询接口拒绝访问（HTTP ${response.status}）`);
         if (response.status >= 400) throw new Error(`查询接口返回 HTTP ${response.status}`);
         const trimmed = Array.isArray((response.body as { items?: unknown })?.items)

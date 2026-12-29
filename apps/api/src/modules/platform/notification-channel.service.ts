@@ -5,7 +5,31 @@ import type { NotificationChannelUpsertInput } from '@nexus/shared';
 import type { Database } from '../../db/client';
 import { notificationChannel, notificationDispatch, tenant } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
+import { isSafeWebhookUrl } from './outbox.service';
 import { AuditService } from './audit.service';
+
+const CHANNEL_HOSTS: Record<string, { hosts: string[]; queryKeys: string[] }> = {
+  WECOM: { hosts: ['qyapi.weixin.qq.com'], queryKeys: ['key'] },
+  DINGTALK: { hosts: ['oapi.dingtalk.com'], queryKeys: ['access_token', 'timestamp', 'sign'] },
+};
+
+function isSafeChannelUrl(channelType: string, raw: string): boolean {
+  if (channelType === 'GENERIC') return isSafeWebhookUrl(raw);
+  const policy = CHANNEL_HOSTS[channelType];
+  if (!policy) return false;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return false;
+    if (url.username || url.password || url.hash) return false;
+    if (!policy.hosts.includes(url.hostname.toLowerCase())) return false;
+    for (const key of url.searchParams.keys()) {
+      if (!policy.queryKeys.includes(key)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 import { DATABASE } from './database.token';
 import { t } from '../../common/i18n';
 
@@ -47,6 +71,9 @@ export class NotificationChannelService {
   }
 
   async upsertChannel(tenantId: string, actorId: string, input: NotificationChannelUpsertInput, meta: ChannelRequestMeta) {
+    if (!isSafeChannelUrl(input.channelType, input.webhookUrl)) {
+      throw new BadRequestException({ code: 'VALIDATION_FAILED', message: t('err.outbox.unsafeUrl') });
+    }
     return withTenant(this.database, tenantId, async (tx) => {
       const [existing] = await tx.select().from(notificationChannel).where(eq(notificationChannel.tenantId, tenantId)).limit(1);
       const secret = input.secret === undefined ? (existing?.secret ?? null) : input.secret || null;
@@ -78,6 +105,7 @@ export class NotificationChannelService {
   }
 
   private async deliver(channel: ChannelRow, input: { title: string; content?: string | null; link?: string | null }) {
+    if (!isSafeChannelUrl(channel.channelType, channel.webhookUrl)) throw new Error('Webhook 地址不安全');
     const text = [input.title, input.content, input.link].filter(Boolean).join('\n');
     let url = channel.webhookUrl;
     let body: unknown;
@@ -93,11 +121,14 @@ export class NotificationChannelService {
       );
       url += `${url.includes('?') ? '&' : '?'}timestamp=${timestamp}&sign=${sign}`;
     }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (channel.secret) headers['x-nexus-signature'] = `sha256=${createHmac('sha256', channel.secret).update(JSON.stringify(body)).digest('hex')}`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
+      redirect: 'error',
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const textBody = await res.text();

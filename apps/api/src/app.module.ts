@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { PermissionsGuard } from './common/permissions.guard';
 import { AgentModule } from './modules/ai/agent.module';
+import { ExternalAgentModule } from './modules/ai/mcp/external-agent.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { AttachmentModule } from './modules/attachments/attachment.module';
 import { AutomationModule } from './modules/automation/automation.module';
@@ -49,6 +50,7 @@ import { WorkflowModule } from './modules/workflow/workflow.module';
     PurchaseModule,
     InventoryModule,
     AgentModule,
+    ExternalAgentModule,
     FinanceModule,
     FulfillmentModule,
     ExpenseModule,

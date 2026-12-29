@@ -1699,7 +1699,8 @@ export class RagKnowledgeService {
       for (const fp of fingerprints) {
         const queryVector = queryVectors.get(fp);
         if (!queryVector?.length || queryVector.length > PGVECTOR_DIM) continue;
-        const scores = await this.scoped(actor, async tx => this.vector.similarity(tx, actor.tenantId, fp, queryVector, 400));
+        const fpSpaceIds = [...spaceMap.values()].filter((s) => expectedFp.get(s.id) === fp).map((s) => s.id);
+        const scores = await this.scoped(actor, async tx => this.vector.similarity(tx, actor.tenantId, fp, queryVector, 400, fpSpaceIds.length === 1 ? fpSpaceIds[0] : undefined));
         for (const [chunkId, score] of scores) pgScores.set(chunkId, score);
       }
     }

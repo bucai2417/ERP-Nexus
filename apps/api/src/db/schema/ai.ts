@@ -262,7 +262,22 @@ export const aiToolCall = pgTable('ai_tool_call', {
   result: jsonb('result'),
   status: varchar('status', { length: 24 }).notNull(),
   durationMs: integer('duration_ms').notNull().default(0),
-}, t => [index('idx_ai_tool_call_owner').on(t.tenantId, t.userId, t.createdAt)]);
+  channel: varchar('channel', { length: 16 }).notNull().default('web'),
+  apiTokenId: uuid('api_token_id'),
+}, t => [
+  index('idx_ai_tool_call_owner').on(t.tenantId, t.userId, t.createdAt),
+  index('idx_ai_tool_call_channel').on(t.tenantId, t.channel, t.createdAt),
+]);
+
+export const aiExternalAccess = pgTable('ai_external_access', {
+  ...owner(),
+  enabled: boolean('enabled').notNull().default(false),
+  toolNames: jsonb('tool_names').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  requireConfirmForAll: boolean('require_confirm_for_all').notNull().default(false),
+  rateLimitPerMinute: integer('rate_limit_per_minute').notNull().default(30),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [uniqueIndex('uk_ai_external_access_actor').on(t.tenantId, t.userId)]);
 
 export const aiKnowledgeDoc = pgTable('ai_knowledge_doc', {
   ...owner(),

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { LocalStorageProvider, resolveKey } from '../../../common/file-storage';
 
 /** 知识库原始文件目录：优先 NEXUS_KB_FILE_DIR，其次附件目录下的 kb 子目录。 */
 export function kbFileDir(): string {
@@ -9,26 +10,19 @@ export function kbFileDir(): string {
   return path.join(uploadRoot, 'kb');
 }
 
-function resolveKey(key: string): string {
-  const root = kbFileDir();
-  const target = path.resolve(root, key);
-  if (target !== root && !target.startsWith(root + path.sep)) {
-    throw new Error('非法的文件存储路径');
-  }
-  return target;
+function resolveKeyOrThrow(key: string): string {
+  return resolveKey(kbFileDir(), key);
 }
 
 export function saveKbFile(tenantId: string, buffer: Buffer): string {
   const key = `${tenantId}/${randomUUID()}`;
-  const target = resolveKey(key);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, buffer, { mode: 0o600 });
+  new LocalStorageProvider(kbFileDir()).writeAtomic(key, buffer);
   return key;
 }
 
 export function readKbFile(key: string): Buffer | null {
   try {
-    const target = resolveKey(key);
+    const target = resolveKeyOrThrow(key);
     if (!fs.existsSync(target)) return null;
     return fs.readFileSync(target);
   } catch {
@@ -39,7 +33,6 @@ export function readKbFile(key: string): Buffer | null {
 export function deleteKbFile(key: string | null | undefined): void {
   if (!key) return;
   try {
-    const target = resolveKey(key);
-    if (fs.existsSync(target)) fs.unlinkSync(target);
+    new LocalStorageProvider(kbFileDir()).remove(key);
   } catch { /* 删除失败不阻断业务 */ }
 }

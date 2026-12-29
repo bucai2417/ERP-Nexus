@@ -4,8 +4,8 @@ import {
   DislikeFilled, DislikeOutlined, DownloadOutlined, EditOutlined, ExportOutlined, FileImageOutlined, FileOutlined,
   FilePdfOutlined, FileTextOutlined, FolderOutlined, LikeFilled, LikeOutlined, LinkOutlined, LoadingOutlined, MenuOutlined,
   MessageOutlined, PaperClipOutlined, PlusOutlined, PushpinFilled, PushpinOutlined, ReloadOutlined,
-  RobotOutlined, SafetyCertificateOutlined, SearchOutlined, SendOutlined, SettingOutlined, ShareAltOutlined, StopOutlined,
-  SwapOutlined, ThunderboltOutlined, ToolOutlined, UndoOutlined, VideoCameraOutlined, WarningOutlined,
+  RobotOutlined, SafetyCertificateOutlined, SearchOutlined, SendOutlined, SettingOutlined, ShareAltOutlined, ApiOutlined, StopOutlined,
+  SwapOutlined, ThunderboltOutlined, ScheduleOutlined, ToolOutlined, UndoOutlined, VideoCameraOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -15,11 +15,12 @@ import {
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
 import {
-  aiApi, authApi, chatApi, ApiError, modelApi, ragApi,
+  aiApi, aiScheduledTaskApi, authApi, chatApi, ApiError, identityApi, modelApi, ragApi,
   type AgentPendingConfirm, type AiPromptLibraryItem, type ChatActiveRun, type ChatAttachment, type ChatAttachmentKind,
   type ChatCitation, type ChatConversation, type ChatFeedback, type ChatOutputStyle, type ChatRagMode, type ChatRequest,
-  type ChatToolSource, type ChatTraceEntry, type ChatTurn,
+  type ChatToolSource, type ChatTraceEntry, type ChatTurn, type AiTaskScheduleConfig,
 } from '../../services/api';
+import { AiScheduleFields, inferScheduleFromText, scheduleConfigFromForm, scheduleFormValues } from '../automation/AiScheduleFields';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { DocDetailDrawer } from '../knowledge/DocDetailDrawer';
 import { AnswerMarkdown } from './AnswerMarkdown';
@@ -28,6 +29,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { PromptLibraryDrawer } from './PromptLibraryDrawer';
 import { ShareModal } from './ShareModal';
 import { ToolSourceDrawer } from './ToolSourceDrawer';
+import { ExternalAgentAccessDrawer } from '../../components/ExternalAgentAccessDrawer';
 
 const { Title, Text } = Typography;
 
@@ -319,6 +321,9 @@ const SLASH_COMMANDS = [
   { cmd: 'tools', labelKey: 'ai.chat.cmd.tools' },
   { cmd: 'usage', labelKey: 'ai.chat.cmd.usage' },
   { cmd: 'title', labelKey: 'ai.chat.cmd.title' },
+  { cmd: 'schedule', labelKey: 'ai.chat.cmd.schedule' },
+  { cmd: 'taskcmd', labelKey: 'ai.chat.cmd.taskcmd' },
+  { cmd: 'template', labelKey: 'ai.chat.cmd.template' },
 ];
 
 const MODE_META: Record<string, { key: string; color: string }> = {
@@ -713,6 +718,8 @@ export function AiCenter() {
   const allowed = permissions.includes(PERMISSIONS.AI_ASSISTANT_USE);
   const canConfirm = permissions.includes(PERMISSIONS.AI_PROPOSAL_CONFIRM);
   const modelUseAllowed = permissions.includes(PERMISSIONS.AI_MODEL_USE);
+  const canManageTasks = permissions.includes(PERMISSIONS.AUTOMATION_MANAGE)
+    || permissions.includes(PERMISSIONS.SYSTEM_JOB_MANAGE);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draftKey, setDraftKey] = useState(() => `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
@@ -722,6 +729,7 @@ export function AiCenter() {
   const [input, setInput] = useState('');
   const [settings, setSettings] = useState<ChatSettings>(DEFAULT_SETTINGS);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [extAgentOpen, setExtAgentOpen] = useState(false);
   const [editing, setEditing] = useState<{ turnId: string; question: string } | null>(null);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [uploadingCount, setUploadingCount] = useState(0);
@@ -736,6 +744,11 @@ export function AiCenter() {
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [schedulePreviewConfig, setSchedulePreviewConfig] = useState<AiTaskScheduleConfig | null>(null);
+  const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
+  const [scheduleForm] = Form.useForm();
+  const scheduleKind = Form.useWatch('kind', scheduleForm) ?? 'DAILY';
   const [compareOpen, setCompareOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -762,6 +775,17 @@ export function AiCenter() {
   const spacesQuery = useQuery({ queryKey: ['ai', 'rag', 'spaces'], queryFn: ragApi.spaces, enabled: allowed });
   const toolsQuery = useQuery({ queryKey: ['ai', 'tools'], queryFn: aiApi.tools, enabled: allowed });
   const usageQuery = useQuery({ queryKey: ['ai', 'usage', 1], queryFn: () => aiApi.usage(1), enabled: allowed });
+  const schedulePreview = useQuery({
+    queryKey: ['ai', 'scheduled-tasks', 'schedule-preview', JSON.stringify(schedulePreviewConfig)],
+    queryFn: () => aiScheduledTaskApi.previewSchedule(schedulePreviewConfig!),
+    enabled: scheduleOpen && Boolean(schedulePreviewConfig),
+    retry: false,
+  });
+  const scheduleUsers = useQuery({
+    queryKey: ['identity', 'users', 'task-notify'],
+    queryFn: () => identityApi.users({ page: 1, size: 100 }),
+    enabled: scheduleOpen && canManageTasks,
+  });
   const convsQuery = useQuery({
     queryKey: ['ai', 'chat', 'conversations', archivedView ? 'archived' : 'active', keyword.trim()],
     queryFn: () => chatApi.conversations({ keyword: keyword.trim() || undefined, archived: archivedView, page: 1, size: 100 }),
@@ -1770,6 +1794,60 @@ export function AiCenter() {
     }
   };
 
+  const openScheduleModal = (seedQuestion = '') => {
+    const question = seedQuestion || input.trim() || t('ai.chat.scheduleDefaultQuestion');
+    const guessed = inferScheduleFromText(question);
+    scheduleForm.setFieldsValue({
+      ...scheduleFormValues(guessed),
+      name: question.slice(0, 40),
+      question,
+      status: 'ACTIVE',
+      conversationId: activeId,
+      ragMode: settings.ragMode,
+      outputStyle: settings.outputStyle,
+      kbIds: settings.kbIds,
+      notifyOnSuccess: false,
+      notifyOnFailure: true,
+      notifyUserId: null,
+      timeoutSeconds: 120,
+      maxRuns: null,
+    });
+    setSchedulePreviewConfig(guessed);
+    setScheduleOpen(true);
+  };
+
+  const submitSchedule = async (values: Record<string, unknown>) => {
+    setScheduleSubmitting(true);
+    try {
+      await aiScheduledTaskApi.createFromChat({
+        name: String(values.name),
+        question: String(values.question),
+        scheduleConfig: scheduleConfigFromForm(values as Parameters<typeof scheduleConfigFromForm>[0]),
+        conversationId: (values.conversationId as string | null) || null,
+        ragMode: (values.ragMode as 'off' | 'auto' | 'force' | null) ?? null,
+        outputStyle: (values.outputStyle as 'concise' | 'standard' | 'detailed' | null) ?? null,
+        kbIds: (values.kbIds as string[] | null) ?? null,
+        notifyUserId: canManageTasks ? ((values.notifyUserId as string | null) || null) : null,
+        notifyOnSuccess: Boolean(values.notifyOnSuccess),
+        notifyOnFailure: Boolean(values.notifyOnFailure),
+        timeoutSeconds: Number(values.timeoutSeconds ?? 120),
+        maxRuns: canManageTasks && values.maxRuns ? Number(values.maxRuns) : null,
+        status: (values.status as 'ACTIVE' | 'PAUSED' | undefined) ?? 'ACTIVE',
+      });
+      setScheduleOpen(false);
+      message.success(t('ai.chat.scheduleCreated'));
+      setInput('');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['ai', 'scheduled-tasks'] }),
+        qc.invalidateQueries({ queryKey: ['automation'] }),
+      ]);
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : t('ai.requestFailed'));
+    } finally {
+      setScheduleSubmitting(false);
+    }
+  };
+
   const runSlash = async (cmd: string, arg = '') => {
     if (cmd === 'new') { startNew(); return; }
     if (cmd === 'help') { setHelpOpen(true); return; }
@@ -1777,6 +1855,29 @@ export function AiCenter() {
     if (cmd === 'top') { scrollMessages('top'); return; }
     if (cmd === 'bottom') { scrollMessages('bottom'); return; }
     if (cmd === 'tools') { setInput('/'); return; }
+    if (cmd === 'schedule') { openScheduleModal(arg.trim()); return; }
+    if (cmd === 'taskcmd' || cmd === 'template') {
+      const text = arg.trim();
+      if (!text) { message.info(t('auto.aiTask.commandTip')); return; }
+      try {
+        const res = await aiScheduledTaskApi.command(text, false);
+        const intent = String(res.intent ?? 'UNKNOWN');
+        modal.confirm({
+          title: t('auto.aiTask.commandTitle'),
+          content: `${t('auto.aiTask.commandPreview', { intent })} · ${String(res.targetTaskName ?? '')} ${String(res.timeOfDay ?? '')} · ${String(res.note ?? '')}`,
+          okText: t('common.confirm'),
+          cancelText: t('common.cancel'),
+          onOk: async () => {
+            await aiScheduledTaskApi.command(text, true);
+            message.success(t('auto.aiTask.commandExecuted'));
+            await qc.invalidateQueries({ queryKey: ['automation'] });
+          },
+        });
+      } catch (err) {
+        message.error(err instanceof ApiError ? err.message : t('ai.requestFailed'));
+      }
+      return;
+    }
     if (cmd === 'context') {
       if (context) {
         message.info(t('ai.chat.contextTip', {
@@ -2538,7 +2639,20 @@ export function AiCenter() {
                 {t('ai.chat.retrievalButton', { mode: t(`ai.chat.ragMode.${settings.ragMode}`) })}
               </Button>
             </Tooltip>
-
+            {allowed && (
+              <Tooltip title={canManageTasks ? t('ai.chat.scheduleTipManage') : t('ai.chat.scheduleTip')}>
+                <Button size="small" icon={<ScheduleOutlined />} onClick={() => openScheduleModal()}>
+                  {t('ai.chat.cmd.schedule')}
+                </Button>
+              </Tooltip>
+            )}
+            {allowed && (
+              <Tooltip title={t('extAgent.title')}>
+                <Button size="small" icon={<ApiOutlined />} onClick={() => setExtAgentOpen(true)}>
+                  {t('ai.chat.extAgent')}
+                </Button>
+              </Tooltip>
+            )}
           </div>
           <input
             ref={fileInputRef}
@@ -2663,6 +2777,111 @@ export function AiCenter() {
             </div>
           ))}
         </div>
+      </Modal>
+
+      <Modal
+        open={scheduleOpen}
+        title={t('ai.chat.scheduleTitle')}
+        okText={t('common.create')}
+        cancelText={t('common.cancel')}
+        confirmLoading={scheduleSubmitting}
+        onCancel={() => setScheduleOpen(false)}
+        onOk={() => { void scheduleForm.submit(); }}
+        width={620}
+        destroyOnHidden
+      >
+        <Alert type="info" showIcon style={{ marginBottom: 14, fontSize: 12.5 }} message={t('ai.chat.scheduleDesc')} />
+        <Form
+          form={scheduleForm}
+          layout="vertical"
+          onValuesChange={(_, all) => {
+            try { setSchedulePreviewConfig(scheduleConfigFromForm(all)); } catch { setSchedulePreviewConfig(null); }
+          }}
+          onFinish={(values) => { void submitSchedule(values); }}
+        >
+          <Form.Item label={t('auto.aiTask.name')} name="name" rules={[{ required: true, max: 100 }]}>
+            <Input maxLength={100} />
+          </Form.Item>
+          <Form.Item label={t('auto.aiTask.question')} name="question" rules={[{ required: true, max: 2000 }]}>
+            <Input.TextArea rows={3} maxLength={2000} />
+          </Form.Item>
+          <AiScheduleFields t={t} kind={scheduleKind} />
+          <div style={{ marginTop: -4, marginBottom: 14, fontSize: 12, color: '#64748B' }}>
+            <div>{t('auto.aiTask.nextRuns')}</div>
+            {schedulePreview.isError || !schedulePreviewConfig ? (
+              <span style={{ color: '#DC2626' }}>{t('auto.aiTask.invalidSchedule')}</span>
+            ) : (
+              (schedulePreview.data?.items ?? []).map((iso) => (
+                <div key={iso} className="num">{new Date(iso).toLocaleString('zh-CN', { hour12: false })}</div>
+              ))
+            )}
+          </div>
+          <Space size={12} wrap style={{ marginBottom: 14 }}>
+            <Form.Item label={t('auto.aiTask.ragMode')} name="ragMode" style={{ marginBottom: 0 }}>
+              <Select
+                style={{ width: 120 }}
+                options={[
+                  { value: 'auto', label: t('ai.chat.ragMode.auto') },
+                  { value: 'force', label: t('ai.chat.ragMode.force') },
+                  { value: 'off', label: t('ai.chat.ragMode.off') },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label={t('auto.aiTask.outputStyle')} name="outputStyle" style={{ marginBottom: 0 }}>
+              <Select
+                style={{ width: 120 }}
+                options={[
+                  { value: 'concise', label: t('ai.chat.style.concise') },
+                  { value: 'standard', label: t('ai.chat.style.standard') },
+                  { value: 'detailed', label: t('ai.chat.style.detailed') },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label={t('auto.aiTask.timeoutSeconds')} name="timeoutSeconds" style={{ marginBottom: 0 }}>
+              <InputNumber min={10} max={canManageTasks ? 600 : 180} style={{ width: 100 }} />
+            </Form.Item>
+            {canManageTasks && (
+              <Form.Item label={t('auto.aiTask.maxRuns')} name="maxRuns" style={{ marginBottom: 0 }}>
+                <InputNumber min={1} max={1000} style={{ width: 100 }} />
+              </Form.Item>
+            )}
+          </Space>
+          <Form.Item label={t('auto.aiTask.status')} name="status">
+            <Select
+              style={{ width: 120 }}
+              options={[
+                { value: 'ACTIVE', label: t('auto.aiTask.statusActive') },
+                { value: 'PAUSED', label: t('auto.aiTask.statusPaused') },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label={t('auto.aiTask.kbIds')} name="kbIds">
+            <Select
+              mode="multiple"
+              allowClear
+              placeholder={t('ai.chat.kbAll')}
+              options={spaces.map(s => ({ value: s.id, label: s.name }))}
+            />
+          </Form.Item>
+          <Space size={16} wrap>
+            <Form.Item label={t('auto.aiTask.notifyOnSuccess')} name="notifyOnSuccess" valuePropName="checked" style={{ marginBottom: 0 }}>
+              <Switch size="small" />
+            </Form.Item>
+            <Form.Item label={t('auto.aiTask.notifyOnFailure')} name="notifyOnFailure" valuePropName="checked" style={{ marginBottom: 0 }}>
+              <Switch size="small" />
+            </Form.Item>
+            {canManageTasks && (
+              <Form.Item label={t('auto.aiTask.notifyUserId')} name="notifyUserId" style={{ marginBottom: 0 }}>
+                <Select
+                  allowClear
+                  style={{ width: 180 }}
+                  placeholder={t('auto.aiTask.notifySelf')}
+                  options={(scheduleUsers.data?.items ?? []).map(u => ({ value: u.id, label: u.displayName || u.loginName }))}
+                />
+              </Form.Item>
+            )}
+          </Space>
+        </Form>
       </Modal>
 
       <Modal
@@ -2959,6 +3178,8 @@ export function AiCenter() {
         focusId={toolSourceView?.focusId ?? null}
         onClose={() => setToolSourceView(null)}
       />
+
+      <ExternalAgentAccessDrawer open={extAgentOpen} onClose={() => setExtAgentOpen(false)} />
     </div>
   );
 }

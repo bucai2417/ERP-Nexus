@@ -1989,6 +1989,74 @@
         }
       }
     },
+    "/api/v1/auth/demo-hint": {
+      "get": {
+        "operationId": "AuthController_demoHint",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "loginName": {
+                      "type": "string"
+                    },
+                    "password": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "loginName",
+                    "password"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -45219,6 +45287,12 @@
                           "source": {
                             "type": "string"
                           },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "calls": {
                             "type": "integer"
                           },
@@ -45238,11 +45312,44 @@
                         "required": [
                           "toolName",
                           "source",
+                          "channels",
                           "calls",
                           "failures",
                           "failureRate",
                           "confirmRequests",
                           "avgDurationMs"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "byChannel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string",
+                            "enum": [
+                              "web",
+                              "schedule",
+                              "mcp"
+                            ]
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "failures": {
+                            "type": "integer"
+                          },
+                          "failureRate": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "calls",
+                          "failures",
+                          "failureRate"
                         ],
                         "additionalProperties": false
                       }
@@ -45322,6 +45429,13 @@
                           "source": {
                             "type": "string"
                           },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "apiTokenId": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "status": {
                             "type": "string"
                           },
@@ -45353,6 +45467,8 @@
                           "id",
                           "toolName",
                           "source",
+                          "channel",
+                          "apiTokenId",
                           "status",
                           "durationMs",
                           "userId",
@@ -45371,6 +45487,7 @@
                     "from",
                     "totals",
                     "byTool",
+                    "byChannel",
                     "byUser",
                     "recentFailures"
                   ],
@@ -45423,6 +45540,4272 @@
         "x-nexus-agent": {
           "requiredPermissions": [
             "ai:config:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/templates": {
+      "get": {
+        "operationId": "AiScheduledTaskController_templates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/templates/apply": {
+      "post": {
+        "operationId": "AiScheduledTaskController_applyTemplate",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "templateId": {
+                    "type": "string",
+                    "enum": [
+                      "DAILY_SALES_BRIEFING",
+                      "LOW_STOCK_REPLENISH",
+                      "ORDER_TO_INVOICE",
+                      "EXCEPTION_RISK_REVIEW"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "scheduleConfig": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "INTERVAL",
+                          "DAILY",
+                          "WEEKLY",
+                          "MONTHLY",
+                          "ONE_TIME"
+                        ]
+                      },
+                      "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 2592000
+                      },
+                      "timeOfDay": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "daysOfWeek": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "maxItems": 7
+                      },
+                      "dayOfMonth": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "runAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZoneOffsetMinutes": {
+                        "type": "integer",
+                        "minimum": -720,
+                        "maximum": 840
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "notifyUserId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "templateId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/batch": {
+      "post": {
+        "operationId": "AiScheduledTaskController_batch",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "affected": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "affected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "PAUSE",
+                      "RESUME",
+                      "DELETE"
+                    ]
+                  }
+                },
+                "required": [
+                  "ids",
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/command": {
+      "post": {
+        "operationId": "AiScheduledTaskController_command",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/todos": {
+      "post": {
+        "operationId": "AiScheduledTaskController_todoFromRun",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "content": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "runId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/schedule/preview": {
+      "get": {
+        "operationId": "AiScheduledTaskController_preview",
+        "parameters": [
+          {
+            "name": "scheduleConfig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks": {
+      "get": {
+        "operationId": "AiScheduledTaskController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "scheduleType": {
+                            "type": "string"
+                          },
+                          "scheduleConfig": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "INTERVAL",
+                                  "DAILY",
+                                  "WEEKLY",
+                                  "MONTHLY",
+                                  "ONE_TIME"
+                                ]
+                              },
+                              "intervalSeconds": {
+                                "type": "integer",
+                                "minimum": 60,
+                                "maximum": 2592000
+                              },
+                              "timeOfDay": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "daysOfWeek": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 7
+                                },
+                                "maxItems": 7
+                              },
+                              "dayOfMonth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 31
+                              },
+                              "runAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "timeZoneOffsetMinutes": {
+                                "type": "integer",
+                                "minimum": -720,
+                                "maximum": 840
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "nextRunAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastRunAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "consecutiveFailures": {
+                            "type": "integer"
+                          },
+                          "conversationId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "ragMode": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "outputStyle": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "kbIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "nullable": true
+                          },
+                          "notifyUserId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "notifyOnSuccess": {
+                            "type": "boolean"
+                          },
+                          "notifyOnFailure": {
+                            "type": "boolean"
+                          },
+                          "createTodoOnSuccess": {
+                            "type": "boolean"
+                          },
+                          "emitEventOnSuccess": {
+                            "type": "boolean"
+                          },
+                          "timeoutSeconds": {
+                            "type": "integer"
+                          },
+                          "maxRuns": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "runCount": {
+                            "type": "integer"
+                          },
+                          "lastError": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "creatorName": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "createdBy",
+                          "name",
+                          "question",
+                          "scheduleType",
+                          "scheduleConfig",
+                          "nextRunAt",
+                          "lastRunAt",
+                          "status",
+                          "consecutiveFailures",
+                          "conversationId",
+                          "ragMode",
+                          "outputStyle",
+                          "kbIds",
+                          "notifyUserId",
+                          "notifyOnSuccess",
+                          "notifyOnFailure",
+                          "timeoutSeconds",
+                          "maxRuns",
+                          "runCount",
+                          "lastError",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "post": {
+        "operationId": "AiScheduledTaskController_create",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "scheduleConfig": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "INTERVAL",
+                          "DAILY",
+                          "WEEKLY",
+                          "MONTHLY",
+                          "ONE_TIME"
+                        ]
+                      },
+                      "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 2592000
+                      },
+                      "timeOfDay": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "daysOfWeek": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "maxItems": 7
+                      },
+                      "dayOfMonth": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "runAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZoneOffsetMinutes": {
+                        "type": "integer",
+                        "minimum": -720,
+                        "maximum": 840
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "ragMode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "auto",
+                      "force"
+                    ],
+                    "nullable": true
+                  },
+                  "outputStyle": {
+                    "type": "string",
+                    "enum": [
+                      "concise",
+                      "standard",
+                      "detailed"
+                    ],
+                    "nullable": true
+                  },
+                  "kbIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 20,
+                    "nullable": true
+                  },
+                  "notifyUserId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "notifyOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "notifyOnFailure": {
+                    "type": "boolean"
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "maxRuns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "nullable": true
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "PAUSED"
+                    ]
+                  },
+                  "createTodoOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "emitEventOnSuccess": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "question",
+                  "scheduleConfig"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/from-chat": {
+      "post": {
+        "operationId": "AiScheduledTaskController_createFromChat",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "scheduleConfig": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "INTERVAL",
+                          "DAILY",
+                          "WEEKLY",
+                          "MONTHLY",
+                          "ONE_TIME"
+                        ]
+                      },
+                      "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 2592000
+                      },
+                      "timeOfDay": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "daysOfWeek": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "maxItems": 7
+                      },
+                      "dayOfMonth": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "runAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZoneOffsetMinutes": {
+                        "type": "integer",
+                        "minimum": -720,
+                        "maximum": 840
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "ragMode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "auto",
+                      "force"
+                    ],
+                    "nullable": true
+                  },
+                  "outputStyle": {
+                    "type": "string",
+                    "enum": [
+                      "concise",
+                      "standard",
+                      "detailed"
+                    ],
+                    "nullable": true
+                  },
+                  "kbIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 20,
+                    "nullable": true
+                  },
+                  "notifyUserId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "notifyOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "notifyOnFailure": {
+                    "type": "boolean"
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "maxRuns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "nullable": true
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "PAUSED"
+                    ]
+                  },
+                  "createTodoOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "emitEventOnSuccess": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "question",
+                  "scheduleConfig"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/{id}": {
+      "get": {
+        "operationId": "AiScheduledTaskController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "patch": {
+        "operationId": "AiScheduledTaskController_update",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "scheduleConfig": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "INTERVAL",
+                          "DAILY",
+                          "WEEKLY",
+                          "MONTHLY",
+                          "ONE_TIME"
+                        ]
+                      },
+                      "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 2592000
+                      },
+                      "timeOfDay": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "daysOfWeek": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "maxItems": 7
+                      },
+                      "dayOfMonth": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "runAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "timeZoneOffsetMinutes": {
+                        "type": "integer",
+                        "minimum": -720,
+                        "maximum": 840
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "PAUSED"
+                    ]
+                  },
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "ragMode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "auto",
+                      "force"
+                    ],
+                    "nullable": true
+                  },
+                  "outputStyle": {
+                    "type": "string",
+                    "enum": [
+                      "concise",
+                      "standard",
+                      "detailed"
+                    ],
+                    "nullable": true
+                  },
+                  "kbIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 20,
+                    "nullable": true
+                  },
+                  "notifyUserId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "notifyOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "notifyOnFailure": {
+                    "type": "boolean"
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 600
+                  },
+                  "maxRuns": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "nullable": true
+                  },
+                  "createTodoOnSuccess": {
+                    "type": "boolean"
+                  },
+                  "emitEventOnSuccess": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "delete": {
+        "operationId": "AiScheduledTaskController_remove",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/{id}/run": {
+      "post": {
+        "operationId": "AiScheduledTaskController_runNow",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "taskId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "nextStatus": {
+                      "type": "string"
+                    },
+                    "nextRunAt": {
+                      "type": "string"
+                    },
+                    "answerSummary": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "taskId",
+                    "status",
+                    "nextStatus",
+                    "nextRunAt",
+                    "answerSummary",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/{id}/clone": {
+      "post": {
+        "operationId": "AiScheduledTaskController_clone",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "scheduleType": {
+                      "type": "string"
+                    },
+                    "scheduleConfig": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "INTERVAL",
+                            "DAILY",
+                            "WEEKLY",
+                            "MONTHLY",
+                            "ONE_TIME"
+                          ]
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2592000
+                        },
+                        "timeOfDay": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "daysOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "maxItems": 7
+                        },
+                        "dayOfMonth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "runAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZoneOffsetMinutes": {
+                          "type": "integer",
+                          "minimum": -720,
+                          "maximum": 840
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "nextRunAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer"
+                    },
+                    "conversationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "ragMode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "outputStyle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kbIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "notifyUserId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "notifyOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "notifyOnFailure": {
+                      "type": "boolean"
+                    },
+                    "createTodoOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "emitEventOnSuccess": {
+                      "type": "boolean"
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer"
+                    },
+                    "maxRuns": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "runCount": {
+                      "type": "integer"
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "creatorName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "createdBy",
+                    "name",
+                    "question",
+                    "scheduleType",
+                    "scheduleConfig",
+                    "nextRunAt",
+                    "lastRunAt",
+                    "status",
+                    "consecutiveFailures",
+                    "conversationId",
+                    "ragMode",
+                    "outputStyle",
+                    "kbIds",
+                    "notifyUserId",
+                    "notifyOnSuccess",
+                    "notifyOnFailure",
+                    "timeoutSeconds",
+                    "maxRuns",
+                    "runCount",
+                    "lastError",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/scheduled-tasks/{id}/runs": {
+      "get": {
+        "operationId": "AiScheduledTaskController_listRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "triggerType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "taskId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "triggerType": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "finishedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "durationMs": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "answerSummary": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "error": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "tokens": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "conversationId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "turnId": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "taskId",
+                          "triggerType",
+                          "status",
+                          "startedAt",
+                          "finishedAt",
+                          "durationMs",
+                          "answerSummary",
+                          "error",
+                          "tokens",
+                          "conversationId",
+                          "turnId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "SUCCESS": {
+                          "type": "integer"
+                        },
+                        "FAILED": {
+                          "type": "integer"
+                        },
+                        "TIMEOUT": {
+                          "type": "integer"
+                        },
+                        "DENIED": {
+                          "type": "integer"
+                        },
+                        "totalTokens": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "SUCCESS",
+                        "FAILED",
+                        "TIMEOUT",
+                        "DENIED",
+                        "totalTokens"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "stats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/external-access": {
+      "get": {
+        "operationId": "ExternalAgentController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "toolNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "requireConfirmForAll": {
+                      "type": "boolean"
+                    },
+                    "rateLimitPerMinute": {
+                      "type": "integer"
+                    },
+                    "mcpEndpoint": {
+                      "type": "string"
+                    },
+                    "protocolVersion": {
+                      "type": "string"
+                    },
+                    "blockedTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "legalEntityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "grantablePermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "availableTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "risk": {
+                            "type": "string",
+                            "enum": [
+                              "safe",
+                              "write",
+                              "danger"
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "requiredPermissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "requireConfirm": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "risk",
+                          "tags",
+                          "requiredPermissions",
+                          "requireConfirm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "exposedTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "toolNames",
+                    "requireConfirmForAll",
+                    "rateLimitPerMinute",
+                    "mcpEndpoint",
+                    "protocolVersion",
+                    "blockedTools",
+                    "legalEntityId",
+                    "legalEntityIds",
+                    "grantablePermissions",
+                    "availableTools",
+                    "exposedTools"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "patch": {
+        "operationId": "ExternalAgentController_updateConfig",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "toolNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "requireConfirmForAll": {
+                      "type": "boolean"
+                    },
+                    "rateLimitPerMinute": {
+                      "type": "integer"
+                    },
+                    "mcpEndpoint": {
+                      "type": "string"
+                    },
+                    "protocolVersion": {
+                      "type": "string"
+                    },
+                    "blockedTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "legalEntityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "grantablePermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "availableTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "risk": {
+                            "type": "string",
+                            "enum": [
+                              "safe",
+                              "write",
+                              "danger"
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "requiredPermissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "requireConfirm": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "risk",
+                          "tags",
+                          "requiredPermissions",
+                          "requireConfirm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "exposedTools": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "toolNames",
+                    "requireConfirmForAll",
+                    "rateLimitPerMinute",
+                    "mcpEndpoint",
+                    "protocolVersion",
+                    "blockedTools",
+                    "legalEntityId",
+                    "legalEntityIds",
+                    "grantablePermissions",
+                    "availableTools",
+                    "exposedTools"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "toolNames": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "maxItems": 300
+                  },
+                  "requireConfirmForAll": {
+                    "type": "boolean"
+                  },
+                  "rateLimitPerMinute": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/external-access/tokens": {
+      "get": {
+        "operationId": "ExternalAgentController_tokens",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "tokenPrefix": {
+                        "type": "string"
+                      },
+                      "scopes": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "legalEntityId": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "expiresAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "neverExpires": {
+                        "type": "boolean"
+                      },
+                      "revokedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "lastUsedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "tokenPrefix",
+                      "scopes",
+                      "legalEntityId",
+                      "expiresAt",
+                      "neverExpires",
+                      "revokedAt",
+                      "lastUsedAt",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "post": {
+        "operationId": "ExternalAgentController_createToken",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "tokenPrefix": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "legalEntityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "neverExpires": {
+                      "type": "boolean"
+                    },
+                    "revokedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "lastUsedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "tokenPrefix",
+                    "scopes",
+                    "legalEntityId",
+                    "expiresAt",
+                    "neverExpires",
+                    "revokedAt",
+                    "lastUsedAt",
+                    "createdAt",
+                    "token"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "maxItems": 100,
+                    "nullable": true
+                  },
+                  "expiresAt": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          0
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 90
+                      },
+                      {
+                        "enum": [
+                          "null"
+                        ],
+                        "nullable": true
+                      }
+                    ]
+                  },
+                  "legalEntityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/external-access/tokens/{id}/revoke": {
+      "post": {
+        "operationId": "ExternalAgentController_revokeToken",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revokedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revokedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      }
+    },
+    "/api/v1/ai/mcp": {
+      "post": {
+        "operationId": "ExternalAgentController_mcp",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jsonrpc": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "jsonrpc",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
+          ]
+        }
+      },
+      "get": {
+        "operationId": "ExternalAgentController_mcpInfo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "protocolVersion": {
+                      "type": "string"
+                    },
+                    "capabilities": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "serverInfo": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "transport": {
+                      "type": "string"
+                    },
+                    "auth": {
+                      "type": "string"
+                    },
+                    "endpoint": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "protocolVersion",
+                    "capabilities",
+                    "serverInfo",
+                    "transport",
+                    "auth",
+                    "endpoint"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ai"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "ai:assistant:use"
           ]
         }
       }
@@ -66291,6 +70674,123 @@
         }
       }
     },
+    "/api/v1/attachments/multipart": {
+      "post": {
+        "operationId": "AttachmentController_uploadMultipart",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "entityType": {
+                      "type": "string"
+                    },
+                    "entityId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "uploadedBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entityType",
+                    "entityId",
+                    "fileName",
+                    "mimeType",
+                    "size",
+                    "uploadedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "attachments"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "attachment:manage"
+          ]
+        }
+      }
+    },
     "/api/v1/attachments/{id}/download": {
       "get": {
         "operationId": "AttachmentController_download",
@@ -67740,6 +72240,11 @@
                           "actionType": {
                             "type": "string"
                           },
+                          "actionConfig": {
+                            "type": "object",
+                            "additionalProperties": {},
+                            "nullable": true
+                          },
                           "enabled": {
                             "type": "boolean"
                           },
@@ -67883,6 +72388,11 @@
                     "actionType": {
                       "type": "string"
                     },
+                    "actionConfig": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "nullable": true
+                    },
                     "enabled": {
                       "type": "boolean"
                     },
@@ -67987,14 +72497,18 @@
                       "SALES_ORDER_COMPLETED",
                       "PURCHASE_ORDER_COMPLETED",
                       "INVOICE_ISSUED",
-                      "PAYMENT_REGISTERED"
+                      "PAYMENT_REGISTERED",
+                      "AI_TASK_SUCCEEDED"
                     ]
                   },
                   "actionType": {
                     "type": "string",
                     "enum": [
                       "NOTIFY",
-                      "AUTO_INVOICE"
+                      "AUTO_INVOICE",
+                      "CREATE_DRAFT_PO",
+                      "CREATE_DRAFT_DELIVERY",
+                      "CREATE_TODO"
                     ]
                   },
                   "conditions": {
@@ -68041,6 +72555,173 @@
                             ]
                           }
                         ]
+                      },
+                      "partyId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "warehouseId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "materialId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 30
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "orgUnitId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "initiatorId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "actionConfig": {
+                    "type": "object",
+                    "properties": {
+                      "roleId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "orgUnitId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "userId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "content": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "supplierId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "warehouseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
                       }
                     },
                     "additionalProperties": false
@@ -68121,6 +72802,11 @@
                     },
                     "actionType": {
                       "type": "string"
+                    },
+                    "actionConfig": {
+                      "type": "object",
+                      "additionalProperties": {},
+                      "nullable": true
                     },
                     "enabled": {
                       "type": "boolean"
@@ -68262,6 +72948,132 @@
                             ]
                           }
                         ]
+                      },
+                      "partyId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "warehouseId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "materialId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 30
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "orgUnitId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "initiatorId": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -68270,8 +73082,52 @@
                     "type": "string",
                     "enum": [
                       "NOTIFY",
-                      "AUTO_INVOICE"
+                      "AUTO_INVOICE",
+                      "CREATE_DRAFT_PO",
+                      "CREATE_DRAFT_DELIVERY",
+                      "CREATE_TODO"
                     ]
+                  },
+                  "actionConfig": {
+                    "type": "object",
+                    "properties": {
+                      "roleId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "orgUnitId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "userId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "nullable": true
+                      },
+                      "content": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "nullable": true
+                      },
+                      "supplierId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      },
+                      "warehouseId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "enabled": {
                     "type": "boolean"
@@ -68384,6 +73240,162 @@
         }
       }
     },
+    "/api/v1/automation/rules/dry-run": {
+      "post": {
+        "operationId": "AutomationController_dryRun",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entityNo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "ruleName": {
+                            "type": "string"
+                          },
+                          "actionType": {
+                            "type": "string"
+                          },
+                          "matched": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "ruleName",
+                          "actionType",
+                          "matched",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "entityNo",
+                    "amount",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "automation"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "triggerType": {
+                    "type": "string",
+                    "enum": [
+                      "SALES_ORDER_APPROVED",
+                      "PURCHASE_ORDER_APPROVED",
+                      "SALES_ORDER_COMPLETED",
+                      "PURCHASE_ORDER_COMPLETED",
+                      "INVOICE_ISSUED",
+                      "PAYMENT_REGISTERED",
+                      "AI_TASK_SUCCEEDED"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "triggerType",
+                  "entityId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "automation:manage"
+          ]
+        }
+      }
+    },
     "/api/v1/automation/runs": {
       "get": {
         "operationId": "AutomationController_listRuns",
@@ -68409,6 +73421,30 @@
           },
           {
             "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityNo",
             "in": "query",
             "required": false,
             "schema": {
@@ -68473,6 +73509,17 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "retryCount": {
+                            "type": "integer"
+                          },
+                          "attemptNo": {
+                            "type": "integer"
+                          },
+                          "eventPayload": {
+                            "type": "object",
+                            "additionalProperties": {},
+                            "nullable": true
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
@@ -68504,13 +73551,34 @@
                     },
                     "total": {
                       "type": "integer"
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "SUCCESS": {
+                          "type": "integer"
+                        },
+                        "FAILED": {
+                          "type": "integer"
+                        },
+                        "SKIPPED": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "SUCCESS",
+                        "FAILED",
+                        "SKIPPED"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "size",
-                    "total"
+                    "total",
+                    "stats"
                   ],
                   "additionalProperties": false
                 }
@@ -68561,6 +73629,209 @@
         "x-nexus-agent": {
           "requiredPermissions": [
             "automation:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/automation/runs/retry": {
+      "post": {
+        "operationId": "AutomationController_retryRuns",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "retried": {
+                      "type": "integer"
+                    },
+                    "succeeded": {
+                      "type": "integer"
+                    },
+                    "failed": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "retried",
+                    "succeeded",
+                    "failed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "automation"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "runIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "automation:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/automation/dead-letters": {
+      "get": {
+        "operationId": "AutomationController_listDeadLetters",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "automation"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "automation:manage"
           ]
         }
       }

@@ -79,6 +79,23 @@ export function getMetricsSnapshot() {
   };
 }
 
+export const slowQueryThresholdMs = Number(process.env.NEXUS_SLOW_QUERY_MS ?? 0);
+
+/** 仅当显式开启 NEXUS_SLOW_QUERY_MS 时记录慢查询的 EXPLAIN (ANALYZE, BUFFERS) 摘要（PG 专用）。 */
+export async function explainSlowQuery(
+  execute: (query: string) => Promise<unknown>,
+  query: string,
+  durationMs: number,
+): Promise<void> {
+  if (!Number.isFinite(slowQueryThresholdMs) || slowQueryThresholdMs <= 0 || durationMs < slowQueryThresholdMs) return;
+  try {
+    const rows = await execute(`EXPLAIN (ANALYZE, BUFFERS) ${query}`);
+    logJson('error', { event: 'slow_query', durationMs: Number(durationMs.toFixed(2)), plan: rows });
+  } catch {
+    logJson('error', { event: 'slow_query', durationMs: Number(durationMs.toFixed(2)) });
+  }
+}
+
 export function registerRequestMetrics(app: FastifyInstance) {
   app.addHook('onRequest', async (request) => {
     requestStarts.set(request, process.hrtime.bigint());

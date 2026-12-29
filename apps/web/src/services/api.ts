@@ -30,7 +30,7 @@ function notifyUnauthorized(path?: string) {
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
-  if (options?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (options?.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   headers.set('X-Nexus-CSRF', '1');
   const locale = typeof localStorage !== 'undefined' ? localStorage.getItem('nx_locale') : null;
   if (locale) headers.set('X-Nexus-Locale', locale);
@@ -1071,6 +1071,15 @@ export const aiApi = {
   updatePreferences: (body: Record<string, unknown>) =>
     apiFetch<{ model: string | null; maxSteps: number | null; streaming: boolean; autoApproveDanger: boolean }>('/ai/preferences', { method: 'PATCH', body: JSON.stringify(body) }),
   usage: (days?: number, userId?: string) => apiFetch<AiUsageResult>(`/ai/usage${qs({ days, userId })}`),
+  externalAccess: () => apiFetch<ExternalAccessConfig>('/ai/external-access'),
+  updateExternalAccess: (body: {
+    enabled?: boolean; toolNames?: string[]; requireConfirmForAll?: boolean; rateLimitPerMinute?: number;
+  }) => apiFetch<ExternalAccessConfig>('/ai/external-access', { method: 'PATCH', body: JSON.stringify(body) }),
+  selfTokens: () => apiFetch<ExternalAccessToken[]>('/ai/external-access/tokens'),
+  createSelfToken: (body: { name: string; scopes?: string[] | null; expiresAt: 0 | string | null; legalEntityId?: string | null }) =>
+    apiFetch<ExternalAccessToken & { token: string }>('/ai/external-access/tokens', { method: 'POST', body: JSON.stringify(body) }),
+  revokeSelfToken: (id: string) =>
+    apiFetch<{ id: string; revokedAt: string }>(`/ai/external-access/tokens/${id}/revoke`, { method: 'POST', body: '{}' }),
   audit: (days?: number) => apiFetch<AiAuditResult>(`/ai/audit${qs({ days })}`),
   resumeRun: (runId: string, body: { decision: 'approve' | 'reject'; confirmKey: string }) =>
     apiFetch<{ status: string; runId: string; turn?: ChatTurn; pendingConfirm?: AgentPendingConfirm | null; answer?: string }>(
@@ -2049,6 +2058,37 @@ export interface AiUsageQuota {
   level: 'ok' | 'warning' | 'critical' | 'exceeded';
 }
 
+export interface ExternalAccessConfig {
+  enabled: boolean;
+  toolNames: string[];
+  requireConfirmForAll: boolean;
+  rateLimitPerMinute: number;
+  mcpEndpoint: string;
+  protocolVersion: string;
+  availableTools: {
+    name: string; title: string; risk: 'safe' | 'write' | 'danger';
+    tags: string[]; requiredPermissions: string[]; requireConfirm: boolean;
+  }[];
+  exposedTools: string[];
+  blockedTools: { name: string; reason: string }[];
+  legalEntityId: string | null;
+  legalEntityIds: string[];
+  grantablePermissions: string[];
+}
+
+export interface ExternalAccessToken {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  scopes: string[] | null;
+  legalEntityId: string | null;
+  expiresAt: string | null;
+  neverExpires: boolean;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
 export interface AiUsageResult {
   scope: 'tenant' | 'self';
   days: number;
@@ -2194,6 +2234,7 @@ export interface AiSharedConversation {
 export interface AiAuditToolRow {
   toolName: string;
   source: string;
+  channels: string[];
   calls: number;
   failures: number;
   failureRate: number;
@@ -2220,6 +2261,8 @@ export interface AiAuditFailureRow {
   id: string;
   toolName: string;
   source: string;
+  channel: string;
+  apiTokenId: string | null;
   status: string;
   durationMs: number;
   userId: string;
@@ -2246,6 +2289,7 @@ export interface AiAuditResult {
     costMicros: number;
   };
   byTool: AiAuditToolRow[];
+  byChannel: { channel: 'web' | 'schedule' | 'mcp'; calls: number; failures: number; failureRate: number }[];
   byUser: AiAuditUserRow[];
   recentFailures: AiAuditFailureRow[];
 }
@@ -3523,6 +3567,13 @@ export const attachmentApi = {
     apiFetch<{ items: AttachmentItem[] }>(`/attachments${qs({ entityType, entityId })}`),
   upload: (body: { entityType: AttachmentEntityType; entityId: string; fileName: string; mimeType?: string; contentBase64: string }) =>
     apiFetch<AttachmentItem>('/attachments', { method: 'POST', body: JSON.stringify(body) }),
+  uploadMultipart: (file: File, entityType: string, entityId: string) => {
+    const form = new FormData();
+    form.append('entityType', entityType);
+    form.append('entityId', entityId);
+    form.append('file', file, file.name);
+    return apiFetch<AttachmentItem>('/attachments/multipart', { method: 'POST', body: form });
+  },
   remove: (id: string) => apiFetch<{ ok: true }>(`/attachments/${id}`, { method: 'DELETE' }),
   downloadUrl: (id: string) => `/api/v1/attachments/${id}/download`,
   overview: () =>
@@ -3792,7 +3843,8 @@ export interface AutomationRuleItem {
   tenantId: string;
   name: string;
   triggerType: AutomationTriggerType;
-  conditions: { minAmount?: string; maxAmount?: string } | null;
+  conditions: Record<string, string | undefined> | null;
+  actionConfig: Record<string, string | null | undefined> | null;
   actionType: AutomationActionType;
   enabled: boolean;
   runCount: number;
@@ -3815,6 +3867,8 @@ export interface AutomationRunItem {
   actionType: string;
   status: 'SUCCESS' | 'FAILED' | 'SKIPPED' | string;
   message: string | null;
+  retryCount?: number;
+  attemptNo?: number;
   createdAt: string;
 }
 
@@ -3843,8 +3897,17 @@ export const automationApi = {
   updateRule: (id: string, body: AutomationRuleUpdateInput) =>
     apiFetch<AutomationRuleItem>(`/automation/rules/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteRule: (id: string) => apiFetch<{ ok: true }>(`/automation/rules/${id}`, { method: 'DELETE' }),
-  runs: (params: { page?: number; size?: number; kind?: string }) =>
-    apiFetch<PagedResult<AutomationRunItem>>(`/automation/runs${qs(params)}`),
+  runs: (params: { page?: number; size?: number; kind?: string; status?: string; ruleId?: string; entityNo?: string }) =>
+    apiFetch<PagedResult<AutomationRunItem> & { stats: { SUCCESS: number; FAILED: number; SKIPPED: number } }>(`/automation/runs${qs(params)}`),
+  dryRun: (body: { triggerType: string; entityId: string }) =>
+    apiFetch<{ entityNo: string | null; amount: string; items: { ruleId: string; ruleName: string; actionType: string; matched: boolean; reason: string }[] }>(
+      '/automation/rules/dry-run', { method: 'POST', body: JSON.stringify(body) },
+    ),
+  retryRuns: (runIds: string[]) =>
+    apiFetch<{ retried: number; succeeded: number; failed: number }>('/automation/runs/retry', {
+      method: 'POST', body: JSON.stringify({ runIds }),
+    }),
+  deadLetters: () => apiFetch<{ items: Record<string, unknown>[] }>('/automation/dead-letters?status=OPEN'),
   policies: () => apiFetch<{ items: ReorderPolicyItem[] }>('/automation/replenish/policies'),
   createPolicy: (body: ReorderPolicyCreateInput) =>
     apiFetch<ReorderPolicyItem>('/automation/replenish/policies', { method: 'POST', body: JSON.stringify(body) }),
@@ -3856,6 +3919,119 @@ export const automationApi = {
       method: 'POST',
       body: '{}',
     }),
+};
+
+export interface AiTaskScheduleConfig {
+  kind: 'INTERVAL' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ONE_TIME';
+  intervalSeconds?: number;
+  timeOfDay?: string;
+  daysOfWeek?: number[];
+  dayOfMonth?: number;
+  runAt?: string;
+  timeZoneOffsetMinutes?: number;
+}
+
+export interface AiScheduledTaskItem {
+  id: string;
+  tenantId: string;
+  createdBy: string;
+  creatorName: string | null;
+  name: string;
+  question: string;
+  scheduleType: string;
+  scheduleConfig: AiTaskScheduleConfig;
+  nextRunAt: string;
+  lastRunAt: string | null;
+  status: 'ACTIVE' | 'PAUSED' | 'RUNNING' | 'COMPLETED';
+  consecutiveFailures: number;
+  conversationId: string | null;
+  ragMode: 'off' | 'auto' | 'force' | null;
+  outputStyle: 'concise' | 'standard' | 'detailed' | null;
+  kbIds: string[] | null;
+  notifyUserId: string | null;
+  notifyOnSuccess: boolean;
+  notifyOnFailure: boolean;
+  createTodoOnSuccess?: boolean;
+  emitEventOnSuccess?: boolean;
+  timeoutSeconds: number;
+  maxRuns: number | null;
+  runCount: number;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiScheduledTaskRunItem {
+  id: string;
+  taskId: string;
+  triggerType: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  answerSummary: string | null;
+  error: string | null;
+  tokens: number | null;
+  conversationId: string | null;
+  turnId: string | null;
+}
+
+export interface AiScheduledTaskCreateInput {
+  name: string;
+  question: string;
+  scheduleConfig: AiTaskScheduleConfig;
+  status?: 'ACTIVE' | 'PAUSED';
+  conversationId?: string | null;
+  ragMode?: 'off' | 'auto' | 'force' | null;
+  outputStyle?: 'concise' | 'standard' | 'detailed' | null;
+  kbIds?: string[] | null;
+  notifyUserId?: string | null;
+  notifyOnSuccess?: boolean;
+  notifyOnFailure?: boolean;
+  createTodoOnSuccess?: boolean;
+  emitEventOnSuccess?: boolean;
+  timeoutSeconds?: number;
+  maxRuns?: number | null;
+}
+
+export interface AiWorkflowTemplateItem {
+  id: string;
+  name: string;
+  description: string;
+  question: string;
+  scheduleConfig: AiTaskScheduleConfig;
+  createTodoOnSuccess: boolean;
+  emitEventOnSuccess: boolean;
+  requiredPermissions: string[];
+}
+
+export const aiScheduledTaskApi = {
+  list: () => apiFetch<{ items: AiScheduledTaskItem[] }>('/ai/scheduled-tasks'),
+  create: (body: AiScheduledTaskCreateInput) =>
+    apiFetch<AiScheduledTaskItem>('/ai/scheduled-tasks', { method: 'POST', body: JSON.stringify(body) }),
+  createFromChat: (body: AiScheduledTaskCreateInput) =>
+    apiFetch<AiScheduledTaskItem>('/ai/scheduled-tasks/from-chat', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Partial<AiScheduledTaskCreateInput>) =>
+    apiFetch<AiScheduledTaskItem>(`/ai/scheduled-tasks/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id: string) => apiFetch<{ ok: true }>(`/ai/scheduled-tasks/${id}`, { method: 'DELETE' }),
+  runNow: (id: string) => apiFetch<{ status: string; answerSummary: string | null; error: string | null }>(`/ai/scheduled-tasks/${id}/run`, { method: 'POST', body: '{}' }),
+  runs: (id: string, params: { status?: string; triggerType?: string; limit?: number } = {}) =>
+    apiFetch<{ items: AiScheduledTaskRunItem[]; stats: { SUCCESS: number; FAILED: number; TIMEOUT: number; DENIED: number; totalTokens: number } }>(
+      `/ai/scheduled-tasks/${id}/runs${qs(params)}`,
+    ),
+  templates: () => apiFetch<{ items: AiWorkflowTemplateItem[] }>('/ai/scheduled-tasks/templates'),
+  applyTemplate: (body: { templateId: string; name?: string; scheduleConfig?: AiTaskScheduleConfig; notifyUserId?: string }) =>
+    apiFetch<AiScheduledTaskItem>('/ai/scheduled-tasks/templates/apply', { method: 'POST', body: JSON.stringify(body) }),
+  batch: (body: { ids: string[]; action: 'PAUSE' | 'RESUME' | 'DELETE' }) =>
+    apiFetch<{ affected: number }>('/ai/scheduled-tasks/batch', { method: 'POST', body: JSON.stringify(body) }),
+  clone: (id: string, name: string) =>
+    apiFetch<AiScheduledTaskItem>(`/ai/scheduled-tasks/${id}/clone`, { method: 'POST', body: JSON.stringify({ name }) }),
+  command: (text: string, confirm = false) =>
+    apiFetch<Record<string, unknown>>('/ai/scheduled-tasks/command', { method: 'POST', body: JSON.stringify({ text, confirm }) }),
+  todoFromRun: (body: { runId: string; title?: string; content?: string; userId?: string }) =>
+    apiFetch<{ ok: true; title: string }>('/ai/scheduled-tasks/todos', { method: 'POST', body: JSON.stringify(body) }),
+  previewSchedule: (scheduleConfig: AiTaskScheduleConfig) =>
+    apiFetch<{ items: string[] }>(`/ai/scheduled-tasks/schedule/preview${qs({ scheduleConfig: JSON.stringify(scheduleConfig) })}`),
 };
 
 // ------------------------------------------------------------------ 全局搜索 / 经营简报

@@ -1104,6 +1104,7 @@ export const AUTOMATION_TRIGGERS = [
   'PURCHASE_ORDER_COMPLETED',
   'INVOICE_ISSUED',
   'PAYMENT_REGISTERED',
+  'AI_TASK_SUCCEEDED',
 ] as const;
 export type AutomationTriggerType = (typeof AUTOMATION_TRIGGERS)[number];
 
@@ -1114,14 +1115,20 @@ export const AUTOMATION_TRIGGER_LABEL: Record<AutomationTriggerType, string> = {
   PURCHASE_ORDER_COMPLETED: '采购订单完成',
   INVOICE_ISSUED: '发票开具',
   PAYMENT_REGISTERED: '收付款登记',
+  AI_TASK_SUCCEEDED: 'AI 定时任务执行成功',
 };
 
-export const AUTOMATION_ACTIONS = ['NOTIFY', 'AUTO_INVOICE'] as const;
+export const AUTOMATION_ACTIONS = [
+  'NOTIFY', 'AUTO_INVOICE', 'CREATE_DRAFT_PO', 'CREATE_DRAFT_DELIVERY', 'CREATE_TODO',
+] as const;
 export type AutomationActionType = (typeof AUTOMATION_ACTIONS)[number];
 
 export const AUTOMATION_ACTION_LABEL: Record<AutomationActionType, string> = {
   NOTIFY: '发送站内通知',
   AUTO_INVOICE: '自动开具发票',
+  CREATE_DRAFT_PO: '生成采购订单草稿',
+  CREATE_DRAFT_DELIVERY: '生成发货单草稿',
+  CREATE_TODO: '创建待办提醒',
 };
 
 // NUMERIC(20,6) 的相邻数值可能映射为同一个 JS Number，按定长十进制串比较。
@@ -1133,10 +1140,42 @@ function decimalKey(value: string) {
 export const automationConditionsSchema = z.object({
   minAmount: decimalString.optional().or(z.literal('')),
   maxAmount: decimalString.optional().or(z.literal('')),
-}).refine(({ minAmount, maxAmount }) => !minAmount || !maxAmount || decimalKey(minAmount) <= decimalKey(maxAmount), {
+  partyId: z.string().uuid().optional().or(z.literal('')),
+  warehouseId: z.string().uuid().optional().or(z.literal('')),
+  materialId: z.string().uuid().optional().or(z.literal('')),
+  status: z.string().trim().max(30).optional().or(z.literal('')),
+  orgUnitId: z.string().uuid().optional().or(z.literal('')),
+  initiatorId: z.string().uuid().optional().or(z.literal('')),
+}).strict().refine(({ minAmount, maxAmount }) => !minAmount || !maxAmount || decimalKey(minAmount) <= decimalKey(maxAmount), {
   path: ['maxAmount'], message: '金额下限不能大于上限',
 });
 export type AutomationConditions = z.infer<typeof automationConditionsSchema>;
+
+export const automationActionConfigSchema = z.object({
+  roleId: z.string().uuid().nullable().optional(),
+  orgUnitId: z.string().uuid().nullable().optional(),
+  userId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().max(200).nullable().optional(),
+  content: z.string().trim().max(500).nullable().optional(),
+  supplierId: z.string().uuid().nullable().optional(),
+  warehouseId: z.string().uuid().nullable().optional(),
+}).strict();
+export type AutomationActionConfig = z.infer<typeof automationActionConfigSchema>;
+
+const orderTrigger = (trigger: string) =>
+  trigger.startsWith('SALES_ORDER') || trigger.startsWith('PURCHASE_ORDER');
+
+const checkActionTrigger = (value: { triggerType: string; actionType: string }, ctx: z.RefinementCtx) => {
+  if (value.actionType === 'AUTO_INVOICE' && !orderTrigger(value.triggerType)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actionType'], message: '自动开票仅支持订单类触发（销售/采购订单批准或完成）' });
+  }
+  if (value.actionType === 'CREATE_DRAFT_DELIVERY' && !value.triggerType.startsWith('SALES_ORDER')) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actionType'], message: '生成发货单草稿仅支持销售订单触发' });
+  }
+  if (value.actionType === 'CREATE_DRAFT_PO' && !value.triggerType.startsWith('PURCHASE_ORDER')) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actionType'], message: '生成采购订单草稿仅支持采购订单触发' });
+  }
+};
 
 export const automationRuleCreateSchema = z
   .object({
@@ -1144,23 +1183,26 @@ export const automationRuleCreateSchema = z
     triggerType: z.enum(AUTOMATION_TRIGGERS),
     actionType: z.enum(AUTOMATION_ACTIONS),
     conditions: automationConditionsSchema.optional(),
+    actionConfig: automationActionConfigSchema.optional(),
     enabled: z.boolean().optional(),
   })
-  .superRefine((value, ctx) => {
-    const orderTrigger = value.triggerType.startsWith('SALES_ORDER') || value.triggerType.startsWith('PURCHASE_ORDER');
-    if (value.actionType === 'AUTO_INVOICE' && !orderTrigger) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actionType'], message: '自动开票仅支持订单类触发（销售/采购订单批准或完成）' });
-    }
-  });
+  .superRefine(checkActionTrigger);
 export type AutomationRuleCreateInput = z.infer<typeof automationRuleCreateSchema>;
 
 export const automationRuleUpdateSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   conditions: automationConditionsSchema.optional(),
   actionType: z.enum(AUTOMATION_ACTIONS).optional(),
+  actionConfig: automationActionConfigSchema.optional(),
   enabled: z.boolean().optional(),
 });
 export type AutomationRuleUpdateInput = z.infer<typeof automationRuleUpdateSchema>;
+
+export const automationRuleDryRunSchema = z.object({
+  triggerType: z.enum(AUTOMATION_TRIGGERS),
+  entityId: z.string().uuid(),
+});
+export type AutomationRuleDryRunInput = z.infer<typeof automationRuleDryRunSchema>;
 
 export const reorderPolicyCreateSchema = z
   .object({
@@ -1185,3 +1227,119 @@ export const reorderPolicyUpdateSchema = z.object({
   enabled: z.boolean().optional(),
 });
 export type ReorderPolicyUpdateInput = z.infer<typeof reorderPolicyUpdateSchema>;
+
+// ------------------------------------------------------------------ AI 定时任务（可视化频率，不使用 cron 表达式）
+export const aiTaskScheduleConfigSchema = z.object({
+  kind: z.enum(['INTERVAL', 'DAILY', 'WEEKLY', 'MONTHLY', 'ONE_TIME']),
+  intervalSeconds: z.number().int().min(60).max(2592000).optional(),
+  timeOfDay: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  daysOfWeek: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
+  runAt: z.string().datetime({ offset: true }).optional(),
+  timeZoneOffsetMinutes: z.number().int().min(-720).max(840).optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.kind === 'INTERVAL' && !value.intervalSeconds) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['intervalSeconds'], message: '请选择重复间隔' });
+  }
+  if (['DAILY', 'WEEKLY', 'MONTHLY'].includes(value.kind) && !value.timeOfDay) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['timeOfDay'], message: '请选择执行时间' });
+  }
+  if (value.kind === 'WEEKLY' && (!value.daysOfWeek || value.daysOfWeek.length === 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['daysOfWeek'], message: '请至少选择一天' });
+  }
+  if (value.kind === 'MONTHLY' && !value.dayOfMonth) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dayOfMonth'], message: '请选择每月的日期' });
+  }
+  if (value.kind === 'ONE_TIME' && !value.runAt) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['runAt'], message: '请选择执行时间' });
+  }
+});
+export type AiTaskScheduleConfig = z.infer<typeof aiTaskScheduleConfigSchema>;
+
+const aiTaskCommon = {
+  name: z.string().trim().min(1).max(100),
+  question: z.string().trim().min(1).max(2000),
+  scheduleConfig: aiTaskScheduleConfigSchema,
+  conversationId: z.string().uuid().nullable().optional(),
+  ragMode: z.enum(['off', 'auto', 'force']).nullable().optional(),
+  outputStyle: z.enum(['concise', 'standard', 'detailed']).nullable().optional(),
+  kbIds: z.array(z.string().uuid()).max(20).nullable().optional(),
+  notifyUserId: z.string().uuid().nullable().optional(),
+  notifyOnSuccess: z.boolean().optional(),
+  notifyOnFailure: z.boolean().optional(),
+  timeoutSeconds: z.number().int().min(10).max(600).optional(),
+  maxRuns: z.number().int().min(1).max(1000).nullable().optional(),
+};
+
+export const aiScheduledTaskUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  question: z.string().trim().min(1).max(2000).optional(),
+  scheduleConfig: aiTaskScheduleConfigSchema.optional(),
+  status: z.enum(['ACTIVE', 'PAUSED']).optional(),
+  conversationId: z.string().uuid().nullable().optional(),
+  ragMode: z.enum(['off', 'auto', 'force']).nullable().optional(),
+  outputStyle: z.enum(['concise', 'standard', 'detailed']).nullable().optional(),
+  kbIds: z.array(z.string().uuid()).max(20).nullable().optional(),
+  notifyUserId: z.string().uuid().nullable().optional(),
+  notifyOnSuccess: z.boolean().optional(),
+  notifyOnFailure: z.boolean().optional(),
+  timeoutSeconds: z.number().int().min(10).max(600).optional(),
+  maxRuns: z.number().int().min(1).max(1000).nullable().optional(),
+  createTodoOnSuccess: z.boolean().optional(),
+  emitEventOnSuccess: z.boolean().optional(),
+}).strict();
+export type AiScheduledTaskUpdateInput = z.infer<typeof aiScheduledTaskUpdateSchema>;
+
+export const aiScheduledTaskCreateSchema = z.object({
+  ...aiTaskCommon,
+  enabled: z.boolean().optional(),
+  status: z.enum(['ACTIVE', 'PAUSED']).optional(),
+  createTodoOnSuccess: z.boolean().optional(),
+  emitEventOnSuccess: z.boolean().optional(),
+}).strict();
+export type AiScheduledTaskCreateInput = z.infer<typeof aiScheduledTaskCreateSchema>;
+
+export const aiScheduledTaskFromChatSchema = aiScheduledTaskCreateSchema;
+export type AiScheduledTaskFromChatInput = AiScheduledTaskCreateInput;
+
+export const aiScheduledTaskBatchSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(50),
+  action: z.enum(['PAUSE', 'RESUME', 'DELETE']),
+}).strict();
+export type AiScheduledTaskBatchInput = z.infer<typeof aiScheduledTaskBatchSchema>;
+
+export const aiScheduledTaskCloneSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+}).strict();
+export type AiScheduledTaskCloneInput = z.infer<typeof aiScheduledTaskCloneSchema>;
+
+export const aiScheduledTaskTodoSchema = z.object({
+  runId: z.string().uuid(),
+  title: z.string().trim().min(1).max(200).optional(),
+  content: z.string().trim().max(500).optional(),
+  userId: z.string().uuid().optional(),
+}).strict();
+export type AiScheduledTaskTodoInput = z.infer<typeof aiScheduledTaskTodoSchema>;
+
+export const aiWorkflowTemplateIdSchema = z.enum([
+  'DAILY_SALES_BRIEFING', 'LOW_STOCK_REPLENISH', 'ORDER_TO_INVOICE', 'EXCEPTION_RISK_REVIEW',
+]);
+export type AiWorkflowTemplateId = z.infer<typeof aiWorkflowTemplateIdSchema>;
+
+export const aiWorkflowTemplateApplySchema = z.object({
+  templateId: aiWorkflowTemplateIdSchema,
+  name: z.string().trim().min(1).max(100).optional(),
+  scheduleConfig: aiTaskScheduleConfigSchema.optional(),
+  notifyUserId: z.string().uuid().optional(),
+}).strict();
+export type AiWorkflowTemplateApplyInput = z.infer<typeof aiWorkflowTemplateApplySchema>;
+
+export const aiScheduledTaskCommandSchema = z.object({
+  text: z.string().trim().min(1).max(500),
+}).strict();
+export type AiScheduledTaskCommandInput = z.infer<typeof aiScheduledTaskCommandSchema>;
+
+export const automationRetrySchema = z.object({
+  runIds: z.array(z.string().uuid()).min(1).max(20),
+}).strict();
+export type AutomationRetryInput = z.infer<typeof automationRetrySchema>;

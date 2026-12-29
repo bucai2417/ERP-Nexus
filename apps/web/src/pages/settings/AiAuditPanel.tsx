@@ -166,6 +166,16 @@ export function AiAuditPanel() {
           </div>
           <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>{t('ai.auditPanel.costHint')}</Text>
 
+          <Card size="small" title={t('extAgent.channelStats')} style={{ marginBottom: 12 }}>
+            <Space size={10} wrap>
+              {(data.byChannel ?? []).map(row => (
+                <Tag key={row.channel} bordered={false} color={row.channel === 'mcp' ? 'purple' : row.channel === 'schedule' ? 'gold' : 'blue'}>
+                  {t(`extAgent.channelName.${row.channel}`)} · {formatNumber(row.calls)} / {t('ai.auditPanel.colFailures')} {formatNumber(row.failures)}（{formatPercent(row.failureRate)}）
+                </Tag>
+              ))}
+            </Space>
+          </Card>
+
           <Card
             size="small"
             title={t('ai.auditPanel.byTool')}
@@ -191,6 +201,20 @@ export function AiAuditPanel() {
                   width: 110,
                   render: (value: string) => (
                     <Tag bordered={false} color={value === 'openapi' ? 'blue' : 'green'} style={{ margin: 0 }}>{value}</Tag>
+                  ),
+                },
+                {
+                  title: t('extAgent.channel'),
+                  dataIndex: 'channels',
+                  width: 150,
+                  render: (value: string[] = []) => (
+                    <Space size={4} wrap>
+                      {(value.length ? value : ['web']).map(ch => (
+                        <Tag key={ch} bordered={false} color={ch === 'mcp' ? 'purple' : ch === 'schedule' ? 'gold' : 'default'}>
+                          {t(`extAgent.channelName.${ch}`)}
+                        </Tag>
+                      ))}
+                    </Space>
                   ),
                 },
                 { title: t('ai.auditPanel.colCalls'), dataIndex: 'calls', align: 'right', className: 'num', width: 90, render: formatNumber },

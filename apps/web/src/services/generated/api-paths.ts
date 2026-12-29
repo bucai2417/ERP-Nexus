@@ -42,6 +42,9 @@ export const API_PATHS = {
   "/api/v1/system/metrics": [
     "GET"
   ],
+  "/api/v1/auth/demo-hint": [
+    "GET"
+  ],
   "/api/v1/auth/login": [
     "POST"
   ],
@@ -641,6 +644,60 @@ export const API_PATHS = {
   "/api/v1/ai/audit": [
     "GET"
   ],
+  "/api/v1/ai/scheduled-tasks/templates": [
+    "GET"
+  ],
+  "/api/v1/ai/scheduled-tasks/templates/apply": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/batch": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/command": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/todos": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/schedule/preview": [
+    "GET"
+  ],
+  "/api/v1/ai/scheduled-tasks": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/from-chat": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/{id}": [
+    "GET",
+    "PATCH",
+    "DELETE"
+  ],
+  "/api/v1/ai/scheduled-tasks/{id}/run": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/{id}/clone": [
+    "POST"
+  ],
+  "/api/v1/ai/scheduled-tasks/{id}/runs": [
+    "GET"
+  ],
+  "/api/v1/ai/external-access": [
+    "GET",
+    "PATCH"
+  ],
+  "/api/v1/ai/external-access/tokens": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/ai/external-access/tokens/{id}/revoke": [
+    "POST"
+  ],
+  "/api/v1/ai/mcp": [
+    "POST",
+    "GET"
+  ],
   "/api/v1/finance/summary": [
     "GET"
   ],
@@ -950,6 +1007,9 @@ export const API_PATHS = {
     "GET",
     "POST"
   ],
+  "/api/v1/attachments/multipart": [
+    "POST"
+  ],
   "/api/v1/attachments/{id}/download": [
     "GET"
   ],
@@ -987,7 +1047,16 @@ export const API_PATHS = {
     "PATCH",
     "DELETE"
   ],
+  "/api/v1/automation/rules/dry-run": [
+    "POST"
+  ],
   "/api/v1/automation/runs": [
+    "GET"
+  ],
+  "/api/v1/automation/runs/retry": [
+    "POST"
+  ],
+  "/api/v1/automation/dead-letters": [
     "GET"
   ],
   "/api/v1/automation/replenish/policies": [

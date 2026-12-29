@@ -11,25 +11,38 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import {
   ERROR_CODES,
+  type AutomationActionConfig,
   type AutomationRuleCreateInput,
   type AutomationRuleUpdateInput,
   type ReorderPolicyCreateInput,
   type ReorderPolicyUpdateInput,
 } from '@nexus/shared';
 import { registerAutomationHandler, type AutomationEvent } from '../../common/automation-bus';
+import { nextDocumentNo } from '../../common/document-number';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
 import {
+  aiScheduledTask,
+  aiScheduledTaskRun,
+  automationDeadLetter,
   automationRule,
   automationRun,
+  deliveryOrder,
+  deliveryOrderLine,
+  financePayment,
   inventoryBalance,
+  invoice,
   material,
   purchaseOrder,
   purchaseOrderLine,
   reorderPolicy,
+  role,
   salesOrder,
+  salesOrderLine,
   supplier,
   tenant,
+  userRole,
+  userTenantMembership,
   warehouse,
 } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
@@ -44,6 +57,8 @@ export interface AutomationRequestMeta {
   requestId?: string | null;
   clientIp?: string | null;
 }
+
+type RuleRow = typeof automationRule.$inferSelect;
 
 @Injectable()
 export class AutomationService implements OnModuleInit {
@@ -81,6 +96,7 @@ export class AutomationService implements OnModuleInit {
           triggerType: input.triggerType,
           actionType: input.actionType,
           conditions: (input.conditions ?? {}) as Record<string, unknown>,
+          actionConfig: (input.actionConfig ?? null) as Record<string, unknown> | null,
           enabled: input.enabled ?? true,
           createdBy: actorId,
         })
@@ -119,19 +135,13 @@ export class AutomationService implements OnModuleInit {
         .limit(1);
       if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-automation-rule-does-not-exist') });
       const actionType = input.actionType ?? existing.actionType;
-      const orderTrigger =
-        existing.triggerType.startsWith('SALES_ORDER') || existing.triggerType.startsWith('PURCHASE_ORDER');
-      if (actionType === 'AUTO_INVOICE' && !orderTrigger) {
-        throw new BadRequestException({
-          code: ERROR_CODES.VALIDATION_FAILED,
-          message: '自动开票仅支持订单类触发（销售/采购订单批准或完成）',
-        });
-      }
+      this.assertActionTrigger(existing.triggerType, actionType);
       const [row] = await tx
         .update(automationRule)
         .set({
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.conditions !== undefined ? { conditions: input.conditions as Record<string, unknown> } : {}),
+          ...(input.actionConfig !== undefined ? { actionConfig: (input.actionConfig ?? null) as Record<string, unknown> | null } : {}),
           ...(input.actionType !== undefined ? { actionType: input.actionType } : {}),
           ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
           updatedAt: new Date(),
@@ -157,6 +167,21 @@ export class AutomationService implements OnModuleInit {
     });
   }
 
+  private assertActionTrigger(triggerType: string, actionType: string) {
+    if (actionType === 'AUTO_INVOICE' && !(triggerType.startsWith('SALES_ORDER') || triggerType.startsWith('PURCHASE_ORDER'))) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: '自动开票仅支持订单类触发（销售/采购订单批准或完成）',
+      });
+    }
+    if (actionType === 'CREATE_DRAFT_DELIVERY' && !triggerType.startsWith('SALES_ORDER')) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '生成发货单草稿仅支持销售订单触发' });
+    }
+    if (actionType === 'CREATE_DRAFT_PO' && !triggerType.startsWith('PURCHASE_ORDER')) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '生成采购订单草稿仅支持采购订单触发' });
+    }
+  }
+
   async deleteRule(tenantId: string, actorId: string, id: string, meta: AutomationRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       const [row] = await tx
@@ -177,10 +202,15 @@ export class AutomationService implements OnModuleInit {
     });
   }
 
-  async listRuns(tenantId: string, query: { page: number; size: number; kind?: string }) {
+  async listRuns(tenantId: string, query: {
+    page: number; size: number; kind?: string; status?: string; ruleId?: string; entityNo?: string;
+  }) {
     return withTenant(this.database, tenantId, async (tx) => {
       const conditions = [eq(automationRun.tenantId, tenantId)];
       if (query.kind) conditions.push(eq(automationRun.kind, query.kind));
+      if (query.status) conditions.push(eq(automationRun.status, query.status));
+      if (query.ruleId) conditions.push(eq(automationRun.ruleId, query.ruleId));
+      if (query.entityNo) conditions.push(sql`${automationRun.entityNo} ilike ${'%' + query.entityNo.slice(0, 80) + '%'}`);
       const where = and(...conditions);
       const [countRow] = await tx.select({ count: sql<number>`count(*)::int` }).from(automationRun).where(where);
       const items = await tx
@@ -190,8 +220,191 @@ export class AutomationService implements OnModuleInit {
         .orderBy(desc(automationRun.createdAt), desc(automationRun.id))
         .limit(query.size)
         .offset((query.page - 1) * query.size);
-      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size };
+      const statsRows = await tx
+        .select({ status: automationRun.status, count: sql<number>`count(*)::int` })
+        .from(automationRun)
+        .where(eq(automationRun.tenantId, tenantId))
+        .groupBy(automationRun.status);
+      const stats = { SUCCESS: 0, FAILED: 0, SKIPPED: 0 };
+      for (const row of statsRows) {
+        if (row.status in stats) stats[row.status as keyof typeof stats] = row.count;
+      }
+      return { items, total: countRow?.count ?? 0, page: query.page, size: query.size, stats };
     });
+  }
+
+  /** 将业务事件补全扩展属性（客户/供应商/物料/仓库/状态/部门/发起人），供全量规则条件匹配。 */
+  private async enrichEvent(event: AutomationEvent): Promise<AutomationEvent> {
+    try {
+      return await this.loadEvent(event.tenantId, event.triggerType, event.entityId);
+    } catch {
+      return event;
+    }
+  }
+
+  private async loadEvent(tenantId: string, triggerType: string, entityId: string): Promise<AutomationEvent> {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const salesTrigger = triggerType.startsWith('SALES_ORDER');
+      const orderTrigger = salesTrigger || triggerType.startsWith('PURCHASE_ORDER');
+      if (orderTrigger) {
+        const table = salesTrigger ? salesOrder : purchaseOrder;
+        const [order] = await tx.select().from(table)
+          .where(and(eq(table.tenantId, tenantId), eq(table.id, entityId))).limit(1);
+        if (!order) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '单据不存在' });
+        const partyId = salesTrigger ? (order as typeof salesOrder.$inferSelect).customerId : (order as typeof purchaseOrder.$inferSelect).supplierId;
+        const lineTable = salesTrigger ? salesOrderLine : purchaseOrderLine;
+        const lines = await tx.select({ materialId: lineTable.materialId }).from(lineTable)
+          .where(and(eq(lineTable.tenantId, tenantId), eq(lineTable.orderId, entityId))).limit(20);
+        const attrs: Record<string, string | null> = {
+          partyId, status: order.status, initiatorId: order.createdBy ?? null,
+          materialId: lines[0]?.materialId ?? null,
+        };
+        const [member] = await tx.select({ orgUnitId: userTenantMembership.orgUnitId })
+          .from(userTenantMembership)
+          .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, order.createdBy ?? '')))
+          .limit(1);
+        attrs.orgUnitId = member?.orgUnitId ?? null;
+        return {
+          tenantId, triggerType: triggerType as AutomationEvent['triggerType'],
+          entityType: salesTrigger ? 'sales-order' : 'purchase-order',
+          entityId, entityNo: order.documentNo, amount: order.totalAmount,
+          ownerId: order.createdBy ?? null, link: salesTrigger ? '/sales/orders' : '/purchase/orders',
+          attrs,
+        };
+      }
+      if (triggerType === 'INVOICE_ISSUED') {
+        const [row] = await tx.select().from(invoice)
+          .where(and(eq(invoice.tenantId, tenantId), eq(invoice.id, entityId))).limit(1);
+        if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '发票不存在' });
+        const [order] = await tx.select({ status: salesOrder.status }).from(salesOrder)
+          .where(and(eq(salesOrder.tenantId, tenantId), eq(salesOrder.id, row.sourceOrderId))).limit(1);
+        return {
+          tenantId, triggerType, entityType: 'invoice', entityId, entityNo: row.invoiceNo,
+          amount: row.totalAmount, ownerId: row.createdBy ?? null, link: '/finance',
+          attrs: { partyId: null, status: row.status, initiatorId: row.createdBy ?? null, orderStatus: order?.status ?? null },
+        };
+      }
+      if (triggerType === 'PAYMENT_REGISTERED') {
+        const [row] = await tx.select().from(financePayment)
+          .where(and(eq(financePayment.tenantId, tenantId), eq(financePayment.id, entityId))).limit(1);
+        if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '收付款不存在' });
+        return {
+          tenantId, triggerType, entityType: 'finance_payment',
+          entityId, entityNo: row.paymentNo, amount: row.amount,
+          ownerId: row.createdBy ?? null, link: '/finance',
+          attrs: { status: row.status ?? null, initiatorId: row.createdBy ?? null },
+        };
+      }
+      const [run] = await tx.select().from(aiScheduledTaskRun)
+        .where(and(eq(aiScheduledTaskRun.tenantId, tenantId), eq(aiScheduledTaskRun.id, entityId))).limit(1);
+      if (!run) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: 'AI 定时任务运行记录不存在' });
+      const [task] = await tx.select().from(aiScheduledTask)
+        .where(and(eq(aiScheduledTask.tenantId, tenantId), eq(aiScheduledTask.id, run.taskId))).limit(1);
+      return {
+        tenantId, triggerType: 'AI_TASK_SUCCEEDED', entityType: 'ai_scheduled_task_run',
+        entityId, entityNo: task?.name ?? 'AI 定时任务', amount: '0',
+        ownerId: task?.createdBy ?? null, link: '/automation',
+        attrs: { status: run.status, initiatorId: task?.createdBy ?? null },
+      };
+    });
+  }
+
+  /** 试运行：按已保存规则对指定单据求命中与预期动作，不产生写操作与运行日志。 */
+  async dryRun(tenantId: string, actorId: string, input: { triggerType: string; entityId: string }, meta: AutomationRequestMeta) {
+    const event = await this.loadEvent(tenantId, input.triggerType, input.entityId);
+    return withTenant(this.database, tenantId, async (tx) => {
+      const rules = await tx.select().from(automationRule)
+        .where(and(
+          eq(automationRule.tenantId, tenantId),
+          eq(automationRule.triggerType, event.triggerType),
+          eq(automationRule.enabled, true),
+        ))
+        .orderBy(automationRule.id);
+      const items = rules.map((rule) => {
+        const matched = this.matches(rule, event);
+        return {
+          ruleId: rule.id, ruleName: rule.name, actionType: rule.actionType,
+          matched: matched.ok, reason: matched.reason,
+        };
+      });
+      await this.audit.record(tx, {
+        tenantId, userId: actorId, action: 'automation.rule.dry_run',
+        resourceType: 'automation_rule', resourceId: null,
+        payload: { triggerType: event.triggerType, entityNo: event.entityNo, matched: items.filter(i => i.matched).length },
+        ...meta,
+      });
+      return { entityNo: event.entityNo, amount: event.amount, items };
+    });
+  }
+
+  /** 读取并立即重试失败运行记录（最多 3 次），成功后关闭对应死信。 */
+  async retryRuns(tenantId: string, actorId: string, runIds: string[], meta: AutomationRequestMeta) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const runs = await tx.select().from(automationRun)
+        .where(and(
+          eq(automationRun.tenantId, tenantId),
+          eq(automationRun.status, 'FAILED'),
+          inArray(automationRun.id, runIds),
+        ))
+        .limit(20);
+      let retried = 0;
+      let succeeded = 0;
+      let failed = 0;
+      for (const run of runs) {
+        const payload = run.eventPayload as Record<string, unknown> | null;
+        if (!payload || !run.ruleId || typeof payload.triggerType !== 'string' || typeof payload.entityId !== 'string') continue;
+        const [rule] = await tx.select().from(automationRule)
+          .where(and(eq(automationRule.tenantId, tenantId), eq(automationRule.id, run.ruleId))).limit(1);
+        if (!rule || !rule.enabled) continue;
+        const event = this.eventFromPayload(tenantId, payload);
+        const [dedup] = await tx.select({ id: automationRun.id }).from(automationRun)
+          .where(and(
+            eq(automationRun.tenantId, tenantId), eq(automationRun.ruleId, rule.id),
+            eq(automationRun.entityId, event.entityId), eq(automationRun.status, 'SUCCESS'),
+          )).limit(1);
+        if (dedup) continue;
+        let status: 'SUCCESS' | 'FAILED' | 'SKIPPED' = 'FAILED';
+        let message = '重试执行失败，请检查服务日志';
+        try {
+          ({ status, message } = await tx.transaction((actionTx) => this.executeRule(actionTx, event, rule)));
+        } catch (err) {
+          status = err instanceof ConflictException ? 'SKIPPED' : 'FAILED';
+          message = err instanceof HttpException ? err.message.slice(0, 400) : message;
+          if (!(err instanceof HttpException)) console.error('[automation] retry', run.id, err);
+        }
+        await tx.insert(automationRun).values({
+          tenantId, ruleId: rule.id, ruleName: rule.name, kind: 'RULE',
+          triggerType: event.triggerType, entityType: event.entityType,
+          entityId: event.entityId, entityNo: event.entityNo, actionType: rule.actionType,
+          status, message, retryCount: run.retryCount + 1, attemptNo: run.attemptNo + 1,
+          eventPayload: payload as Record<string, unknown>,
+        });
+        if (status === 'SUCCESS') {
+          await tx.update(automationRule)
+            .set({ runCount: sql`${automationRule.runCount} + 1`, lastRunAt: new Date() })
+            .where(and(eq(automationRule.tenantId, tenantId), eq(automationRule.id, rule.id)));
+          await tx.update(automationDeadLetter)
+            .set({ status: 'RESOLVED', updatedAt: new Date() })
+            .where(and(eq(automationDeadLetter.tenantId, tenantId), eq(automationDeadLetter.runId, run.id)));
+          succeeded += 1;
+        } else failed += 1;
+        retried += 1;
+      }
+      await this.audit.record(tx, {
+        tenantId, userId: actorId, action: 'automation.run.retry',
+        resourceType: 'automation_run', resourceId: null,
+        payload: { requested: runIds.length, retried, succeeded, failed }, ...meta,
+      });
+      return { retried, succeeded, failed };
+    });
+  }
+
+  async listDeadLetters(tenantId: string, status = 'OPEN') {
+    return withTenant(this.database, tenantId, async (tx) => ({
+      items: await tx.select().from(automationDeadLetter)
+        .where(and(eq(automationDeadLetter.tenantId, tenantId), eq(automationDeadLetter.status, status)))
+        .orderBy(desc(automationDeadLetter.createdAt)).limit(50),
+    }));
   }
 
   // ------------------------------------------------------------------ 事件处理
@@ -200,7 +413,8 @@ export class AutomationService implements OnModuleInit {
    * 处理一个业务事件：匹配启用的规则 → 条件过滤 → 去重 → 执行动作 → 写运行日志。
    * 运行在独立租户事务中（业务事务已提交后由事件总线调用）。
    */
-  async processEvent(event: AutomationEvent): Promise<void> {
+  async processEvent(rawEvent: AutomationEvent): Promise<void> {
+    const event = await this.enrichEvent(rawEvent);
     await withTenant(this.database, event.tenantId, async (tx) => {
       const rules = await tx
         .select()
@@ -215,16 +429,8 @@ export class AutomationService implements OnModuleInit {
         .orderBy(automationRule.id)
         .for('update');
       for (const rule of rules) {
-        const cond = (rule.conditions ?? {}) as { minAmount?: string; maxAmount?: string };
-        let passes = true;
-        try {
-          const amount = new Decimal(event.amount || '0');
-          if (cond.minAmount && amount.lt(cond.minAmount)) passes = false;
-          if (cond.maxAmount && amount.gt(cond.maxAmount)) passes = false;
-        } catch {
-          passes = false;
-        }
-        if (!passes) continue;
+        const matched = this.matches(rule, event);
+        if (!matched.ok) continue;
 
         // 同规则 + 同单据仅成功处理一次（幂等去重）
         const [dup] = await tx
@@ -252,7 +458,7 @@ export class AutomationService implements OnModuleInit {
           if (!(err instanceof HttpException)) console.error('[automation] rule', rule.id, err);
         }
 
-        await tx.insert(automationRun).values({
+        const [run] = await tx.insert(automationRun).values({
           tenantId: event.tenantId,
           ruleId: rule.id,
           ruleName: rule.name,
@@ -264,7 +470,12 @@ export class AutomationService implements OnModuleInit {
           actionType: rule.actionType,
           status,
           message: message || null,
-        });
+          eventPayload: this.payloadOf(event),
+        }).returning({ id: automationRun.id });
+
+        if (status === 'FAILED') {
+          await this.onFailure(tx, event, rule, run.id, message);
+        }
         if (status === 'SUCCESS') {
           await tx
             .update(automationRule)
@@ -289,22 +500,196 @@ export class AutomationService implements OnModuleInit {
     });
   }
 
+  private matches(rule: RuleRow, event: AutomationEvent): { ok: boolean; reason: string } {
+    const cond = (rule.conditions ?? {}) as {
+      minAmount?: string; maxAmount?: string; partyId?: string; warehouseId?: string;
+      materialId?: string; status?: string; orgUnitId?: string; initiatorId?: string;
+    };
+    let amount: Decimal;
+    try {
+      amount = new Decimal(event.amount || '0');
+    } catch {
+      return { ok: false, reason: '事件金额非法' };
+    }
+    if (cond.minAmount && amount.lt(cond.minAmount)) return { ok: false, reason: '金额低于下限' };
+    if (cond.maxAmount && amount.gt(cond.maxAmount)) return { ok: false, reason: '金额高于上限' };
+    const attrs = event.attrs ?? {};
+    const checks: [string | undefined, string | null | undefined, string][] = [
+      [cond.partyId, attrs.partyId ?? null, '客户/供应商不匹配'],
+      [cond.warehouseId, attrs.warehouseId ?? null, '仓库不匹配'],
+      [cond.materialId, attrs.materialId ?? null, '物料不匹配'],
+      [cond.status, attrs.status ?? null, '单据状态不匹配'],
+      [cond.orgUnitId, attrs.orgUnitId ?? null, '发起部门不匹配'],
+      [cond.initiatorId, attrs.initiatorId ?? event.ownerId ?? null, '发起人不匹配'],
+    ];
+    for (const [expected, actual, reason] of checks) {
+      if (expected && expected !== actual) return { ok: false, reason };
+    }
+    return { ok: true, reason: '命中' };
+  }
+
+  private payloadOf(event: Omit<AutomationEvent, 'triggerType'> & { triggerType: string }) {
+    return {
+      triggerType: event.triggerType, entityType: event.entityType, entityId: event.entityId,
+      entityNo: event.entityNo ?? null, amount: event.amount, ownerId: event.ownerId ?? null,
+      link: event.link ?? null, detail: event.detail ?? null, attrs: event.attrs ?? {},
+    };
+  }
+
+  private eventFromPayload(tenantId: string, payload: Record<string, unknown>): AutomationEvent {
+    return {
+      tenantId,
+      triggerType: payload.triggerType as AutomationEvent['triggerType'],
+      entityType: String(payload.entityType ?? ''),
+      entityId: String(payload.entityId),
+      entityNo: payload.entityNo ? String(payload.entityNo) : null,
+      amount: String(payload.amount ?? '0'),
+      ownerId: payload.ownerId ? String(payload.ownerId) : null,
+      link: payload.link ? String(payload.link) : null,
+      detail: payload.detail ? String(payload.detail) : null,
+      attrs: (payload.attrs ?? {}) as Record<string, string | null>,
+    };
+  }
+
+  private async onFailure(
+    tx: Database, event: AutomationEvent, rule: { id: string; name: string; actionType: string },
+    runId: string, message: string,
+  ): Promise<void> {
+    await tx.insert(automationDeadLetter).values({
+      tenantId: event.tenantId, ruleId: rule.id, ruleName: rule.name, runId,
+      triggerType: event.triggerType, entityType: event.entityType,
+      entityId: event.entityId, entityNo: event.entityNo ?? null,
+      actionType: rule.actionType, eventPayload: this.payloadOf(event),
+      error: message.slice(0, 500), attempts: 1, status: 'OPEN',
+    });
+    const admins = await tx
+      .select({ userId: userRole.userId })
+      .from(userRole)
+      .innerJoin(role, and(eq(role.id, userRole.roleId), eq(role.tenantId, event.tenantId)))
+      .where(eq(role.roleCode, 'ADMIN'))
+      .limit(5);
+    for (const admin of admins) {
+      await pushNotification(tx, {
+        tenantId: event.tenantId,
+        userId: admin.userId,
+        type: 'AUTOMATION_FAILURE',
+        title: `【自动化告警】规则「${rule.name}」执行失败`,
+        content: `${event.entityNo ?? event.entityType}：${message.slice(0, 300)}，可在自动化中心重试`,
+        link: '/automation',
+      });
+    }
+  }
+
+  private async notifyTargets(
+    tx: Database, event: AutomationEvent, rule: RuleRow,
+    config: AutomationActionConfig, title: string, content: string,
+  ): Promise<number> {
+    let userIds: string[] = [];
+    if (config.userId) {
+      userIds = [config.userId];
+    } else if (config.roleId || config.orgUnitId) {
+      const conditions = [eq(userTenantMembership.tenantId, event.tenantId), eq(userTenantMembership.membershipStatus, 'ACTIVE')];
+      if (config.orgUnitId) conditions.push(eq(userTenantMembership.orgUnitId, config.orgUnitId));
+      const members = await tx.select({ userId: userTenantMembership.userId }).from(userTenantMembership).where(and(...conditions));
+      let eligible = new Set(members.map(m => m.userId));
+      if (config.roleId) {
+        const assigned = await tx.select({ userId: userRole.userId }).from(userRole)
+          .where(and(eq(userRole.tenantId, event.tenantId), eq(userRole.roleId, config.roleId)));
+        eligible = new Set(assigned.map(a => a.userId).filter(id => eligible.has(id)));
+      }
+      userIds = [...eligible].slice(0, 100);
+    } else if (event.ownerId) {
+      userIds = [event.ownerId];
+    }
+    if (!userIds.length) return 0;
+    const type = rule.actionType === 'CREATE_TODO' ? 'AUTOMATION_TODO' : 'AUTOMATION';
+    for (const userId of userIds) {
+      await pushNotification(tx, {
+        tenantId: event.tenantId, userId, type,
+        title, content, link: event.link ?? null,
+      });
+    }
+    return userIds.length;
+  }
+
   private async executeRule(
     tx: Database,
     event: AutomationEvent,
     rule: typeof automationRule.$inferSelect,
   ): Promise<{ status: 'SUCCESS' | 'SKIPPED'; message: string }> {
-    if (rule.actionType === 'NOTIFY') {
-      if (!event.ownerId) return { status: 'SKIPPED', message: '无可通知对象（单据无创建人）' };
-      await pushNotification(tx, {
-        tenantId: event.tenantId,
-        userId: event.ownerId,
-        type: 'AUTOMATION',
-        title: `【自动化】${rule.name}`,
-        content: `${event.entityNo ?? event.entityType} 金额 ${event.amount} 触发规则「${rule.name}」${event.detail ? `：${event.detail}` : ''}`,
-        link: event.link ?? null,
-      });
-      return { status: 'SUCCESS', message: '已发送站内通知' };
+    const config = (rule.actionConfig ?? {}) as AutomationActionConfig;
+    if (rule.actionType === 'NOTIFY' || rule.actionType === 'CREATE_TODO') {
+      const title = config.title?.trim() || `【自动化${rule.actionType === 'CREATE_TODO' ? '待办' : ''}】${rule.name}`;
+      const content = config.content?.trim() || `${event.entityNo ?? event.entityType} 金额 ${event.amount} 触发规则「${rule.name}」${event.detail ? `：${event.detail}` : ''}`;
+      const count = await this.notifyTargets(tx, event, rule, config, title, content);
+      if (!count) return { status: 'SKIPPED', message: '无可通知对象（请检查规则接收人或单据创建人）' };
+      return { status: 'SUCCESS', message: `已发送${rule.actionType === 'CREATE_TODO' ? '待办提醒' : '站内通知'} ${count} 条` };
+    }
+    if (rule.actionType === 'CREATE_DRAFT_PO') {
+      if (!event.triggerType.startsWith('PURCHASE_ORDER')) return { status: 'SKIPPED', message: '仅支持采购订单触发' };
+      const [order] = await tx.select().from(purchaseOrder)
+        .where(and(eq(purchaseOrder.tenantId, event.tenantId), eq(purchaseOrder.id, event.entityId))).limit(1);
+      if (!order) return { status: 'SKIPPED', message: '采购订单不存在' };
+      const lines = await tx.select().from(purchaseOrderLine)
+        .where(and(eq(purchaseOrderLine.tenantId, event.tenantId), eq(purchaseOrderLine.orderId, event.entityId)));
+      const supplierId = config.supplierId ?? order.supplierId;
+      const [sup] = await tx.select({ status: supplier.status }).from(supplier)
+        .where(and(eq(supplier.tenantId, event.tenantId), eq(supplier.id, supplierId))).limit(1);
+      if (!sup || sup.status !== 'ACTIVE') {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '下游采购供应商不存在或已停用' });
+      }
+      const creator = event.ownerId ?? order.createdBy ?? rule.createdBy;
+      if (!creator) return { status: 'SKIPPED', message: '缺少单据创建人' };
+      const [existing] = await tx.select({ id: purchaseOrder.id }).from(purchaseOrder)
+        .where(and(eq(purchaseOrder.tenantId, event.tenantId), eq(purchaseOrder.remark, `自动化规则：${rule.name} · ${order.documentNo}`)))
+        .limit(1);
+      if (existing) return { status: 'SKIPPED', message: '已生成下游采购草稿，跳过重复创建' };
+      const created = await this.purchase.createDraft(tx, event.tenantId, creator, {
+        supplierId,
+        businessDate: new Date().toISOString().slice(0, 10),
+        remark: `自动化规则：${rule.name} · ${order.documentNo}`.slice(0, 500),
+        lines: lines.map(l => ({
+          materialId: l.materialId, quantity: l.quantity, unitPrice: l.unitPrice, taxRate: l.taxRate,
+        })),
+      }, order.legalEntityId, {});
+      return { status: 'SUCCESS', message: `已生成采购订单草稿 ${created.documentNo}` };
+    }
+    if (rule.actionType === 'CREATE_DRAFT_DELIVERY') {
+      if (!event.triggerType.startsWith('SALES_ORDER')) return { status: 'SKIPPED', message: '仅支持销售订单触发' };
+      const [order] = await tx.select().from(salesOrder)
+        .where(and(eq(salesOrder.tenantId, event.tenantId), eq(salesOrder.id, event.entityId))).limit(1);
+      if (!order || !['APPROVED', 'COMPLETED'].includes(order.status)) {
+        return { status: 'SKIPPED', message: '销售订单不存在或状态不允许发货' };
+      }
+      const warehouseId = config.warehouseId;
+      if (!warehouseId) return { status: 'SKIPPED', message: '请在动作配置中指定发货仓库' };
+      const [wh] = await tx.select({ status: warehouse.status }).from(warehouse)
+        .where(and(eq(warehouse.tenantId, event.tenantId), eq(warehouse.id, warehouseId))).limit(1);
+      if (!wh || wh.status !== 'ACTIVE') return { status: 'SKIPPED', message: '发货仓库不存在或已停用' };
+      const [existing] = await tx.select({ id: deliveryOrder.id }).from(deliveryOrder)
+        .where(and(eq(deliveryOrder.tenantId, event.tenantId), eq(deliveryOrder.remark, `自动化规则：${rule.name} · ${order.documentNo}`)))
+        .limit(1);
+      if (existing) return { status: 'SKIPPED', message: '已生成发货单草稿，跳过重复创建' };
+      const lines = await tx.select().from(salesOrderLine)
+        .where(and(eq(salesOrderLine.tenantId, event.tenantId), eq(salesOrderLine.orderId, event.entityId)));
+      if (!lines.length) return { status: 'SKIPPED', message: '销售订单无明细行' };
+      const today = new Date().toISOString().slice(0, 10);
+      const documentNo = await nextDocumentNo(tx, event.tenantId, 'DELIVERY_ORDER', 'DO');
+      const [delivery] = await tx.insert(deliveryOrder).values({
+        tenantId: event.tenantId, legalEntityId: order.legalEntityId, documentNo,
+        salesOrderId: order.id, warehouseId, deliveryDate: today,
+        remark: `自动化规则：${rule.name} · ${order.documentNo}`.slice(0, 500),
+        createdBy: event.ownerId ?? order.createdBy ?? rule.createdBy ?? null,
+      }).returning();
+      let seq = 0;
+      for (const line of lines) {
+        seq += 1;
+        await tx.insert(deliveryOrderLine).values({
+          tenantId: event.tenantId, deliveryOrderId: delivery.id, lineNo: seq,
+          salesOrderLineId: line.id, materialId: line.materialId, quantity: line.quantity,
+        });
+      }
+      return { status: 'SUCCESS', message: `已生成发货单草稿 ${documentNo}（仓库待确认）` };
     }
     if (rule.actionType !== 'AUTO_INVOICE') return { status: 'SKIPPED', message: `未知动作 ${rule.actionType}` };
 
@@ -446,14 +831,10 @@ export class AutomationService implements OnModuleInit {
         .where(and(eq(reorderPolicy.tenantId, tenantId), eq(reorderPolicy.id, id)))
         .limit(1);
       if (!existing) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-replenishment-policy-does-not-exist') });
-      if (input.supplierId !== undefined) {
-        await this.validateRefs(tx, tenantId, existing.warehouseId, undefined, input.supplierId);
-      }
-      const minQty = input.minQty !== undefined ? new Decimal(input.minQty) : new Decimal(existing.minQty);
-      const maxQty = input.maxQty !== undefined ? new Decimal(input.maxQty) : new Decimal(existing.maxQty);
-      if (maxQty.lte(minQty)) {
-        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-replenishment-target-must-be-greater-than-') });
-      }
+      const minQty = new Decimal(input.minQty ?? existing.minQty);
+      const maxQty = new Decimal(input.maxQty ?? existing.maxQty);
+      if (input.minQty || input.maxQty) await this.validateRefs(tx, tenantId, existing.warehouseId, undefined, input.supplierId);
+      if (input.supplierId) await this.validateRefs(tx, tenantId, existing.warehouseId, undefined, input.supplierId);
       const [row] = await tx
         .update(reorderPolicy)
         .set({
@@ -632,13 +1013,18 @@ export class AutomationService implements OnModuleInit {
         triggered += 1;
       } catch (err) {
         if (!(err instanceof HttpException)) console.error('[automation] replenish', policy.id, err);
-        await tx.insert(automationRun).values({
+        const [runRow] = await tx.insert(automationRun).values({
           ...run,
           entityType: 'reorder-policy',
           entityId: policy.id,
           status: 'FAILED',
           message: err instanceof HttpException ? err.message.slice(0, 400) : '生成采购草稿失败，请检查服务日志',
-        });
+        }).returning({ id: automationRun.id });
+        await this.onFailure(tx, {
+          tenantId, triggerType: 'SALES_ORDER_APPROVED', entityType: 'reorder-policy',
+          entityId: policy.id, amount: '0', ownerId: actorId,
+        }, { id: policy.id, name: label, actionType: 'CREATE_DRAFT_PO' },
+        runRow.id, err instanceof HttpException ? err.message.slice(0, 400) : '生成采购草稿失败');
         failed += 1;
       }
     }

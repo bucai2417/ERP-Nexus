@@ -3,7 +3,7 @@ import { ERROR_CODES } from '@nexus/shared';
 import * as argon2 from 'argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import { LoginRateLimiter } from '../../common/login-rate-limit';
-import { resolveAccessibleLegalEntities, resolvePermissions } from './access';
+import { resolveAccessSnapshot, resolveAccessibleLegalEntities } from './access';
 import { v7 as uuidv7 } from 'uuid';
 import { DEFAULT_ADMIN_PASSWORD } from '../../common/default-admin';
 import { sessionStore } from '../../common/session-store';
@@ -20,6 +20,25 @@ import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
 import { t } from '../../common/i18n';
+
+/** 固定成本 Argon2 校验用的预生成哈希，避免不存在账号时响应耗时泄露账号是否存在。 */
+const DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=65536,t=3,p=1$P3HHKG0J70z2A847RQ+Heg$zF1Eh99MfhnS8cOroK5POPy9WAdtijGVxykO++WtElo';
+const WEAK_PASSWORDS = new Set(['12345678', 'password', 'password1', 'qwerty123', 'admin12345', '11111111', 'abc12345']);
+
+export function hashPassword(password: string): Promise<string> {
+  return argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: Number(process.env.NEXUS_ARGON2_MEMORY_COST ?? 65536),
+    timeCost: Number(process.env.NEXUS_ARGON2_TIME_COST ?? 3),
+    parallelism: 1,
+  });
+}
+
+export function assertPasswordStrength(password: string): void {
+  if (WEAK_PASSWORDS.has(password.toLowerCase())) throw invalid('密码过于简单，请更换更复杂的密码');
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z0-9]/].filter((re) => re.test(password)).length;
+  if (kinds < 2) throw invalid('密码需包含至少两类字符（大小写字母、数字或符号）');
+}
 
 function invalidCredentials(): UnauthorizedException {
   return new UnauthorizedException({ code: ERROR_CODES.AUTH_INVALID_CREDENTIALS, message: '用户名或密码错误' });
@@ -103,7 +122,10 @@ export class AuthService {
       .from(userAccount)
       .where(eq(userAccount.loginName, loginName))
       .limit(1);
-    if (!user || user.accountStatus !== 'ACTIVE') throw invalidCredentials();
+    if (!user || user.accountStatus !== 'ACTIVE') {
+      await argon2.verify(DUMMY_PASSWORD_HASH, password).catch(() => false);
+      throw invalidCredentials();
+    }
 
     const now = Date.now();
     if (user.lockedUntil && user.lockedUntil.getTime() > now) {
@@ -156,10 +178,9 @@ export class AuthService {
     }
 
     if (!tenantRow || tenantRow.status !== 'ACTIVE') throw invalidCredentials();
-    const { access, books } = await withTenant(this.database, tenantId, async (tx) => ({
-      access: await resolvePermissions(tx, tenantId, user.id),
-      books: await resolveAccessibleLegalEntities(tx, tenantId, user.id),
-    }));
+    const { access, books } = await withTenant(this.database, tenantId, (tx) =>
+      resolveAccessSnapshot(tx, tenantId, user.id),
+    );
     if (!access) throw invalidCredentials();
 
     const [accepted] = await this.database.update(userAccount).set({
@@ -210,7 +231,8 @@ export class AuthService {
     if (currentPassword === newPassword) throw invalid('新密码不能与当前密码相同');
     if (newPassword.length < 8 || newPassword.length > 128) throw invalid('新密码长度须为 8–128 位');
     if (newPassword === DEFAULT_ADMIN_PASSWORD) throw invalid('不能使用公开的演示默认密码');
-    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+    assertPasswordStrength(newPassword);
+    const passwordHash = await hashPassword(newPassword);
     await withTenant(this.database, tenantId, async (tx) => {
       const [updated] = await tx.update(userAccount).set({
         passwordHash, mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null, updatedAt: new Date(),

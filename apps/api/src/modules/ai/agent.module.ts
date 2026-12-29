@@ -27,9 +27,10 @@ import { RagChatService } from './rag/chat.service';
 import { ChatAttachmentService } from './rag/chat-attachment.service';
 import { KbConnectorController } from './rag/connector.controller';
 import { KbConnectorService } from './rag/connector.service';
+import { AiScheduledTaskModule } from './scheduled-task/ai-scheduled-task.module';
 
 @Module({
-  imports: [SalesModule, PurchaseModule],
+  imports: [SalesModule, PurchaseModule, AiScheduledTaskModule],
   controllers: [
     AgentController, AiConfigController, AiKnowledgeController, ReportsController,
     RagController, EmbeddingController, RagChatController, ChatAttachmentController, ModelController,
@@ -40,6 +41,6 @@ import { KbConnectorService } from './rag/connector.service';
     RagKnowledgeService, EmbeddingProviderService, LocalEmbeddingRuntime, VectorStore, ModelRegistryService,
     RagChatService, ChatAttachmentService, KbConnectorService, AiInsightsService,
   ],
-  exports: [RagKnowledgeService, EmbeddingProviderService, VectorStore, KbConnectorService],
+  exports: [RagKnowledgeService, EmbeddingProviderService, VectorStore, KbConnectorService, RagChatService, AiToolCatalog, AiScheduledTaskModule],
 })
 export class AgentModule {}

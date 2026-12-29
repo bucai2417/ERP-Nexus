@@ -84,25 +84,27 @@ export async function resolvePermissions(tx: Database, tenantId: string, userId:
  * 用户当前可访问的具名法人账套（不含共享账套 null，共享账套对所有用户开放）。
  * 默认法人（若 ACTIVE）与显式授权（user_legal_entity_grant 且法人 ACTIVE）取并集，实时查库使撤销授权立即生效。
  */
-export async function resolveAccessibleLegalEntities(tx: Database, tenantId: string, userId: string) {
+export async function resolveAccessibleLegalEntities(tx: Database, tenantId: string, userId: string, knownRoles?: readonly string[]) {
   const [membership] = await tx
     .select({ defaultLegalEntityId: userTenantMembership.defaultLegalEntityId })
     .from(userTenantMembership)
     .where(and(eq(userTenantMembership.tenantId, tenantId), eq(userTenantMembership.userId, userId), eq(userTenantMembership.membershipStatus, 'ACTIVE')))
     .limit(1);
   if (!membership) return null;
-  const adminRows = await tx
-    .select({ id: role.id })
-    .from(userRole)
-    .innerJoin(role, and(eq(role.tenantId, tenantId), eq(role.id, userRole.roleId), eq(role.roleCode, ADMIN_ROLE_CODE)))
-    .where(and(
-      eq(userRole.tenantId, tenantId),
-      eq(userRole.userId, userId),
-      lte(userRole.validFrom, sql`current_timestamp`),
-      or(isNull(userRole.validTo), gt(userRole.validTo, sql`current_timestamp`)),
-    ))
-    .limit(1);
-  if (adminRows.length) {
+  const isAdminAccess = knownRoles
+    ? knownRoles.includes(ADMIN_ROLE_CODE)
+    : (await tx
+      .select({ id: role.id })
+      .from(userRole)
+      .innerJoin(role, and(eq(role.tenantId, tenantId), eq(role.id, userRole.roleId), eq(role.roleCode, ADMIN_ROLE_CODE)))
+      .where(and(
+        eq(userRole.tenantId, tenantId),
+        eq(userRole.userId, userId),
+        lte(userRole.validFrom, sql`current_timestamp`),
+        or(isNull(userRole.validTo), gt(userRole.validTo, sql`current_timestamp`)),
+      ))
+      .limit(1)).length > 0;
+  if (isAdminAccess) {
     const allActive = await tx
       .select({ id: legalEntity.id, entityCode: legalEntity.entityCode, entityName: legalEntity.entityName, baseCurrency: legalEntity.baseCurrency })
       .from(legalEntity)
@@ -129,6 +131,13 @@ export async function resolveAccessibleLegalEntities(tx: Database, tenantId: str
   const items = [...map.values()].sort((a, b) => a.entityCode.localeCompare(b.entityCode));
   const defaultEntityId = defaults[0]?.id ?? null;
   return { defaultEntityId, items, ids: items.map((i) => i.id) };
+}
+
+/** 单次事务内合并权限与法人账套快照，复用已解析角色以避免重复 JOIN 查询。 */
+export async function resolveAccessSnapshot(tx: Database, tenantId: string, userId: string) {
+  const access = await resolvePermissions(tx, tenantId, userId);
+  const books = access ? await resolveAccessibleLegalEntities(tx, tenantId, userId, access.roles) : null;
+  return { access, books };
 }
 
 /** 校验会话当前账套是否仍被允许：共享账套（null）开放，具名法人必须在实时授权集合内。 */

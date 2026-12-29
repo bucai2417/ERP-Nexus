@@ -61,26 +61,30 @@ export function AttachmentsPanel({
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 50 * 1024 * 1024) {
       message.error(t('attachments.tooLarge'));
       return;
     }
     setUploading(true);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error(t('attachments.readFailed')));
-        reader.readAsDataURL(file);
-      });
-      const contentBase64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
-      await attachmentApi.upload({
-        entityType,
-        entityId,
-        fileName: file.name,
-        mimeType: file.type || undefined,
-        contentBase64,
-      });
+      if (file.size > 5 * 1024 * 1024) {
+        await attachmentApi.uploadMultipart(file, entityType, entityId);
+      } else {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error(t('attachments.readFailed')));
+          reader.readAsDataURL(file);
+        });
+        const contentBase64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+        await attachmentApi.upload({
+          entityType,
+          entityId,
+          fileName: file.name,
+          mimeType: file.type || undefined,
+          contentBase64,
+        });
+      }
       message.success(t('attachments.uploaded', { name: file.name }));
       await qc.invalidateQueries({ queryKey: ['attachments', entityType, entityId] });
     } catch (err) {

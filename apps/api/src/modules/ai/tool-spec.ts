@@ -42,6 +42,11 @@ export interface ToolContext extends Principal {
   transport?: import('./tool-transport').AgentToolTransport;
   cookie?: string;
   locale?: string;
+  /** 无浏览器会话（定时任务 / 外部 Agent）时用于内部只读查询的 API Token。 */
+  bearerToken?: string;
+  /** 调用来源：web / schedule / mcp，用于审计与统计。 */
+  channel?: 'web' | 'schedule' | 'mcp';
+  apiTokenId?: string | null;
 }
 
 export interface ToolPolicy {
@@ -163,7 +168,7 @@ export class ToolRegistry {
         await ctx.audit.record(tx, {
           tenantId: ctx.tenantId, userId: ctx.userId, action: 'ai.tool.call', resourceType: 'ai_tool', resourceId: spec.name,
           requestId: ctx.requestId, clientIp: ctx.clientIp,
-          payload: { source: spec.source, risk: spec.risk, status, durationMs, args: safeArgs },
+          payload: { source: spec.source, risk: spec.risk, status, durationMs, args: safeArgs, channel: ctx.channel ?? 'web', apiTokenId: ctx.apiTokenId ?? null },
         });
         await tx.insert(aiToolCall).values({
           tenantId: ctx.tenantId, userId: ctx.userId,
@@ -171,6 +176,8 @@ export class ToolRegistry {
           toolName: spec.name, source: spec.source, args: normalizeArgs(args),
           result: { summary: scrub(summary).slice(0, 500) },
           status, durationMs,
+          channel: ctx.channel ?? 'web',
+          apiTokenId: ctx.apiTokenId ?? null,
         });
       });
     } catch {
@@ -201,7 +208,8 @@ export function tenantContext(
   extras: {
     requestId?: string; clientIp?: string; confirmedKeys?: Set<string>; trace?: unknown[];
     cookie?: string; locale?: string; transport?: import('./tool-transport').AgentToolTransport;
-    conversationId?: string | null; runId?: string | null;
+    conversationId?: string | null; runId?: string | null; bearerToken?: string;
+    channel?: 'web' | 'schedule' | 'mcp'; apiTokenId?: string | null;
   },
 ): ToolContext {
   return {
@@ -215,6 +223,9 @@ export function tenantContext(
     runId: extras.runId ?? null,
     cookie: extras.cookie ?? '',
     locale: extras.locale,
+    bearerToken: extras.bearerToken,
+    channel: extras.channel,
+    apiTokenId: extras.apiTokenId,
     transport: extras.transport,
     runInTenant: fn => withTenant(db, actor.tenantId, async tx => {
       await tx.execute(sql`select set_config('app.user_id', ${actor.userId}, true)`);

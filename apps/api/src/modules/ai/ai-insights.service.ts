@@ -475,6 +475,7 @@ export class AiInsightsService {
       const toolRows = await tx.select({
         toolName: aiToolCall.toolName,
         source: sql<string>`min(${aiToolCall.source})`,
+        channels: sql<string[]>`array_agg(distinct ${aiToolCall.channel})`,
         calls: sql<number>`count(*)::int`,
         failures: sql<number>`sum(case when ${aiToolCall.status} not in ('ok','confirm_required') then 1 else 0 end)::int`,
         confirms: sql<number>`sum(case when ${aiToolCall.status} = 'confirm_required' then 1 else 0 end)::int`,
@@ -550,8 +551,14 @@ export class AiInsightsService {
         eq(aiToolCall.tenantId, actor.tenantId), gte(aiToolCall.createdAt, from),
         sql`${aiToolCall.status} not in ('ok','confirm_required')`,
       ];
+      const channelRows = await tx.select({
+        channel: aiToolCall.channel,
+        calls: sql<number>`count(*)::int`,
+        failures: sql<number>`sum(case when ${aiToolCall.status} not in ('ok','confirm_required') then 1 else 0 end)::int`,
+      }).from(aiToolCall).where(and(...toolConds)).groupBy(aiToolCall.channel);
       const failureRows = await tx.select({
         id: aiToolCall.id, toolName: aiToolCall.toolName, source: aiToolCall.source,
+        channel: aiToolCall.channel, apiTokenId: aiToolCall.apiTokenId,
         status: aiToolCall.status, durationMs: aiToolCall.durationMs, userId: aiToolCall.userId,
         args: aiToolCall.args, result: aiToolCall.result, createdAt: aiToolCall.createdAt,
       }).from(aiToolCall).where(and(...failureConds))
@@ -580,13 +587,18 @@ export class AiInsightsService {
           costMicros,
         },
         byTool: toolRows.map(row => ({
-          toolName: row.toolName, source: row.source, calls: row.calls, failures: row.failures,
+          toolName: row.toolName, source: row.source, channels: row.channels ?? [], calls: row.calls, failures: row.failures,
           failureRate: row.calls ? Number((row.failures / row.calls).toFixed(4)) : 0,
           confirmRequests: row.confirms, avgDurationMs: row.avgDurationMs,
         })),
+        byChannel: channelRows.map(row => ({
+          channel: row.channel, calls: row.calls, failures: row.failures,
+          failureRate: row.calls ? Number((row.failures / row.calls).toFixed(4)) : 0,
+        })),
         byUser,
         recentFailures: failureRows.map(row => ({
-          id: row.id, toolName: row.toolName, source: row.source, status: row.status,
+          id: row.id, toolName: row.toolName, source: row.source, channel: row.channel,
+          apiTokenId: row.apiTokenId, status: row.status,
           durationMs: row.durationMs, userId: row.userId,
           loginName: accountMap.get(row.userId)?.loginName ?? '',
           displayName: accountMap.get(row.userId)?.displayName ?? '',

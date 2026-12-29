@@ -7,11 +7,13 @@ import { inventoryBalance, inventoryTransaction, scheduledJob, scheduledJobRun, 
 import { withTenant } from '../../db/tenant-tx';
 import { DATABASE } from '../platform/database.token';
 import { AutomationService } from '../automation/automation.service';
+import { NotificationChannelService } from '../platform/notification-channel.service';
 import { BriefingService } from '../insights/briefing.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { RagKnowledgeService } from '../ai/rag/service';
 import { KbConnectorService } from '../ai/rag/connector.service';
+import { AiScheduledTaskService } from '../ai/scheduled-task/ai-scheduled-task.service';
 import { t } from '../../common/i18n';
 
 interface BuiltinJob {
@@ -80,6 +82,8 @@ export class SchedulerService {
     private readonly briefing?: BriefingService,
     @Optional() private readonly rag?: RagKnowledgeService,
     @Optional() private readonly connectors?: KbConnectorService,
+    @Optional() private readonly aiTasks?: AiScheduledTaskService,
+    @Optional() private readonly channels?: NotificationChannelService,
   ) {}
 
   /** 登记内置任务（幂等）；NEXUS_ESCALATION_INTERVAL_MS 可覆盖超时转办周期。 */
@@ -152,6 +156,12 @@ export class SchedulerService {
         .limit(1);
       const due = !latest || now - latest.startedAt.getTime() >= job.intervalSeconds * 1000;
       if (due) await this.runJob(job, 'SCHEDULED', null);
+    }
+    if (this.aiTasks) {
+      await this.aiTasks.runDue().catch((err) => console.error('[scheduler] ai scheduled tasks failed:', err));
+    }
+    if (this.channels) {
+      await this.channels.dispatchAll().catch((err) => console.error('[scheduler] notification channel dispatch failed:', err));
     }
   }
 

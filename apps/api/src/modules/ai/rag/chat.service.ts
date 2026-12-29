@@ -82,7 +82,7 @@ export const chatPreferenceSchema = z.object({
 }).strict();
 
 export interface ChatMeta {
-  requestId?: string; clientIp?: string; abortSignal?: AbortSignal; cookie?: string; locale?: string;
+  requestId?: string; clientIp?: string; abortSignal?: AbortSignal; cookie?: string; locale?: string; bearerToken?: string;
 }
 export interface ChatEvent { event: string; data: Record<string, unknown> }
 
@@ -1207,7 +1207,7 @@ export class RagChatService {
     const toolSources: ToolSourceRef[] = [];
     const toolCtx = tenantContext(this.db, this.audit, principal, {
       requestId: meta.requestId, clientIp: meta.clientIp, trace,
-      cookie: meta.cookie ?? '', locale: meta.locale,
+      cookie: meta.cookie ?? '', locale: meta.locale, bearerToken: meta.bearerToken,
       conversationId: conv.id, runId,
     });
     const registry = this.toolCatalog?.toolRegistry;
@@ -1648,7 +1648,7 @@ export class RagChatService {
     const toolCtx = tenantContext(this.db, this.audit, principal, {
       requestId: meta.requestId, clientIp: meta.clientIp, trace,
       confirmedKeys: new Set(input.decision === 'approve' ? [input.confirmKey] : []),
-      cookie: meta.cookie ?? '', locale: meta.locale,
+      cookie: meta.cookie ?? '', locale: meta.locale, bearerToken: meta.bearerToken,
       conversationId, runId,
     });
     toolCtx.transport = this.toolCatalog!.transportClient;

@@ -516,8 +516,11 @@ describe('AI 洞察：反馈、提示词库、分享、成本配额、审计、�
       toolCalls: 5, toolFailures: 2, toolFailureRate: 0.4, confirmRequests: 1, tokens: 450, costMicros: 500,
     });
     expect(view.byTool).toEqual([
-      { toolName: 'metric_sales', source: 'explicit', calls: 4, failures: 1, failureRate: 0.25, confirmRequests: 1, avgDurationMs: 16 },
-      { toolName: 'draft_sales_order', source: 'explicit', calls: 1, failures: 1, failureRate: 1, confirmRequests: 0, avgDurationMs: 0 },
+      { toolName: 'metric_sales', source: 'explicit', channels: ['web'], calls: 4, failures: 1, failureRate: 0.25, confirmRequests: 1, avgDurationMs: 16 },
+      { toolName: 'draft_sales_order', source: 'explicit', channels: ['web'], calls: 1, failures: 1, failureRate: 1, confirmRequests: 0, avgDurationMs: 0 },
+    ]);
+    expect(view.byChannel).toEqual([
+      { channel: 'web', calls: 5, failures: 2, failureRate: 0.4 },
     ]);
     expect(view.byUser).toEqual([
       {

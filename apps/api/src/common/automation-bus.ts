@@ -12,6 +12,8 @@ export interface AutomationEvent {
   ownerId?: string | null;
   link?: string | null;
   detail?: string | null;
+  /** 扩展属性：partyId / warehouseId / materialId / status / orgUnitId / initiatorId，供规则多条件过滤。 */
+  attrs?: Record<string, string | null>;
 }
 
 type Handler = (event: AutomationEvent) => Promise<void>;

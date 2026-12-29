@@ -27,3 +27,4 @@ export * from './automation';
 export * from './gap-closure';
 export * from './gap-closure-2';
 export * from './finance-depth';
+export * from './ai-scheduled-task';

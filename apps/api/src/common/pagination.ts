@@ -27,3 +27,27 @@ export function parseOrderListSort(query: Record<string, unknown>): { sort: Orde
     ? (query.sort as OrderListSortField) : 'createdAt';
   return { sort, order: query.order === 'asc' ? 'asc' : 'desc' };
 }
+
+export interface Cursor {
+  createdAt: string;
+  id: string;
+}
+
+export function encodeCursor(cursor: Cursor): string {
+  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+}
+
+/** 严格解析 keyset 游标；非法值返回 null，调用方按首页处理或拒绝。 */
+export function decodeCursor(raw: unknown): Cursor | null {
+  if (typeof raw !== 'string' || !raw || raw.length > 512) return null;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { createdAt, id } = parsed as Record<string, unknown>;
+    if (typeof createdAt !== 'string' || typeof id !== 'string') return null;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(createdAt) || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+    return { createdAt, id };
+  } catch {
+    return null;
+  }
+}

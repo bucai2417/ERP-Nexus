@@ -65,7 +65,25 @@ export const fileAttachment = pgTable(
     uploadedBy: uuid('uploaded_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_file_attachment_entity').on(t.tenantId, t.entityType, t.entityId)],
+  (t) => [
+    index('idx_file_attachment_entity').on(t.tenantId, t.entityType, t.entityId),
+    index('idx_file_attachment_tenant_recent').on(t.tenantId, t.createdAt, t.id),
+    index('idx_file_attachment_entity_recent').on(t.tenantId, t.entityType, t.entityId, t.createdAt),
+  ],
+);
+
+export const fileBlob = pgTable(
+  'file_blob',
+  {
+    sha256: varchar('sha256', { length: 64 }).notNull(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenant.id),
+    size: integer('size').notNull(),
+    mimeType: varchar('mime_type', { length: 100 }).notNull(),
+    storageKey: varchar('storage_key', { length: 200 }).notNull(),
+    refCount: integer('ref_count').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('file_blob_tenant_sha256_pk').on(t.tenantId, t.sha256)],
 );
 
 /** 全局作业注册表（系统级，不区分租户）。 */

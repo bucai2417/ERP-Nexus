@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import fs from 'node:fs';
 import path from 'node:path';
 import fastifyCookie from '@fastify/cookie';
+import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -34,6 +35,9 @@ async function bootstrap(): Promise<void> {
     new FastifyAdapter({ bodyLimit: 10 * 1024 * 1024, trustProxy: config.security.trustProxy.length ? config.security.trustProxy : false }),
   );
   await app.register(fastifyCookie as never);
+  await app.register(fastifyMultipart as never, {
+    limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 10 },
+  });
   registerHttpSecurity(app.getHttpAdapter().getInstance(), config.security);
   registerRequestMetrics(app.getHttpAdapter().getInstance());
   app.setGlobalPrefix('api/v1');

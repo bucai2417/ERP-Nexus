@@ -15,7 +15,13 @@ function createDb(): { db: Database; driver: 'postgres' | 'pglite' } {
     return { db: drizzlePglite(new PGlite({ extensions: { vector } }), { schema }) as unknown as Database, driver: 'pglite' };
   }
   if (config.databaseUrl) {
-    const pool = new Pool({ connectionString: config.databaseUrl });
+    const pool = new Pool({
+      connectionString: config.databaseUrl,
+      max: Number(process.env.NEXUS_PG_POOL_MAX ?? 20),
+      idleTimeoutMillis: Number(process.env.NEXUS_PG_IDLE_TIMEOUT_MS ?? 30_000),
+      connectionTimeoutMillis: Number(process.env.NEXUS_PG_CONNECT_TIMEOUT_MS ?? 5_000),
+      maxUses: Number(process.env.NEXUS_PG_MAX_USES ?? 7_500),
+    });
     return { db: drizzlePg(pool, { schema }), driver: 'postgres' };
   }
   const dataDir = path.resolve(process.cwd(), process.env.PGLITE_DIR || '.data/pglite');

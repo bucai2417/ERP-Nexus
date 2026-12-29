@@ -35,6 +35,11 @@ export function Login() {
     }
   });
   const [mfaRequired, setMfaRequired] = useState(false);
+  const demoHint = useQuery({
+    queryKey: ['auth', 'demo-hint'],
+    queryFn: () => fetch('/api/v1/auth/demo-hint').then((r) => (r.ok ? r.json() as Promise<{ loginName: string; password: string } | null> : null)),
+    retry: false,
+  });
   const ssoProviders = useQuery({
     queryKey: ['sso', 'providers'],
     queryFn: () => fetch('/api/v1/auth/sso/providers').then((r) => (r.ok ? r.json() as Promise<{ id: string; name: string; providerType: string; loginUrl: string }[]> : [])),
@@ -227,21 +232,23 @@ export function Login() {
             </div>
           )}
 
-          <div
-            style={{
-              marginTop: 20,
-              padding: '10px 12px',
-              borderRadius: 8,
-              background: '#F8F9FA',
-              border: '1px solid #E5E7EB',
-              color: '#64748B',
-              fontSize: 12,
-              textAlign: 'center',
-              lineHeight: 1.5,
-            }}
-          >
-            {t('login.demo')}
-          </div>
+          {demoHint.data && (
+            <div
+              style={{
+                marginTop: 20,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: '#F8F9FA',
+                border: '1px solid #E5E7EB',
+                color: '#64748B',
+                fontSize: 12,
+                textAlign: 'center',
+                lineHeight: 1.5,
+              }}
+            >
+              {t('login.demo', demoHint.data)}
+            </div>
+          )}
         </div>
       </div>
     </div>

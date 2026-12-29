@@ -2,7 +2,9 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@
 import { ApiTags } from '@nestjs/swagger';
 import {
   PERMISSIONS,
+  automationRetrySchema,
   automationRuleCreateSchema,
+  automationRuleDryRunSchema,
   automationRuleUpdateSchema,
   reorderPolicyCreateSchema,
   reorderPolicyUpdateSchema,
@@ -57,6 +59,14 @@ export class AutomationController {
     return this.automationService.deleteRule(req.session!.tenantId, req.session!.userId, id, meta(req));
   }
 
+  @Post('rules/dry-run')
+  @RequirePermissions(PERMISSIONS.AUTOMATION_MANAGE)
+  dryRun(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.automationService.dryRun(
+      req.session!.tenantId, req.session!.userId, parseOrThrow(automationRuleDryRunSchema, body), meta(req),
+    );
+  }
+
   @Get('runs')
   @RequirePermissions(PERMISSIONS.AUTOMATION_VIEW)
   listRuns(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
@@ -65,7 +75,26 @@ export class AutomationController {
       page: page.page,
       size: page.size,
       kind: typeof query.kind === 'string' && query.kind ? query.kind : undefined,
+      status: typeof query.status === 'string' && query.status ? query.status : undefined,
+      ruleId: typeof query.ruleId === 'string' && query.ruleId ? query.ruleId : undefined,
+      entityNo: typeof query.entityNo === 'string' && query.entityNo ? query.entityNo : undefined,
     });
+  }
+
+  @Post('runs/retry')
+  @RequirePermissions(PERMISSIONS.AUTOMATION_MANAGE)
+  retryRuns(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.automationService.retryRuns(
+      req.session!.tenantId, req.session!.userId, parseOrThrow(automationRetrySchema, body).runIds, meta(req),
+    );
+  }
+
+  @Get('dead-letters')
+  @RequirePermissions(PERMISSIONS.AUTOMATION_MANAGE)
+  listDeadLetters(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
+    return this.automationService.listDeadLetters(
+      req.session!.tenantId, typeof query.status === 'string' && query.status ? query.status : 'OPEN',
+    );
   }
 
   @Get('replenish/policies')

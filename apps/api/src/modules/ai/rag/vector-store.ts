@@ -96,16 +96,20 @@ export class VectorStore {
 
   async upsert(tx: Database, records: VectorRecord[]): Promise<void> {
     if (!records.length || this.ready !== true) return;
-    for (const record of records) {
-      if (!record.embedding.length || record.embedding.length > PGVECTOR_DIM) continue;
+    const valid = records.filter((r) => r.embedding.length > 0 && r.embedding.length <= PGVECTOR_DIM);
+    const batchSize = 100;
+    for (let offset = 0; offset < valid.length; offset += batchSize) {
+      const batch = valid.slice(offset, offset + batchSize);
+      const rows = batch.map((record) => sql`(${record.chunkId}, ${record.tenantId}, ${record.spaceId}, ${record.docId}, ${record.version}, ${record.dim}, ${record.modelFp}, ${toPgVectorLiteral(record.embedding)}::vector)`);
       try {
-        const literal = toPgVectorLiteral(record.embedding);
         await tx.execute(sql`insert into ai_kb_vector (chunk_id, tenant_id, space_id, doc_id, version, dim, model_fp, embedding)
-          values (${record.chunkId}, ${record.tenantId}, ${record.spaceId}, ${record.docId}, ${record.version}, ${record.dim}, ${record.modelFp}, ${literal}::vector)
+          values ${sql.join(rows, sql`, `)}
           on conflict (chunk_id) do update set
             space_id = excluded.space_id, version = excluded.version, dim = excluded.dim,
             model_fp = excluded.model_fp, embedding = excluded.embedding`);
-      } catch { /* 向量表写入失败不影响主流程，检索会回退 JSONB 余弦 */ }
+      } catch (err) {
+        console.warn('[vector-store] batch upsert failed:', err instanceof Error ? err.message : err);
+      }
     }
   }
 
@@ -123,20 +127,24 @@ export class VectorStore {
     } catch { /* ignore */ }
   }
 
-  async similarity(tx: Database, tenantId: string, modelFp: string, query: number[], limit = 400): Promise<Map<string, number>> {
+  async similarity(tx: Database, tenantId: string, modelFp: string, query: number[], limit = 50, spaceId?: string): Promise<Map<string, number>> {
     const scores = new Map<string, number>();
     if (this.ready !== true || !query.length || query.length > PGVECTOR_DIM) return scores;
+    const safeLimit = Math.min(Math.max(1, Math.floor(limit)), 400);
     try {
       const literal = toPgVectorLiteral(query);
       const rows = this.rowsOf(await tx.execute(sql`select chunk_id, 1 - (embedding <=> ${literal}::vector) as score
         from ai_kb_vector
         where tenant_id = ${tenantId} and model_fp = ${modelFp}
+        ${spaceId ? sql`and space_id = ${spaceId}` : sql``}
         order by embedding <=> ${literal}::vector
-        limit ${limit}`));
+        limit ${safeLimit}`));
       for (const row of rows) {
         if (row.chunk_id) scores.set(String(row.chunk_id), Number(row.score ?? 0));
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn('[vector-store] similarity search failed:', err instanceof Error ? err.message : err);
+    }
     return scores;
   }
 }

@@ -68,6 +68,30 @@ export const aiUserPreferenceSchema = z.object({
 }).strict();
 export type AiUserPreferenceInput = z.infer<typeof aiUserPreferenceSchema>;
 
+export const aiExternalAccessSchema = z.object({
+  enabled: z.boolean().optional(),
+  toolNames: z.array(z.string().trim().min(1).max(200)).max(300).optional(),
+  requireConfirmForAll: z.boolean().optional(),
+  rateLimitPerMinute: z.number().int().min(1).max(120).optional(),
+}).strict();
+export type AiExternalAccessInput = z.infer<typeof aiExternalAccessSchema>;
+
+export const aiSelfApiTokenSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  scopes: z.array(z.string().trim().min(1).max(100)).max(100).nullable().optional(),
+  /** 0 或 null 表示永不过期；正整数表示有效天数；ISO 字符串表示精确到期时间。 */
+  expiresAt: z.union([z.literal(0), z.string().datetime(), z.number().int().min(1).max(90), z.null()]).optional(),
+  legalEntityId: z.string().uuid().nullable().optional(),
+}).strict();
+export type AiSelfApiTokenInput = z.infer<typeof aiSelfApiTokenSchema>;
+
+export const mcpToolCallArgsSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  arguments: z.record(z.string(), z.unknown()).default({}),
+  confirmKey: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).strict();
+export type McpToolCallArgs = z.infer<typeof mcpToolCallArgsSchema>;
+
 export const aiFeedbackReasons = ['inaccurate', 'missing_citation', 'outdated', 'format', 'other'] as const;
 export type AiFeedbackReason = typeof aiFeedbackReasons[number];
 export const aiChatFeedbackSchema = z.object({
