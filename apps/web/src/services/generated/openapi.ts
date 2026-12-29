@@ -176,6 +176,358 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/ops/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsController_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsController_calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsController_anomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/traces/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsController_trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OpsController_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ops/anomalies/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OpsController_acknowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/admin-tokens/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminTokenController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/admin-tokens/revoke-stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminTokenController_revokeStale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/admin-tokens/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminTokenController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DatabaseAdminController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DatabaseAdminController_diagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DatabaseAdminController_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DatabaseAdminController_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DatabaseAdminController_backup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BackupController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BackupController_getPolicy"];
+        put?: never;
+        post: operations["BackupController_setPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BackupController_importFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BackupController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BackupController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BackupController_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["BackupController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -5344,86 +5696,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/backup/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BackupController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backup/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BackupController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backup/{id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BackupController_download"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backup/{id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["BackupController_restore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/backup/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["BackupController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -7389,6 +7661,1238 @@ export interface operations {
                         page: number;
                         size: number;
                         total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runtime: {
+                            uptimeSeconds: number;
+                            /** Format: date-time */
+                            startedAt: string;
+                            node: string;
+                            memory: {
+                                rss: number;
+                                heapUsed: number;
+                                heapTotal: number;
+                                external: number;
+                            };
+                            totalRequests: number;
+                            processErrors: number;
+                            routeCount: number;
+                            tenantRequests24h: number;
+                            tenantErrors24h: number;
+                            tenantWarnings24h: number;
+                            avgDurationMs: number;
+                            p95DurationMs: number;
+                            requestsLastHour: number;
+                            errorsLastHour: number;
+                            activeUsers24h: number;
+                        };
+                        anomalies: {
+                            open: number;
+                            critical: number;
+                            warning: number;
+                        };
+                        audit: {
+                            events24h: number;
+                            sensitiveEvents24h: number;
+                        };
+                        calls: {
+                            toolCalls24h: number;
+                            toolFailures24h: number;
+                            confirmPending24h: number;
+                            automationRuns24h: number;
+                            automationFailures24h: number;
+                            aiTaskRuns24h: number;
+                            aiTaskFailures24h: number;
+                        };
+                        queues: {
+                            outboxPending: number;
+                            outboxFailed: number;
+                            outboxDead: number;
+                            automationDeadLetters: number;
+                            notificationPending: number;
+                            notificationFailed: number;
+                        };
+                        jobs: {
+                            enabled: number;
+                            lastFailed: number;
+                            runs24h: number;
+                            activeAiTasks: number;
+                            pausedAiTasks: number;
+                        };
+                        security: {
+                            activeApiTokens: number;
+                            externalAgentsEnabled: number;
+                            lastBackupAt: string | null;
+                            lastBackupFile: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_logs: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                keyword?: string;
+                level?: string;
+                category?: string;
+                method?: string;
+                route?: string;
+                status?: string;
+                userId?: string;
+                requestId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            userId: string | null;
+                            userName: string | null;
+                            requestId: string;
+                            level: string;
+                            category: string;
+                            method: string | null;
+                            route: string | null;
+                            statusCode: number | null;
+                            durationMs: number | null;
+                            message: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        page: number;
+                        size: number;
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_calls: {
+        parameters: {
+            query?: {
+                days?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: number;
+                        byTool: {
+                            name: string;
+                            calls: number;
+                            failures: number;
+                            confirms: number;
+                            avgDurationMs: number;
+                            mcpCalls: number;
+                            scheduleCalls: number;
+                            failureRate: number;
+                        }[];
+                        byChannel: {
+                            channel: string;
+                            calls: number;
+                            failures: number;
+                        }[];
+                        byRoute: {
+                            route: string | null;
+                            method: string | null;
+                            calls: number;
+                            errors: number;
+                            serverErrors: number;
+                            avgDurationMs: number;
+                            maxDurationMs: number;
+                            errorRate: number;
+                        }[];
+                        byAutomation: {
+                            actionType: string;
+                            calls: number;
+                            failures: number;
+                            failureRate: number;
+                        }[];
+                        trend: {
+                            day: string;
+                            calls: number;
+                            errors: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_anomalies: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                severity?: string;
+                ruleCode?: string;
+                acknowledged?: string;
+                from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            ruleCode: string;
+                            severity: string;
+                            title: string;
+                            detail: string | null;
+                            userId: string | null;
+                            userName: string | null;
+                            requestId: string | null;
+                            route: string | null;
+                            statusCode: number | null;
+                            metricValue: number | null;
+                            threshold: number | null;
+                            acknowledged: boolean;
+                            acknowledgedAt: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        page: number;
+                        size: number;
+                        total: number;
+                        rules: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_trace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requestId: string;
+                        logs: {
+                            /** Format: uuid */
+                            id: string;
+                            userId: string | null;
+                            userName: string | null;
+                            requestId: string;
+                            level: string;
+                            category: string;
+                            method: string | null;
+                            route: string | null;
+                            statusCode: number | null;
+                            durationMs: number | null;
+                            message: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        audits: {
+                            /** Format: uuid */
+                            id: string;
+                            action: string;
+                            resourceType: string;
+                            resourceId: string | null;
+                            payload: {
+                                [key: string]: unknown;
+                            } | null;
+                            userName: string | null;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        toolCalls: {
+                            /** Format: uuid */
+                            id: string;
+                            toolName: string;
+                            status: string;
+                            channel: string;
+                            durationMs: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        anomalies: {
+                            /** Format: uuid */
+                            id: string;
+                            ruleCode: string;
+                            severity: string;
+                            title: string;
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        timeline: {
+                            kind: string;
+                            /** Format: date-time */
+                            at: string;
+                            data: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_scan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: string[];
+                        count: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OpsController_acknowledge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        ruleCode: string;
+                        severity: string;
+                        title: string;
+                        detail: string | null;
+                        userId: string | null;
+                        userName: string | null;
+                        requestId: string | null;
+                        route: string | null;
+                        statusCode: number | null;
+                        metricValue: number | null;
+                        threshold: number | null;
+                        acknowledged: boolean;
+                        acknowledgedAt: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AdminTokenController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            tokenPrefix: string;
+                            userId: string;
+                            userName: string | null;
+                            loginName: string | null;
+                            scopes: string[] | null;
+                            /** Format: uuid */
+                            legalEntityId: string | null;
+                            /** Format: date-time */
+                            expiresAt: string | null;
+                            /** Format: date-time */
+                            revokedAt: string | null;
+                            /** Format: date-time */
+                            lastUsedAt: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            neverExpires: boolean;
+                        }[];
+                        stats: {
+                            active: number;
+                            revoked: number;
+                            expired: number;
+                            neverExpires: number;
+                            neverUsed: number;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AdminTokenController_revokeStale: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AdminTokenController_revoke: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        revokedAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        driver: string;
+                        mode: string;
+                        configured: boolean;
+                        serverVersion: string | null;
+                        databaseSize: string | null;
+                        latencyMs: number | null;
+                        poolMax: number;
+                        connections: {
+                            total: number;
+                            active: number;
+                            idle: number;
+                        } | null;
+                        sessionDriver: string;
+                        migrationCount: number;
+                        productionReady: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_diagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        checks: {
+                            name: string;
+                            ok: boolean;
+                            detail: string;
+                        }[];
+                        ready: boolean;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_test: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        latencyMs: number | null;
+                        serverVersion: string | null;
+                        databaseSize: string | null;
+                        error?: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_apply: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        applied: boolean;
+                        requiresRestart: boolean;
+                        hint: string;
+                        tested: {
+                            ok: boolean;
+                            latencyMs: number | null;
+                        };
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_backup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        fileName: string;
+                        size: number;
+                        note: string | null;
+                        tableCounts: {
+                            [key: string]: number;
+                        } | null;
+                        /** Format: uuid */
+                        createdBy: string | null;
+                        createdByName: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                            fileName: string;
+                            size: number;
+                            note: string | null;
+                            tableCounts?: {
+                                [key: string]: number;
+                            } | null;
+                            createdBy: string | null;
+                            createdByName?: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_getPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        tenantId: string;
+                        enabled: boolean;
+                        intervalHours: number;
+                        keepCount: number;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        lastStatus: string | null;
+                        lastError: string | null;
+                        /** Format: uuid */
+                        updatedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_setPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    intervalHours: number;
+                    keepCount: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        tenantId: string;
+                        enabled: boolean;
+                        intervalHours: number;
+                        keepCount: number;
+                        /** Format: date-time */
+                        lastRunAt: string | null;
+                        lastStatus: string | null;
+                        lastError: string | null;
+                        /** Format: uuid */
+                        updatedBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_importFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        fileName: string;
+                        size: number;
+                        note: string | null;
+                        tableCounts?: {
+                            [key: string]: number;
+                        } | null;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note?: (unknown | string) | "";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        fileName: string;
+                        size: number;
+                        note: string | null;
+                        tableCounts?: {
+                            [key: string]: number;
+                        } | null;
+                        createdBy: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_restore: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        restoredTables: number;
+                        restoredRows: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    BackupController_remove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
+                "X-Nexus-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -32195,226 +33699,6 @@ export interface operations {
                         values: {
                             [key: string]: unknown;
                         };
-                    };
-                };
-            };
-            /** @description 请求失败 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code?: string;
-                        message: string | string[];
-                    };
-                };
-            };
-        };
-    };
-    BackupController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: uuid */
-                            tenantId: string;
-                            fileName: string;
-                            size: number;
-                            note: string | null;
-                            tableCounts?: {
-                                [key: string]: number;
-                            } | null;
-                            createdBy: string | null;
-                            createdByName?: string | null;
-                            /** Format: date-time */
-                            createdAt: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description 请求失败 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code?: string;
-                        message: string | string[];
-                    };
-                };
-            };
-        };
-    };
-    BackupController_create: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    note?: (unknown | string) | "";
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** Format: uuid */
-                        tenantId: string;
-                        fileName: string;
-                        size: number;
-                        note: string | null;
-                        tableCounts?: {
-                            [key: string]: number;
-                        } | null;
-                        createdBy: string | null;
-                        /** Format: date-time */
-                        createdAt: string;
-                    };
-                };
-            };
-            /** @description 请求失败 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code?: string;
-                        message: string | string[];
-                    };
-                };
-            };
-        };
-    };
-    BackupController_download: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-            /** @description 请求失败 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code?: string;
-                        message: string | string[];
-                    };
-                };
-            };
-        };
-    };
-    BackupController_restore: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        restoredTables: number;
-                        restoredRows: number;
-                    };
-                };
-            };
-            /** @description 请求失败 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        code?: string;
-                        message: string | string[];
-                    };
-                };
-            };
-        };
-    };
-    BackupController_remove: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
                     };
                 };
             };

@@ -142,7 +142,7 @@ export interface RoleItem {
   userCount: number;
 }
 
-function qs(params: Record<string, string | number | undefined>): string {
+function qs(params: Record<string, string | number | boolean | undefined>): string {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
   if (entries.length === 0) return '';
   return `?${entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&')}`;
@@ -3770,6 +3770,60 @@ export const backupApi = {
   downloadUrl: (id: string) => `/api/v1/backup/${id}/download`,
 };
 
+export interface DatabaseAdminStatus {
+  driver: 'postgres' | 'pglite';
+  mode: string;
+  configured: boolean;
+  serverVersion: string | null;
+  databaseSize: string | null;
+  latencyMs: number | null;
+  poolMax: number;
+  connections: { total: number; active: number; idle: number } | null;
+  sessionDriver: string;
+  migrationCount: number;
+  productionReady: boolean;
+}
+
+export interface DatabaseAdminDiagnostics {
+  checks: { name: string; ok: boolean; detail: string }[];
+  ready: boolean;
+}
+
+export interface BackupPolicy {
+  tenantId: string;
+  enabled: boolean;
+  intervalHours: number;
+  keepCount: number;
+  lastRunAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export const backupPolicyApi = {
+  get: () => apiFetch<BackupPolicy>('/backup/policy'),
+  set: (input: { enabled: boolean; intervalHours: number; keepCount: number }) =>
+    apiFetch<BackupPolicy>('/backup/policy', { method: 'POST', body: JSON.stringify(input) }),
+  importFile: (content: string, note?: string) =>
+    apiFetch<BackupItem>('/backup/import', { method: 'POST', body: JSON.stringify({ content, note }) }),
+};
+
+export const databaseAdminApi = {
+  status: () => apiFetch<DatabaseAdminStatus>('/system/database/status'),
+  diagnostics: () => apiFetch<DatabaseAdminDiagnostics>('/system/database/diagnostics'),
+  test: (connectionUrl: string, timeoutMs?: number) =>
+    apiFetch<{ ok: boolean; latencyMs: number | null; serverVersion: string | null; databaseSize: string | null; error?: string }>(
+      '/system/database/test', { method: 'POST', body: JSON.stringify({ connectionUrl, timeoutMs }) },
+    ),
+  apply: (connectionUrl: string) =>
+    apiFetch<{ applied: boolean; requiresRestart: boolean; hint: string; tested: { ok: boolean; latencyMs: number | null } }>(
+      '/system/database/apply', { method: 'POST', body: JSON.stringify({ connectionUrl }) },
+    ),
+  backup: (note?: string) =>
+    apiFetch<BackupItem>('/system/database/backup', { method: 'POST', body: JSON.stringify({ note }) }),
+};
+
 // ------------------------------------------------------------------ 第三方集成
 
 export interface IntegrationItem {
@@ -4091,3 +4145,121 @@ export interface BatchApproveResult {
   failed: number;
   items: { taskId: string; ok: boolean; businessNo: string | null; message: string | null }[];
 }
+
+export interface OpsOverview {
+  runtime: {
+    uptimeSeconds: number; startedAt: string; node: string;
+    memory: { rss: number; heapUsed: number; heapTotal: number; external: number };
+    totalRequests: number; processErrors: number; routeCount: number;
+    tenantRequests24h: number; tenantErrors24h: number; tenantWarnings24h: number;
+    avgDurationMs: number; p95DurationMs: number;
+    requestsLastHour: number; errorsLastHour: number; activeUsers24h: number;
+  };
+  anomalies: { open: number; critical: number; warning: number };
+  audit: { events24h: number; sensitiveEvents24h: number };
+  calls: {
+    toolCalls24h: number; toolFailures24h: number; confirmPending24h: number;
+    automationRuns24h: number; automationFailures24h: number;
+    aiTaskRuns24h: number; aiTaskFailures24h: number;
+  };
+  queues: {
+    outboxPending: number; outboxFailed: number; outboxDead: number;
+    automationDeadLetters: number; notificationPending: number; notificationFailed: number;
+  };
+  jobs: {
+    enabled: number; lastFailed: number; runs24h: number;
+    activeAiTasks: number; pausedAiTasks: number;
+  };
+  security: {
+    activeApiTokens: number; externalAgentsEnabled: number;
+    lastBackupAt: string | null; lastBackupFile: string | null;
+  };
+}
+
+export interface OpsLogRow {
+  id: string; userId: string | null; userName: string | null;
+  requestId: string; level: string; category: string; method: string | null;
+  route: string | null; statusCode: number | null; durationMs: number | null;
+  message: string | null; occurredAt: string;
+}
+
+export interface OpsCallsResult {
+  days: number;
+  byTool: {
+    name: string; calls: number; failures: number; confirms: number;
+    avgDurationMs: number; mcpCalls: number; scheduleCalls: number; failureRate: number;
+  }[];
+  byChannel: { channel: string; calls: number; failures: number }[];
+  byRoute: {
+    route: string | null; method: string | null; calls: number; errors: number;
+    serverErrors: number; avgDurationMs: number; maxDurationMs: number; errorRate: number;
+  }[];
+  byAutomation: { actionType: string; calls: number; failures: number; failureRate: number }[];
+  trend: { day: string; calls: number; errors: number }[];
+}
+
+export interface OpsAnomalyRow {
+  id: string; ruleCode: string; severity: string; title: string; detail: string | null;
+  userId: string | null; userName: string | null; requestId: string | null;
+  route: string | null; statusCode: number | null; metricValue: number | null;
+  threshold: number | null; acknowledged: boolean; acknowledgedAt: string | null;
+  occurredAt: string;
+}
+
+export interface OpsTraceResult {
+  requestId: string;
+  logs: OpsLogRow[];
+  audits: {
+    id: string; action: string; resourceType: string; resourceId: string | null;
+    payload: Record<string, unknown> | null; userName: string | null; occurredAt: string;
+  }[];
+  toolCalls: {
+    id: string; toolName: string; status: string; channel: string;
+    durationMs: number; createdAt: string;
+  }[];
+  anomalies: { id: string; ruleCode: string; severity: string; title: string; occurredAt: string }[];
+  timeline: { kind: string; at: string; data: Record<string, unknown> }[];
+}
+
+export const opsApi = {
+  overview: () => apiFetch<OpsOverview>('/system/ops/overview'),
+  logs: (params: Record<string, string | number | undefined>) => apiFetch<PagedResult<OpsLogRow>>(`/system/ops/logs${qs(params)}`),
+  calls: (days?: number) => apiFetch<OpsCallsResult>(`/system/ops/calls${qs({ days })}`),
+  anomalies: (params: Record<string, string | number | undefined>) =>
+    apiFetch<PagedResult<OpsAnomalyRow> & { rules: Record<string, string> }>(`/system/ops/anomalies${qs(params)}`),
+  trace: (requestId: string) => apiFetch<OpsTraceResult>(`/system/ops/traces/${encodeURIComponent(requestId)}`),
+  scan: () => apiFetch<{ created: string[]; count: number }>('/system/ops/scan', { method: 'POST', body: '{}' }),
+  acknowledge: (id: string) => apiFetch<OpsAnomalyRow>(`/system/ops/anomalies/${id}/ack`, { method: 'POST', body: '{}' }),
+};
+
+export interface AdminTokenRow {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  userId: string;
+  userName: string | null;
+  loginName: string | null;
+  scopes: string[] | null;
+  legalEntityId: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+  neverExpires: boolean;
+}
+
+export interface AdminTokenListResult {
+  items: AdminTokenRow[];
+  stats: { active: number; revoked: number; expired: number; neverExpires: number; neverUsed: number };
+}
+
+export const adminTokenApi = {
+  list: (params: Record<string, string | number | undefined> = {}) =>
+    apiFetch<AdminTokenListResult>(`/system/admin-tokens/list${qs(params)}`),
+  revoke: (id: string) =>
+    apiFetch<{ id: string; revokedAt: string }>(`/system/admin-tokens/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' }),
+  revokeStale: (unusedDays: number, includeNeverExpiring = false) =>
+    apiFetch<{ count: number; items: { id: string; name: string }[] }>(
+      `/system/admin-tokens/revoke-stale${qs({ unusedDays, includeNeverExpiring })}`, { method: 'POST', body: '{}' },
+    ),
+};

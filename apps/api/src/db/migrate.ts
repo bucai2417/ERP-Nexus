@@ -1,9 +1,15 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { config } from '../config';
 
 async function main(): Promise<void> {
-  const migrationsFolder = path.resolve(__dirname, '../../migrations');
+  const candidates = [
+    path.resolve(process.cwd(), 'migrations/meta/_journal.json'),
+    path.resolve(__dirname, '../../migrations/meta/_journal.json'),
+  ].map(p => path.dirname(p));
+  const migrationsFolder = candidates.find(dir => fs.existsSync(path.join(dir, 'meta/_journal.json')))
+    ?? path.resolve(process.cwd(), 'migrations');
   const { db, driver } = await import('./client');
   // 迁移账号为表 owner，关闭 RLS 以免策略影响 DDL/种子
   await db.execute(sql`set row_security = off`);

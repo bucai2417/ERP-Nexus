@@ -1754,6 +1754,3524 @@
         }
       }
     },
+    "/api/v1/system/ops/overview": {
+      "get": {
+        "operationId": "OpsController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "uptimeSeconds": {
+                          "type": "integer"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "node": {
+                          "type": "string"
+                        },
+                        "memory": {
+                          "type": "object",
+                          "properties": {
+                            "rss": {
+                              "type": "integer"
+                            },
+                            "heapUsed": {
+                              "type": "integer"
+                            },
+                            "heapTotal": {
+                              "type": "integer"
+                            },
+                            "external": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "rss",
+                            "heapUsed",
+                            "heapTotal",
+                            "external"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalRequests": {
+                          "type": "integer"
+                        },
+                        "processErrors": {
+                          "type": "integer"
+                        },
+                        "routeCount": {
+                          "type": "integer"
+                        },
+                        "tenantRequests24h": {
+                          "type": "integer"
+                        },
+                        "tenantErrors24h": {
+                          "type": "integer"
+                        },
+                        "tenantWarnings24h": {
+                          "type": "integer"
+                        },
+                        "avgDurationMs": {
+                          "type": "integer"
+                        },
+                        "p95DurationMs": {
+                          "type": "integer"
+                        },
+                        "requestsLastHour": {
+                          "type": "integer"
+                        },
+                        "errorsLastHour": {
+                          "type": "integer"
+                        },
+                        "activeUsers24h": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "uptimeSeconds",
+                        "startedAt",
+                        "node",
+                        "memory",
+                        "totalRequests",
+                        "processErrors",
+                        "routeCount",
+                        "tenantRequests24h",
+                        "tenantErrors24h",
+                        "tenantWarnings24h",
+                        "avgDurationMs",
+                        "p95DurationMs",
+                        "requestsLastHour",
+                        "errorsLastHour",
+                        "activeUsers24h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "anomalies": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "integer"
+                        },
+                        "critical": {
+                          "type": "integer"
+                        },
+                        "warning": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "critical",
+                        "warning"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "audit": {
+                      "type": "object",
+                      "properties": {
+                        "events24h": {
+                          "type": "integer"
+                        },
+                        "sensitiveEvents24h": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "events24h",
+                        "sensitiveEvents24h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "calls": {
+                      "type": "object",
+                      "properties": {
+                        "toolCalls24h": {
+                          "type": "integer"
+                        },
+                        "toolFailures24h": {
+                          "type": "integer"
+                        },
+                        "confirmPending24h": {
+                          "type": "integer"
+                        },
+                        "automationRuns24h": {
+                          "type": "integer"
+                        },
+                        "automationFailures24h": {
+                          "type": "integer"
+                        },
+                        "aiTaskRuns24h": {
+                          "type": "integer"
+                        },
+                        "aiTaskFailures24h": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "toolCalls24h",
+                        "toolFailures24h",
+                        "confirmPending24h",
+                        "automationRuns24h",
+                        "automationFailures24h",
+                        "aiTaskRuns24h",
+                        "aiTaskFailures24h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "queues": {
+                      "type": "object",
+                      "properties": {
+                        "outboxPending": {
+                          "type": "integer"
+                        },
+                        "outboxFailed": {
+                          "type": "integer"
+                        },
+                        "outboxDead": {
+                          "type": "integer"
+                        },
+                        "automationDeadLetters": {
+                          "type": "integer"
+                        },
+                        "notificationPending": {
+                          "type": "integer"
+                        },
+                        "notificationFailed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "outboxPending",
+                        "outboxFailed",
+                        "outboxDead",
+                        "automationDeadLetters",
+                        "notificationPending",
+                        "notificationFailed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "jobs": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "integer"
+                        },
+                        "lastFailed": {
+                          "type": "integer"
+                        },
+                        "runs24h": {
+                          "type": "integer"
+                        },
+                        "activeAiTasks": {
+                          "type": "integer"
+                        },
+                        "pausedAiTasks": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "lastFailed",
+                        "runs24h",
+                        "activeAiTasks",
+                        "pausedAiTasks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "security": {
+                      "type": "object",
+                      "properties": {
+                        "activeApiTokens": {
+                          "type": "integer"
+                        },
+                        "externalAgentsEnabled": {
+                          "type": "integer"
+                        },
+                        "lastBackupAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "lastBackupFile": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "activeApiTokens",
+                        "externalAgentsEnabled",
+                        "lastBackupAt",
+                        "lastBackupFile"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "anomalies",
+                    "audit",
+                    "calls",
+                    "queues",
+                    "jobs",
+                    "security"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/logs": {
+      "get": {
+        "operationId": "OpsController_logs",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "userName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "requestId": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "route": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "statusCode": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "durationMs": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "message": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userId",
+                          "userName",
+                          "requestId",
+                          "level",
+                          "category",
+                          "method",
+                          "route",
+                          "statusCode",
+                          "durationMs",
+                          "message",
+                          "occurredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/calls": {
+      "get": {
+        "operationId": "OpsController_calls",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "byTool": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "failures": {
+                            "type": "integer"
+                          },
+                          "confirms": {
+                            "type": "integer"
+                          },
+                          "avgDurationMs": {
+                            "type": "integer"
+                          },
+                          "mcpCalls": {
+                            "type": "integer"
+                          },
+                          "scheduleCalls": {
+                            "type": "integer"
+                          },
+                          "failureRate": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "calls",
+                          "failures",
+                          "confirms",
+                          "avgDurationMs",
+                          "mcpCalls",
+                          "scheduleCalls",
+                          "failureRate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "byChannel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "failures": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "calls",
+                          "failures"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "byRoute": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "route": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "method": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "errors": {
+                            "type": "integer"
+                          },
+                          "serverErrors": {
+                            "type": "integer"
+                          },
+                          "avgDurationMs": {
+                            "type": "integer"
+                          },
+                          "maxDurationMs": {
+                            "type": "integer"
+                          },
+                          "errorRate": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "route",
+                          "method",
+                          "calls",
+                          "errors",
+                          "serverErrors",
+                          "avgDurationMs",
+                          "maxDurationMs",
+                          "errorRate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "byAutomation": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "actionType": {
+                            "type": "string"
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "failures": {
+                            "type": "integer"
+                          },
+                          "failureRate": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "actionType",
+                          "calls",
+                          "failures",
+                          "failureRate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "trend": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "calls": {
+                            "type": "integer"
+                          },
+                          "errors": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "calls",
+                          "errors"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "byTool",
+                    "byChannel",
+                    "byRoute",
+                    "byAutomation",
+                    "trend"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/anomalies": {
+      "get": {
+        "operationId": "OpsController_anomalies",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "acknowledged",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "ruleCode": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "userId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "userName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "requestId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "route": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "statusCode": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "metricValue": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "threshold": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "acknowledged": {
+                            "type": "boolean"
+                          },
+                          "acknowledgedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "ruleCode",
+                          "severity",
+                          "title",
+                          "detail",
+                          "userId",
+                          "userName",
+                          "requestId",
+                          "route",
+                          "statusCode",
+                          "metricValue",
+                          "threshold",
+                          "acknowledged",
+                          "acknowledgedAt",
+                          "occurredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "rules": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total",
+                    "rules"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/traces/{requestId}": {
+      "get": {
+        "operationId": "OpsController_trace",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "userName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "requestId": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "route": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "statusCode": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "durationMs": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "message": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userId",
+                          "userName",
+                          "requestId",
+                          "level",
+                          "category",
+                          "method",
+                          "route",
+                          "statusCode",
+                          "durationMs",
+                          "message",
+                          "occurredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "audits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "resourceType": {
+                            "type": "string"
+                          },
+                          "resourceId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "payload": {
+                            "type": "object",
+                            "additionalProperties": {},
+                            "nullable": true
+                          },
+                          "userName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "resourceType",
+                          "resourceId",
+                          "payload",
+                          "userName",
+                          "occurredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "toolCalls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "toolName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "durationMs": {
+                            "type": "integer"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "toolName",
+                          "status",
+                          "channel",
+                          "durationMs",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "anomalies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "ruleCode": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "ruleCode",
+                          "severity",
+                          "title",
+                          "occurredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "timeline": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "data": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "at",
+                          "data"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "logs",
+                    "audits",
+                    "toolCalls",
+                    "anomalies",
+                    "timeline"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/scan": {
+      "post": {
+        "operationId": "OpsController_scan",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "platform:tenant:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/ops/anomalies/{id}/ack": {
+      "post": {
+        "operationId": "OpsController_acknowledge",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "ruleCode": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "userId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "userName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "route": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "metricValue": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "threshold": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "acknowledged": {
+                      "type": "boolean"
+                    },
+                    "acknowledgedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "occurredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ruleCode",
+                    "severity",
+                    "title",
+                    "detail",
+                    "userId",
+                    "userName",
+                    "requestId",
+                    "route",
+                    "statusCode",
+                    "metricValue",
+                    "threshold",
+                    "acknowledged",
+                    "acknowledgedAt",
+                    "occurredAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "platform:tenant:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/admin-tokens/list": {
+      "get": {
+        "operationId": "AdminTokenController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "tokenPrefix": {
+                            "type": "string"
+                          },
+                          "userId": {
+                            "type": "string"
+                          },
+                          "userName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "loginName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "scopes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "nullable": true
+                          },
+                          "legalEntityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "revokedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "lastUsedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "neverExpires": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "tokenPrefix",
+                          "userId",
+                          "userName",
+                          "loginName",
+                          "scopes",
+                          "legalEntityId",
+                          "expiresAt",
+                          "revokedAt",
+                          "lastUsedAt",
+                          "createdAt",
+                          "neverExpires"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "integer"
+                        },
+                        "revoked": {
+                          "type": "integer"
+                        },
+                        "expired": {
+                          "type": "integer"
+                        },
+                        "neverExpires": {
+                          "type": "integer"
+                        },
+                        "neverUsed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "active",
+                        "revoked",
+                        "expired",
+                        "neverExpires",
+                        "neverUsed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "stats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/admin-tokens/revoke-stale": {
+      "post": {
+        "operationId": "AdminTokenController_revokeStale",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/admin-tokens/{id}/revoke": {
+      "post": {
+        "operationId": "AdminTokenController_revoke",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revokedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revokedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/database/status": {
+      "get": {
+        "operationId": "DatabaseAdminController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "driver": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "serverVersion": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "databaseSize": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "latencyMs": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "poolMax": {
+                      "type": "integer"
+                    },
+                    "connections": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "active": {
+                          "type": "integer"
+                        },
+                        "idle": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "active",
+                        "idle"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "sessionDriver": {
+                      "type": "string"
+                    },
+                    "migrationCount": {
+                      "type": "integer"
+                    },
+                    "productionReady": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "driver",
+                    "mode",
+                    "configured",
+                    "serverVersion",
+                    "databaseSize",
+                    "latencyMs",
+                    "poolMax",
+                    "connections",
+                    "sessionDriver",
+                    "migrationCount",
+                    "productionReady"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/database/diagnostics": {
+      "get": {
+        "operationId": "DatabaseAdminController_diagnostics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ready": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "checks",
+                    "ready"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/database/test": {
+      "post": {
+        "operationId": "DatabaseAdminController_test",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "latencyMs": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "serverVersion": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "databaseSize": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "latencyMs",
+                    "serverVersion",
+                    "databaseSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/database/apply": {
+      "post": {
+        "operationId": "DatabaseAdminController_apply",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "applied": {
+                      "type": "boolean"
+                    },
+                    "requiresRestart": {
+                      "type": "boolean"
+                    },
+                    "hint": {
+                      "type": "string"
+                    },
+                    "tested": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "latencyMs": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "latencyMs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "applied",
+                    "requiresRestart",
+                    "hint",
+                    "tested"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/system/database/backup": {
+      "post": {
+        "operationId": "DatabaseAdminController_backup",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "tableCounts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      },
+                      "nullable": true
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    },
+                    "createdByName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "fileName",
+                    "size",
+                    "note",
+                    "tableCounts",
+                    "createdBy",
+                    "createdByName",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "system"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:audit:view"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/list": {
+      "get": {
+        "operationId": "BackupController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "tenantId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "fileName": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "tableCounts": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "nullable": true
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdByName": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tenantId",
+                          "fileName",
+                          "size",
+                          "note",
+                          "createdBy",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/policy": {
+      "get": {
+        "operationId": "BackupController_getPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "intervalHours": {
+                      "type": "integer"
+                    },
+                    "keepCount": {
+                      "type": "integer"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "lastStatus": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "updatedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "tenantId",
+                    "enabled",
+                    "intervalHours",
+                    "keepCount",
+                    "lastRunAt",
+                    "lastStatus",
+                    "lastError",
+                    "updatedBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      },
+      "post": {
+        "operationId": "BackupController_setPolicy",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "intervalHours": {
+                      "type": "integer"
+                    },
+                    "keepCount": {
+                      "type": "integer"
+                    },
+                    "lastRunAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "lastStatus": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "lastError": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "updatedBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "tenantId",
+                    "enabled",
+                    "intervalHours",
+                    "keepCount",
+                    "lastRunAt",
+                    "lastStatus",
+                    "lastError",
+                    "updatedBy",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "intervalHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720
+                  },
+                  "keepCount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "intervalHours",
+                  "keepCount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/import": {
+      "post": {
+        "operationId": "BackupController_importFile",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "tableCounts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "nullable": true
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "fileName",
+                    "size",
+                    "note",
+                    "createdBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 12582912
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/create": {
+      "post": {
+        "operationId": "BackupController_create",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "tableCounts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "nullable": true
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tenantId",
+                    "fileName",
+                    "size",
+                    "note",
+                    "createdBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/{id}/download": {
+      "get": {
+        "operationId": "BackupController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/{id}/restore": {
+      "post": {
+        "operationId": "BackupController_restore",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "restoredTables": {
+                      "type": "integer"
+                    },
+                    "restoredRows": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "restoredTables",
+                    "restoredRows"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
+    "/api/v1/backup/{id}": {
+      "delete": {
+        "operationId": "BackupController_remove",
+        "parameters": [
+          {
+            "name": "X-Nexus-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup"
+        ],
+        "security": [
+          {
+            "nx_sid": []
+          }
+        ],
+        "x-nexus-agent": {
+          "requiredPermissions": [
+            "system:backup:manage"
+          ]
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -76192,560 +79710,6 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/v1/backup/list": {
-      "get": {
-        "operationId": "BackupController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "tenantId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "fileName": {
-                            "type": "string"
-                          },
-                          "size": {
-                            "type": "integer"
-                          },
-                          "note": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "tableCounts": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "number"
-                            },
-                            "nullable": true
-                          },
-                          "createdBy": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdByName": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "tenantId",
-                          "fileName",
-                          "size",
-                          "note",
-                          "createdBy",
-                          "createdAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "items"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "backup"
-        ],
-        "security": [
-          {
-            "nx_sid": []
-          }
-        ],
-        "x-nexus-agent": {
-          "requiredPermissions": [
-            "system:backup:manage"
-          ]
-        }
-      }
-    },
-    "/api/v1/backup/create": {
-      "post": {
-        "operationId": "BackupController_create",
-        "parameters": [
-          {
-            "name": "X-Nexus-CSRF",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ]
-            },
-            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "tenantId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "fileName": {
-                      "type": "string"
-                    },
-                    "size": {
-                      "type": "integer"
-                    },
-                    "note": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "tableCounts": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "number"
-                      },
-                      "nullable": true
-                    },
-                    "createdBy": {
-                      "type": "string",
-                      "nullable": true
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "tenantId",
-                    "fileName",
-                    "size",
-                    "note",
-                    "createdBy",
-                    "createdAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "backup"
-        ],
-        "security": [
-          {
-            "nx_sid": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "note": {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {}
-                          },
-                          {
-                            "type": "string",
-                            "maxLength": 300
-                          }
-                        ]
-                      },
-                      {
-                        "type": "string",
-                        "enum": [
-                          ""
-                        ]
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "x-nexus-agent": {
-          "requiredPermissions": [
-            "system:backup:manage"
-          ]
-        }
-      }
-    },
-    "/api/v1/backup/{id}/download": {
-      "get": {
-        "operationId": "BackupController_download",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "backup"
-        ],
-        "security": [
-          {
-            "nx_sid": []
-          }
-        ],
-        "x-nexus-agent": {
-          "requiredPermissions": [
-            "system:backup:manage"
-          ]
-        }
-      }
-    },
-    "/api/v1/backup/{id}/restore": {
-      "post": {
-        "operationId": "BackupController_restore",
-        "parameters": [
-          {
-            "name": "X-Nexus-CSRF",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ]
-            },
-            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "restoredTables": {
-                      "type": "integer"
-                    },
-                    "restoredRows": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "restoredTables",
-                    "restoredRows"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "backup"
-        ],
-        "security": [
-          {
-            "nx_sid": []
-          }
-        ],
-        "x-nexus-agent": {
-          "requiredPermissions": [
-            "system:backup:manage"
-          ]
-        }
-      }
-    },
-    "/api/v1/backup/{id}": {
-      "delete": {
-        "operationId": "BackupController_remove",
-        "parameters": [
-          {
-            "name": "X-Nexus-CSRF",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1"
-              ]
-            },
-            "description": "同源浏览器写请求防护头，所有写接口包括登录和门户均必填"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "请求失败",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "message"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "backup"
-        ],
-        "security": [
-          {
-            "nx_sid": []
-          }
-        ],
-        "x-nexus-agent": {
-          "requiredPermissions": [
-            "system:backup:manage"
-          ]
         }
       }
     },

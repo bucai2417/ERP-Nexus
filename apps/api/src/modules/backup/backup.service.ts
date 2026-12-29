@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { ERROR_CODES, type BackupCreateInput } from '@nexus/shared';
 import type { Database } from '../../db/client';
-import { dataBackup, userAccount } from '../../db/schema';
+import { backupPolicy, dataBackup, userAccount } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -330,6 +330,155 @@ export class BackupService {
         ...meta,
       });
       return { ok: true as const, restoredTables, restoredRows };
+    });
+  }
+
+  /** 自动备份策略：按租户配置周期与保留数，由 scheduler tick 驱动。 */
+  async getPolicy(tenantId: string) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.select().from(backupPolicy).where(eq(backupPolicy.tenantId, tenantId)).limit(1);
+      return row ?? {
+        tenantId, enabled: false, intervalHours: 24, keepCount: 14,
+        lastRunAt: null, lastStatus: null, lastError: null, updatedBy: null,
+      };
+    });
+  }
+
+  async setPolicy(
+    tenantId: string, actorId: string,
+    input: { enabled: boolean; intervalHours: number; keepCount: number },
+    meta: BackupRequestMeta,
+  ) {
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.insert(backupPolicy).values({
+        tenantId,
+        enabled: input.enabled,
+        intervalHours: input.intervalHours,
+        keepCount: input.keepCount,
+        updatedBy: actorId,
+        updatedAt: new Date(),
+      }).onConflictDoUpdate({
+        target: backupPolicy.tenantId,
+        set: {
+          enabled: input.enabled,
+          intervalHours: input.intervalHours,
+          keepCount: input.keepCount,
+          updatedBy: actorId,
+          updatedAt: new Date(),
+        },
+      }).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'backup.policy_update',
+        resourceType: 'backup_policy',
+        resourceId: tenantId,
+        payload: { enabled: row.enabled, intervalHours: row.intervalHours, keepCount: row.keepCount },
+        ...meta,
+      });
+      return row;
+    });
+  }
+
+  /** 按策略执行到期租户的自动备份，并按 keepCount 清理过期备份文件与记录。 */
+  async runAutoBackups(): Promise<{ tenants: number; created: number; pruned: number; failed: number }> {
+    const policies = await this.database.select().from(backupPolicy).where(eq(backupPolicy.enabled, true));
+    let created = 0;
+    let pruned = 0;
+    let failed = 0;
+    for (const policy of policies) {
+      const now = Date.now();
+      const due = !policy.lastRunAt
+        || now - policy.lastRunAt.getTime() >= policy.intervalHours * 3600_000;
+      if (!due) continue;
+      try {
+        await this.create(policy.tenantId, policy.updatedBy ?? '', { note: '自动定时备份' }, {
+          requestId: 'auto-backup', clientIp: null,
+        });
+        created += 1;
+        await withTenant(this.database, policy.tenantId, async (tx) => {
+          await tx.update(backupPolicy)
+            .set({ lastRunAt: new Date(), lastStatus: 'SUCCESS', lastError: null, updatedAt: new Date() })
+            .where(eq(backupPolicy.tenantId, policy.tenantId));
+          const rows = await tx.select({ id: dataBackup.id, fileName: dataBackup.fileName })
+            .from(dataBackup)
+            .where(eq(dataBackup.tenantId, policy.tenantId))
+            .orderBy(desc(dataBackup.createdAt), desc(dataBackup.id));
+          const stale = rows.slice(Math.max(1, policy.keepCount));
+          for (const item of stale) {
+            await tx.delete(dataBackup).where(and(eq(dataBackup.tenantId, policy.tenantId), eq(dataBackup.id, item.id)));
+            fs.rmSync(path.join(backupRoot(), item.fileName), { force: true });
+            pruned += 1;
+          }
+        });
+      } catch (err) {
+        failed += 1;
+        const message = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+        await this.database.update(backupPolicy)
+          .set({ lastRunAt: new Date(), lastStatus: 'FAILED', lastError: message, updatedAt: new Date() })
+          .where(eq(backupPolicy.tenantId, policy.tenantId));
+      }
+    }
+    return { tenants: policies.length, created, pruned, failed };
+  }
+
+  /** 导入外部备份 JSON：严格校验版本与租户归属后落盘登记，不直接覆盖数据。 */
+  async importFile(
+    tenantId: string, actorId: string, raw: string, note?: string, meta: BackupRequestMeta = {},
+  ) {
+    const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+    if (Buffer.byteLength(raw, 'utf8') > MAX_IMPORT_BYTES) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: '备份文件超过 10 MB 上限' });
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-backup-file-is-corrupted-and-cannot-be-par') });
+    }
+    const manifest = parsed as {
+      version?: unknown; tenantId?: unknown; createdAt?: unknown; tables?: unknown;
+    } | null;
+    if (!manifest || typeof manifest !== 'object' || manifest.version !== 1 || manifest.tenantId !== tenantId
+      || !manifest.tables || typeof manifest.tables !== 'object' || Array.isArray(manifest.tables)) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-backup-file-does-not-match-the-current-ten') });
+    }
+    const tables = manifest.tables as Record<string, unknown>;
+    const tableCounts: Record<string, number> = {};
+    let totalRows = 0;
+    for (const [name, rows] of Object.entries(tables)) {
+      if (!/^[a-z][a-z0-9_]{0,62}$/.test(name) || !Array.isArray(rows)) {
+        throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-backup-file-is-corrupted-and-cannot-be-par') });
+      }
+      tableCounts[name] = rows.length;
+      totalRows += rows.length;
+    }
+    const json = JSON.stringify(manifest);
+    const size = Buffer.byteLength(json);
+    const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
+    const fileName = path.join(tenantId, `import-${stamp}-${randomUUID().slice(0, 8)}.json`);
+    const filePath = path.join(backupRoot(), fileName);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, json, { encoding: 'utf8', mode: 0o600 });
+    return withTenant(this.database, tenantId, async (tx) => {
+      const [row] = await tx.insert(dataBackup).values({
+        tenantId,
+        fileName,
+        size,
+        note: note?.trim() ? `导入 · ${note.trim()}`.slice(0, 300) : '导入备份',
+        tableCounts,
+        createdBy: actorId,
+      }).returning();
+      await this.audit.record(tx, {
+        tenantId,
+        userId: actorId,
+        action: 'backup.import',
+        resourceType: 'data_backup',
+        resourceId: row.id,
+        payload: { fileName, size, tables: Object.keys(tableCounts).length, rows: totalRows },
+        ...meta,
+      });
+      return row;
     });
   }
 

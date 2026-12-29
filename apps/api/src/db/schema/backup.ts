@@ -17,6 +17,22 @@ export const dataBackup = pgTable(
   (t) => [index('idx_data_backup_tenant').on(t.tenantId, t.createdAt)],
 );
 
+export const backupPolicy = pgTable(
+  'backup_policy',
+  {
+    tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+    enabled: boolean('enabled').notNull().default(false),
+    intervalHours: integer('interval_hours').notNull().default(24),
+    keepCount: integer('keep_count').notNull().default(14),
+    lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+    lastStatus: varchar('last_status', { length: 20 }),
+    lastError: varchar('last_error', { length: 300 }),
+    updatedBy: uuid('updated_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+);
+
 export const integrationConfig = pgTable(
   'integration_config',
   {

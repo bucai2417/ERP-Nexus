@@ -36,6 +36,73 @@ export const API_PATHS = {
   "/api/v1/platform/outbox/deliveries": [
     "GET"
   ],
+  "/api/v1/system/ops/overview": [
+    "GET"
+  ],
+  "/api/v1/system/ops/logs": [
+    "GET"
+  ],
+  "/api/v1/system/ops/calls": [
+    "GET"
+  ],
+  "/api/v1/system/ops/anomalies": [
+    "GET"
+  ],
+  "/api/v1/system/ops/traces/{requestId}": [
+    "GET"
+  ],
+  "/api/v1/system/ops/scan": [
+    "POST"
+  ],
+  "/api/v1/system/ops/anomalies/{id}/ack": [
+    "POST"
+  ],
+  "/api/v1/system/admin-tokens/list": [
+    "GET"
+  ],
+  "/api/v1/system/admin-tokens/revoke-stale": [
+    "POST"
+  ],
+  "/api/v1/system/admin-tokens/{id}/revoke": [
+    "POST"
+  ],
+  "/api/v1/system/database/status": [
+    "GET"
+  ],
+  "/api/v1/system/database/diagnostics": [
+    "GET"
+  ],
+  "/api/v1/system/database/test": [
+    "POST"
+  ],
+  "/api/v1/system/database/apply": [
+    "POST"
+  ],
+  "/api/v1/system/database/backup": [
+    "POST"
+  ],
+  "/api/v1/backup/list": [
+    "GET"
+  ],
+  "/api/v1/backup/policy": [
+    "GET",
+    "POST"
+  ],
+  "/api/v1/backup/import": [
+    "POST"
+  ],
+  "/api/v1/backup/create": [
+    "POST"
+  ],
+  "/api/v1/backup/{id}/download": [
+    "GET"
+  ],
+  "/api/v1/backup/{id}/restore": [
+    "POST"
+  ],
+  "/api/v1/backup/{id}": [
+    "DELETE"
+  ],
   "/api/v1/health": [
     "GET"
   ],
@@ -1090,21 +1157,6 @@ export const API_PATHS = {
   "/api/v1/custom-fields/values": [
     "GET",
     "POST"
-  ],
-  "/api/v1/backup/list": [
-    "GET"
-  ],
-  "/api/v1/backup/create": [
-    "POST"
-  ],
-  "/api/v1/backup/{id}/download": [
-    "GET"
-  ],
-  "/api/v1/backup/{id}/restore": [
-    "POST"
-  ],
-  "/api/v1/backup/{id}": [
-    "DELETE"
   ],
   "/api/v1/integrations": [
     "GET"

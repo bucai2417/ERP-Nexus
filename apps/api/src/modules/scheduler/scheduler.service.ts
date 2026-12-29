@@ -7,7 +7,9 @@ import { inventoryBalance, inventoryTransaction, scheduledJob, scheduledJobRun, 
 import { withTenant } from '../../db/tenant-tx';
 import { DATABASE } from '../platform/database.token';
 import { AutomationService } from '../automation/automation.service';
+import { BackupService } from '../backup/backup.service';
 import { NotificationChannelService } from '../platform/notification-channel.service';
+import { OpsService } from '../platform/ops.service';
 import { BriefingService } from '../insights/briefing.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -84,6 +86,8 @@ export class SchedulerService {
     @Optional() private readonly connectors?: KbConnectorService,
     @Optional() private readonly aiTasks?: AiScheduledTaskService,
     @Optional() private readonly channels?: NotificationChannelService,
+    @Optional() private readonly ops?: OpsService,
+    @Optional() private readonly backups?: BackupService,
   ) {}
 
   /** 登记内置任务（幂等）；NEXUS_ESCALATION_INTERVAL_MS 可覆盖超时转办周期。 */
@@ -162,6 +166,13 @@ export class SchedulerService {
     }
     if (this.channels) {
       await this.channels.dispatchAll().catch((err) => console.error('[scheduler] notification channel dispatch failed:', err));
+    }
+    if (this.ops) {
+      await this.ops.scanAllTenants().catch((err) => console.error('[scheduler] ops anomaly scan failed:', err));
+      await this.ops.pruneOldLogs().catch((err) => console.error('[scheduler] ops log prune failed:', err));
+    }
+    if (this.backups) {
+      await this.backups.runAutoBackups().catch((err) => console.error('[scheduler] auto backup failed:', err));
     }
   }
 

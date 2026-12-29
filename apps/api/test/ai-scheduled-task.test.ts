@@ -199,7 +199,7 @@ describe('AI 定时任务生命周期与执行', () => {
     const [task] = await db.insert(schema.aiScheduledTask).values({
       tenantId: tenantA, createdBy: userA, name: '超时任务', question: '查询',
       scheduleType: 'ONE_TIME', scheduleConfig: { kind: 'ONE_TIME', runAt: new Date(Date.now() - 1000).toISOString() }, nextRunAt: new Date(Date.now() - 1000),
-      status: 'ACTIVE', timeoutSeconds: 10, notifyOnFailure: false,
+      status: 'ACTIVE', timeoutSeconds: 1, notifyOnFailure: false,
     }).returning();
     const result = await service.runNow(userAActor(), task.id);
     expect(result.status).toBe('TIMEOUT');

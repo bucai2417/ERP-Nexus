@@ -14,6 +14,55 @@ let errorRequests = 0;
 const requestStarts = new WeakMap<object, bigint>();
 const MAX_ROUTES = 200;
 
+export interface RuntimeLogEntry {
+  tenantId?: string | null;
+  userId?: string | null;
+  requestId?: string | null;
+  level?: 'info' | 'warn' | 'error';
+  category?: 'http' | 'error' | 'security';
+  method?: string | null;
+  route?: string | null;
+  statusCode?: number | null;
+  durationMs?: number | null;
+  message?: string | null;
+  details?: Record<string, unknown> | null;
+}
+
+type LogSink = (entries: RuntimeLogEntry[]) => Promise<void>;
+let logSink: LogSink | null = null;
+const pendingLogs: RuntimeLogEntry[] = [];
+const MAX_PENDING_LOGS = 500;
+let flushTimer: ReturnType<typeof setInterval> | null = null;
+
+export function setRuntimeLogSink(sink: LogSink | null) {
+  logSink = sink;
+  if (!sink && flushTimer) {
+    clearInterval(flushTimer);
+    flushTimer = null;
+  }
+  if (sink && !flushTimer) {
+    flushTimer = setInterval(() => { void flushRuntimeLogs(); }, 1000).unref();
+  }
+}
+
+/** 异步批量落库；缓冲满或定时器触发时写入，绝不阻塞或影响主请求。 */
+export function enqueueRuntimeLog(entry: RuntimeLogEntry) {
+  if (!entry.tenantId || !logSink) return;
+  if (pendingLogs.length >= MAX_PENDING_LOGS) pendingLogs.shift();
+  pendingLogs.push(entry);
+  if (pendingLogs.length >= 50) void flushRuntimeLogs();
+}
+
+export async function flushRuntimeLogs() {
+  if (!logSink || pendingLogs.length === 0) return;
+  const batch = pendingLogs.splice(0, pendingLogs.length);
+  try {
+    await logSink(batch);
+  } catch {
+    // 日志落库失败不影响业务请求；仅保留 stdout/stderr 中的 JSON 行日志。
+  }
+}
+
 function logJson(level: 'info' | 'error', fields: Record<string, unknown>) {
   const line = `${JSON.stringify({ time: new Date().toISOString(), level, ...fields })}\n`;
   if (level === 'error') process.stderr.write(line);
@@ -106,7 +155,7 @@ export function registerRequestMetrics(app: FastifyInstance) {
     const route = request.routeOptions?.url ?? 'unmatched';
     recordRequest(request.method, route, reply.statusCode, durationMs);
     const session = (request as unknown as { session?: { userId?: string; tenantId?: string } }).session;
-    logJson('info', {
+    const logFields = {
       event: 'http_request',
       requestId: request.id,
       method: request.method,
@@ -115,12 +164,26 @@ export function registerRequestMetrics(app: FastifyInstance) {
       durationMs: Number(durationMs.toFixed(2)),
       ...(session?.userId ? { userId: session.userId } : {}),
       ...(session?.tenantId ? { tenantId: session.tenantId } : {}),
+    };
+    logJson(reply.statusCode >= 500 ? 'error' : 'info', logFields);
+    enqueueRuntimeLog({
+      tenantId: session?.tenantId,
+      userId: session?.userId,
+      requestId: request.id,
+      level: reply.statusCode >= 500 ? 'error' : reply.statusCode >= 400 ? 'warn' : 'info',
+      category: 'http',
+      method: request.method,
+      route,
+      statusCode: reply.statusCode,
+      durationMs: Math.round(durationMs),
+      message: `${request.method} ${route} ${reply.statusCode}`,
     });
   });
   app.addHook('onError', async (request, reply, error) => {
     const statusCode = typeof (error as { statusCode?: unknown }).statusCode === 'number'
       ? (error as { statusCode: number }).statusCode
       : reply.statusCode >= 400 ? reply.statusCode : 500;
+    const session = (request as unknown as { session?: { userId?: string; tenantId?: string } }).session;
     logJson('error', {
       event: 'http_error',
       requestId: request.id,
@@ -128,6 +191,17 @@ export function registerRequestMetrics(app: FastifyInstance) {
       route: request.routeOptions?.url ?? 'unmatched',
       statusCode,
       error: error.message,
+    });
+    enqueueRuntimeLog({
+      tenantId: session?.tenantId,
+      userId: session?.userId,
+      requestId: request.id,
+      level: 'error',
+      category: 'error',
+      method: request.method,
+      route: request.routeOptions?.url ?? 'unmatched',
+      statusCode,
+      message: error.message.slice(0, 500),
     });
   });
 }

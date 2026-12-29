@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
-import { AppstoreOutlined, AuditOutlined, BranchesOutlined, CloudUploadOutlined, FileTextOutlined, MenuOutlined, RobotOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, AuditOutlined, BranchesOutlined, CloudUploadOutlined, DashboardOutlined, FileTextOutlined, MenuOutlined, RobotOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
 import { Badge, Result, Typography } from 'antd';
 import { useMemo, type ReactNode } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
@@ -14,6 +14,7 @@ import { IntegrationsTab } from './IntegrationsTab';
 import { JobsTab } from './JobsTab';
 import { NavEntriesPanel } from './NavEntriesPanel';
 import { OrgTab } from './OrgTab';
+import { OpsTab } from './OpsTab';
 import { OutboxTab } from './OutboxTab';
 import { PrintTemplatesTab } from './PrintTemplatesTab';
 import { RolesTab } from './RolesTab';
@@ -57,6 +58,8 @@ export function SettingsPage() {
       ? [{ key: 'ai', group: 'platform', icon: <RobotOutlined />, label: t('settings.tab.ai'), description: t('settings.desc.ai'), children: <AiTab /> }] : []),
     ...(permissions.has(PERMISSIONS.PLATFORM_TENANT_MANAGE)
       ? [{ key: 'outbox', group: 'platform', icon: <CloudUploadOutlined />, label: t('settings.tab.outbox'), description: t('settings.desc.outbox'), children: <OutboxTab /> }] : []),
+    ...(permissions.has(PERMISSIONS.SYSTEM_AUDIT_VIEW)
+      ? [{ key: 'ops', group: 'operations', icon: <DashboardOutlined />, label: t('settings.tab.ops'), description: t('settings.desc.ops'), children: <OpsTab /> }] : []),
     ...(permissions.has(PERMISSIONS.SYSTEM_JOB_VIEW)
       ? [{ key: 'jobs', group: 'operations', icon: <ScheduleOutlined />, label: t('settings.tab.jobs'), description: t('settings.desc.jobs'), children: <JobsTab /> }] : []),
     ...(permissions.has(PERMISSIONS.SYSTEM_AUDIT_VIEW)

@@ -1339,6 +1339,18 @@ const backupOut = z.object({
   createdByName: nullable.optional(), createdAt: stamp,
 });
 register('get backup/list', z.object({ items: backupOut.array() }));
+const backupPolicyOut = z.object({
+  tenantId: id, enabled: z.boolean(), intervalHours: num, keepCount: num,
+  lastRunAt: stamp.nullable(), lastStatus: str.nullable(), lastError: str.nullable(),
+  updatedBy: id.nullable(), createdAt: stamp, updatedAt: stamp,
+});
+register('get backup/policy', backupPolicyOut);
+register('post backup/policy', backupPolicyOut, z.object({
+  enabled: z.boolean(), intervalHours: num.min(1).max(720), keepCount: num.min(1).max(100),
+}).strict());
+register('post backup/import', backupOut.omit({ createdByName: true }), z.object({
+  content: str.min(2).max(12 * 1024 * 1024), note: str.optional(),
+}).strict());
 register('post backup/create', backupOut.omit({ createdByName: true }), shared.backupCreateSchema);
 register('get backup/{id}/download', z.string());
 register('post backup/{id}/restore', z.object({ ok: z.literal(true), restoredTables: num, restoredRows: num }));
@@ -1482,6 +1494,111 @@ register('patch platform/outbox/subscriptions/{id}', ok,
   z.object({ name: str.min(1).max(120).optional(), eventPattern: str.min(1).max(120).optional(), targetUrl: str.url().max(500).optional(), secret: str.max(500).optional(), enabled: z.boolean().optional() }));
 register('delete platform/outbox/subscriptions/{id}', ok);
 register('get platform/outbox/deliveries', page(outboxDeliveryView), undefined, ['page','size']);
+
+const opsLogRow = z.object({
+  id, userId: nullable, userName: nullable, requestId: str, level: str, category: str,
+  method: nullable, route: nullable, statusCode: num.nullable(), durationMs: num.nullable(),
+  message: nullable, occurredAt: stamp,
+});
+const opsAnomalyRow = z.object({
+  id, ruleCode: str, severity: str, title: str, detail: nullable, userId: nullable,
+  userName: nullable, requestId: nullable, route: nullable, statusCode: num.nullable(),
+  metricValue: num.nullable(), threshold: num.nullable(), acknowledged: z.boolean(),
+  acknowledgedAt: nullable, occurredAt: stamp,
+});
+register('get system/ops/overview', z.object({
+  runtime: z.object({
+    uptimeSeconds: num, startedAt: stamp, node: str,
+    memory: z.object({ rss: num, heapUsed: num, heapTotal: num, external: num }),
+    totalRequests: num, processErrors: num, routeCount: num,
+    tenantRequests24h: num, tenantErrors24h: num, tenantWarnings24h: num,
+    avgDurationMs: num, p95DurationMs: num, requestsLastHour: num,
+    errorsLastHour: num, activeUsers24h: num,
+  }),
+  anomalies: z.object({ open: num, critical: num, warning: num }),
+  audit: z.object({ events24h: num, sensitiveEvents24h: num }),
+  calls: z.object({
+    toolCalls24h: num, toolFailures24h: num, confirmPending24h: num,
+    automationRuns24h: num, automationFailures24h: num, aiTaskRuns24h: num, aiTaskFailures24h: num,
+  }),
+  queues: z.object({
+    outboxPending: num, outboxFailed: num, outboxDead: num,
+    automationDeadLetters: num, notificationPending: num, notificationFailed: num,
+  }),
+  jobs: z.object({ enabled: num, lastFailed: num, runs24h: num, activeAiTasks: num, pausedAiTasks: num }),
+  security: z.object({ activeApiTokens: num, externalAgentsEnabled: num, lastBackupAt: nullable, lastBackupFile: nullable }),
+}));
+register('get system/ops/logs', page(opsLogRow), undefined,
+  ['page', 'size', 'keyword', 'level', 'category', 'method', 'route', 'status', 'userId', 'requestId', 'from', 'to']);
+register('get system/ops/calls', z.object({
+  days: num,
+  byTool: z.array(z.object({
+    name: str, calls: num, failures: num, confirms: num, avgDurationMs: num,
+    mcpCalls: num, scheduleCalls: num, failureRate: z.number(),
+  })),
+  byChannel: z.array(z.object({ channel: str, calls: num, failures: num })),
+  byRoute: z.array(z.object({
+    route: nullable, method: nullable, calls: num, errors: num, serverErrors: num,
+    avgDurationMs: num, maxDurationMs: num, errorRate: z.number(),
+  })),
+  byAutomation: z.array(z.object({ actionType: str, calls: num, failures: num, failureRate: z.number() })),
+  trend: z.array(z.object({ day: str, calls: num, errors: num })),
+}), undefined, ['days']);
+register('get system/ops/anomalies', page(opsAnomalyRow).extend({ rules: z.record(str) }), undefined,
+  ['page', 'size', 'severity', 'ruleCode', 'acknowledged', 'from']);
+register('get system/ops/traces/{requestId}', z.object({
+  requestId: str, logs: z.array(opsLogRow),
+  audits: z.array(z.object({
+    id, action: str, resourceType: str, resourceId: nullable,
+    payload: z.record(z.unknown()).nullable(), userName: nullable, occurredAt: stamp,
+  })),
+  toolCalls: z.array(z.object({
+    id, toolName: str, status: str, channel: str, durationMs: num, createdAt: stamp,
+  })),
+  anomalies: z.array(z.object({ id, ruleCode: str, severity: str, title: str, occurredAt: stamp })),
+  timeline: z.array(z.object({ kind: str, at: stamp, data: z.record(z.unknown()) })),
+}));
+register('post system/ops/scan', z.object({ created: str.array(), count: num }));
+register('post system/ops/anomalies/{id}/ack', opsAnomalyRow);
+
+const adminTokenRow = z.object({
+  id, name: str, tokenPrefix: str, userId: str, userName: str.nullable(),
+  loginName: str.nullable(), scopes: str.array().nullable(), legalEntityId: id.nullable(),
+  expiresAt: stamp.nullable(), revokedAt: stamp.nullable(), lastUsedAt: stamp.nullable(),
+  createdAt: stamp, neverExpires: z.boolean(),
+});
+register('get system/admin-tokens/list', z.object({
+  items: adminTokenRow.array(),
+  stats: z.object({
+    active: num, revoked: num, expired: num, neverExpires: num, neverUsed: num,
+  }),
+}));
+register('post system/admin-tokens/{id}/revoke', z.object({ id, revokedAt: stamp }));
+register('post system/admin-tokens/revoke-stale', z.object({
+  count: num, items: z.array(z.object({ id, name: str })),
+}));
+
+const dbCheck = z.object({ name: str, ok: z.boolean(), detail: str });
+register('get system/database/status', z.object({
+  driver: str, mode: str, configured: z.boolean(),
+  serverVersion: str.nullable(), databaseSize: str.nullable(), latencyMs: num.nullable(),
+  poolMax: num, connections: z.object({ total: num, active: num, idle: num }).nullable(),
+  sessionDriver: str, migrationCount: num, productionReady: z.boolean(),
+}));
+register('get system/database/diagnostics', z.object({ checks: dbCheck.array(), ready: z.boolean() }));
+register('post system/database/test', z.object({
+  ok: z.boolean(), latencyMs: num.nullable(),
+  serverVersion: str.nullable(), databaseSize: str.nullable(), error: str.optional(),
+}));
+register('post system/database/apply', z.object({
+  applied: z.boolean(), requiresRestart: z.boolean(), hint: str,
+  tested: z.object({ ok: z.boolean(), latencyMs: num.nullable() }),
+}));
+register('post system/database/backup', z.object({
+  id, tenantId: id, fileName: str, size: num, note: str.nullable(),
+  tableCounts: z.record(num).nullable(), createdBy: id.nullable(),
+  createdByName: str.nullable(), createdAt: stamp,
+}));
 
 function json(schema: z.ZodTypeAny) {
   const spec = zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none' }) as SchemaObject;

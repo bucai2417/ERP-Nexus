@@ -27,6 +27,7 @@ import { MasterDataModule } from './modules/masterdata/masterdata.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { DatabaseModule } from './modules/platform/database.module';
 import { PlatformModule } from './modules/platform/platform.module';
+import { OpsModule } from './modules/platform/ops.module';
 import { PlanningModule } from './modules/planning/planning.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { PrintModule } from './modules/print/print.module';
@@ -41,6 +42,7 @@ import { WorkflowModule } from './modules/workflow/workflow.module';
   imports: [
     DatabaseModule,
     PlatformModule,
+    OpsModule,
     HealthModule,
     AuthModule,
     OrganizationModule,

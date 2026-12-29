@@ -73,6 +73,12 @@ export class AutomationService implements OnModuleInit {
     registerAutomationHandler((event) => this.processEvent(event));
   }
 
+  /** 在已有事务内建立局部回滚边界（保存点），避免嵌套 BEGIN 破坏单连接事务。 */
+  private withSavepoint<T>(tx: Database, fn: (savepointTx: Database) => Promise<T>): Promise<T> {
+    return (tx as unknown as { transaction: (cb: (t: unknown) => Promise<T>) => Promise<T> })
+      .transaction((savepointTx) => fn(savepointTx as Database));
+  }
+
   // ------------------------------------------------------------------ 规则
 
   async listRules(tenantId: string) {
@@ -366,7 +372,7 @@ export class AutomationService implements OnModuleInit {
         let status: 'SUCCESS' | 'FAILED' | 'SKIPPED' = 'FAILED';
         let message = '重试执行失败，请检查服务日志';
         try {
-          ({ status, message } = await tx.transaction((actionTx) => this.executeRule(actionTx, event, rule)));
+          ({ status, message } = await this.withSavepoint(tx, (actionTx) => this.executeRule(actionTx, event, rule)));
         } catch (err) {
           status = err instanceof ConflictException ? 'SKIPPED' : 'FAILED';
           message = err instanceof HttpException ? err.message.slice(0, 400) : message;
@@ -451,7 +457,7 @@ export class AutomationService implements OnModuleInit {
         let message: string;
         try {
           // 单个动作失败时回滚到保存点，外层事务仍可记录失败并继续其他规则。
-          ({ status, message } = await tx.transaction((actionTx) => this.executeRule(actionTx, event, rule)));
+          ({ status, message } = await this.withSavepoint(tx, (actionTx) => this.executeRule(actionTx, event, rule)));
         } catch (err) {
           status = err instanceof ConflictException ? 'SKIPPED' : 'FAILED';
           message = err instanceof HttpException ? err.message.slice(0, 400) : '执行失败，请检查服务日志';
@@ -977,7 +983,7 @@ export class AutomationService implements OnModuleInit {
       try {
         const creator = policy.createdBy ?? actorId;
         if (!creator) throw new BadRequestException(t('err.the-replenishment-policy-has-no-creator'));
-        await tx.transaction(async (draftTx) => {
+        await this.withSavepoint(tx, async (draftTx) => {
           const created = await this.purchase.createDraft(draftTx, tenantId, creator, {
             supplierId: policy.supplierId,
             businessDate: today,

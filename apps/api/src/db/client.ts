@@ -34,3 +34,20 @@ const created = createDb();
 
 export const db: Database = created.db;
 export const driver: 'postgres' | 'pglite' = created.driver;
+
+/** 管理员配置正式 PostgreSQL 后写入 api/.env（需重启并运行迁移生效）。 */
+export function persistDatabaseUrl(rawUrl: string): void {
+  const envFile = path.resolve(process.cwd(), '.env');
+  const lines = fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf8').split(/\r?\n/) : [];
+  let replaced = false;
+  const next = lines.map((line) => {
+    if (/^\s*DATABASE_URL\s*=/.test(line)) {
+      replaced = true;
+      return `DATABASE_URL=${rawUrl}`;
+    }
+    return line;
+  });
+  if (!replaced) next.push(`DATABASE_URL=${rawUrl}`);
+  fs.writeFileSync(envFile + '.tmp', next.join('\n') + '\n', { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(envFile + '.tmp', envFile);
+}

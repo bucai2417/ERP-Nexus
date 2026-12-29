@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import { PERMISSIONS, backupCreateSchema } from '@nexus/shared';
 import { RequirePermissions } from '../../common/permissions.decorator';
 import { parseOrThrow } from '../../common/zod';
@@ -10,6 +11,16 @@ function meta(req: AuthenticatedRequest) {
   return { requestId: req.id, clientIp: req.ip };
 }
 
+const policySchema = z.object({
+  enabled: z.boolean(),
+  intervalHours: z.number().int().min(1).max(720),
+  keepCount: z.number().int().min(1).max(100),
+}).strict();
+const importSchema = z.object({
+  content: z.string().min(2).max(12 * 1024 * 1024),
+  note: z.string().trim().max(200).optional(),
+}).strict();
+
 @ApiTags('backup')
 @Controller('backup')
 @RequirePermissions(PERMISSIONS.BACKUP_MANAGE)
@@ -19,6 +30,24 @@ export class BackupController {
   @Get('list')
   list(@Req() req: AuthenticatedRequest) {
     return this.backupService.list(req.session!.tenantId);
+  }
+
+  @Get('policy')
+  getPolicy(@Req() req: AuthenticatedRequest) {
+    return this.backupService.getPolicy(req.session!.tenantId);
+  }
+
+  @Post('policy')
+  setPolicy(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.backupService.setPolicy(
+      req.session!.tenantId, req.session!.userId, parseOrThrow(policySchema, body ?? {}), meta(req),
+    );
+  }
+
+  @Post('import')
+  importFile(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const input = parseOrThrow(importSchema, body ?? {});
+    return this.backupService.importFile(req.session!.tenantId, req.session!.userId, input.content, input.note, meta(req));
   }
 
   @Post('create')
