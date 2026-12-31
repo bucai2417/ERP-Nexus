@@ -8,6 +8,7 @@ import {
   type IntegrationUpdateInput,
 } from '@nexus/shared';
 import { decryptSecrets, encryptSecrets } from '../../common/secret-box';
+import { safeOutboundFetch } from '../../common/safe-outbound';
 import type { Database } from '../../db/client';
 import { integrationConfig } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
@@ -141,7 +142,7 @@ export class IntegrationService {
           else if (secrets.appSecret) headers['X-App-Secret'] = secrets.appSecret;
           if (config.appId) headers['X-App-Id'] = String(config.appId);
           if (secrets.corpSecret) headers['X-Corp-Secret'] = secrets.corpSecret;
-          const res = await fetch(baseUrl, { method: 'GET', headers, signal: AbortSignal.timeout(5000) });
+          const res = await safeOutboundFetch(baseUrl, { method: 'GET', headers, signal: AbortSignal.timeout(5000) });
           ok = res.ok;
           message = res.ok ? `连接成功（HTTP ${res.status}）` : `服务响应 HTTP ${res.status}`;
         } catch (err) {

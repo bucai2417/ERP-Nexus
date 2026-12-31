@@ -13,6 +13,7 @@ export const dataSource = pgTable(
     url: varchar('url', { length: 500 }).notNull(),
     authType: varchar('auth_type', { length: 20 }).notNull().default('NONE'),
     authToken: varchar('auth_token', { length: 500 }),
+    authTokenEncrypted: varchar('auth_token_encrypted', { length: 1200 }),
     targetKind: varchar('target_kind', { length: 20 }).notNull().default('customers'),
     enabled: boolean('enabled').notNull().default(true),
     remark: text('remark'),

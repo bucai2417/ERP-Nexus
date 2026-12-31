@@ -243,6 +243,7 @@ export class ExternalAgentService {
     return this.db.select({
       id: apiToken.id, name: apiToken.name, tokenPrefix: apiToken.tokenPrefix,
       scopes: apiToken.scopes, legalEntityId: apiToken.legalEntityId,
+      rateLimitPerMinute: apiToken.rateLimitPerMinute, dailyQuota: apiToken.dailyQuota, callCount: apiToken.callCount,
       expiresAt: apiToken.expiresAt, neverExpires: sql<boolean>`${apiToken.expiresAt} is null`,
       revokedAt: apiToken.revokedAt, lastUsedAt: apiToken.lastUsedAt, createdAt: apiToken.createdAt,
     }).from(apiToken)
@@ -282,15 +283,17 @@ export class ExternalAgentService {
         tenantId: actor.tenantId, userId: actor.userId, name: input.name,
         tokenPrefix: token.slice(0, 16), tokenHash, scopes,
         legalEntityId: input.legalEntityId ?? null,
+        rateLimitPerMinute: input.rateLimitPerMinute ?? null,
+        dailyQuota: input.dailyQuota ?? null,
         expiresAt, createdBy: actor.userId,
       }).returning();
       await this.audit.record(tx, {
         tenantId: actor.tenantId, userId: actor.userId,
         action: 'ai.external_access.token_create', resourceType: 'api_token', resourceId: row.id,
-        payload: { name: input.name, scopes, legalEntityId: row.legalEntityId, neverExpires, expiresAt: expiresAt?.toISOString() ?? null },
+        payload: { name: input.name, scopes, legalEntityId: row.legalEntityId, neverExpires, expiresAt: expiresAt?.toISOString() ?? null, rateLimitPerMinute: row.rateLimitPerMinute, dailyQuota: row.dailyQuota },
         requestId: actor.requestId, clientIp: actor.clientIp,
       });
-      return { id: row.id, name: row.name, tokenPrefix: row.tokenPrefix, scopes: row.scopes, legalEntityId: row.legalEntityId, expiresAt: row.expiresAt, neverExpires, token };
+      return { id: row.id, name: row.name, tokenPrefix: row.tokenPrefix, scopes: row.scopes, legalEntityId: row.legalEntityId, expiresAt: row.expiresAt, neverExpires, rateLimitPerMinute: row.rateLimitPerMinute, dailyQuota: row.dailyQuota, token };
     });
   }
 

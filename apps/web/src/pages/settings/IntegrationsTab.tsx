@@ -1,7 +1,7 @@
 import { useI18n } from '../../i18n';
 import { ApiOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Form, Input, Modal, Popconfirm, Space, Switch, Table, Tag } from 'antd';
+import { Alert, App, Button, Form, Input, Modal, Popconfirm, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { ApiError, integrationApi, type IntegrationItem } from '../../services/api';
 import { statusToneStyle } from '../../theme';
@@ -52,6 +52,7 @@ function ConfigModal({ item, onClose }: { item: IntegrationItem; onClose: () => 
           {t('int.leadDesc')}
         </div>
       </div>
+      <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('int.shellNotice')} />
       <Form form={form} layout="vertical" initialValues={initial} onFinish={(v) => save.mutate(v)}>
         <div className="nx-modal-section" style={{ marginTop: 14 }}>
           <div className="nx-modal-section-title">
@@ -130,6 +131,7 @@ export function IntegrationsTab() {
 
   return (
     <div>
+      <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('int.shellNotice')} />
       <div className="nx-page-toolbar" style={{ color: '#94A3B8', fontSize: 12 }}>
         {t('int.hint')}
       </div>

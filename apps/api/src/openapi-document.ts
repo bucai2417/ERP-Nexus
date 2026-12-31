@@ -56,6 +56,7 @@ export function createOpenApiDocument(app: NestFastifyApplication) {
     .setDescription('NEXUS ERP 开放接口文档（由 NestJS 控制器元数据自动生成）')
     .setVersion('1.0')
     .addCookieAuth('nx_sid', { type: 'apiKey', in: 'cookie', name: 'nx_sid' }, 'nx_sid')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'nxpat_' }, 'nxpat_')
     .addTag('sales', '销售订单')
     .addTag('purchase', '采购订单')
     .addTag('inventory', '库存')

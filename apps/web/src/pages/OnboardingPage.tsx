@@ -25,6 +25,7 @@ import {
   purchaseApi,
   salesApi,
   workflowApi,
+  databaseAdminApi,
 } from '../services/api';
 import { statusToneStyle } from '../theme';
 
@@ -114,6 +115,13 @@ export function OnboardingPage() {
   const canRoleManage = can(PERMISSIONS.IDENTITY_ROLE_MANAGE);
   const canSales = can(PERMISSIONS.SALES_ORDER_VIEW);
   const canPurchase = can(PERMISSIONS.PURCHASE_ORDER_VIEW);
+  const canDbStatus = canAny(PERMISSIONS.SYSTEM_AUDIT_VIEW, PERMISSIONS.PLATFORM_TENANT_MANAGE);
+  const canDbManage = can(PERMISSIONS.PLATFORM_TENANT_MANAGE);
+  const dbStatus = useQuery({
+    queryKey: ['ops', 'db-status'],
+    queryFn: databaseAdminApi.status,
+    enabled: canDbStatus,
+  });
   const canAccessSettings = canAny(
     PERMISSIONS.PLATFORM_ORG_VIEW,
     PERMISSIONS.IDENTITY_USER_MANAGE,
@@ -207,11 +215,37 @@ export function OnboardingPage() {
     salesOrders,
     purchaseOrders,
   ];
-  const loading = me.isLoading || queries.some((q) => q.isLoading);
+  const loading = me.isLoading || dbStatus.isLoading || queries.some((q) => q.isLoading);
   const fetching = me.isFetching || queries.some((q) => q.isFetching);
   const failed = queries.some((q) => q.isError);
 
   const steps: OnboardingStep[] = [];
+
+  if (canDbStatus) {
+    const s = dbStatus.data;
+    const isFallback = s?.mode === 'pglite-fallback';
+    steps.push({
+      key: 'database',
+      title: t('onb.step.database.title'),
+      description: isFallback
+        ? t('onb.step.database.fallbackDesc', { dir: s?.pgliteDataDir ?? '.data/pglite' })
+        : t('onb.step.database.externalDesc'),
+      route: '/settings?tab=ops&section=database',
+      actionLabel: canDbManage ? t('onb.step.database.action') : t('onb.step.database.viewAction'),
+      checks: [
+        {
+          key: 'db-driver',
+          label: t('onb.check.dbDriver', { driver: s?.driver ?? '—' }),
+          done: s?.driver === 'postgres',
+        },
+        {
+          key: 'db-migrations',
+          label: t('onb.check.dbMigrations', { n: s?.migrationCount ?? 0 }),
+          done: (s?.migrationCount ?? 0) > 0,
+        },
+      ],
+    });
+  }
 
   if (canOrgUnits) {
     const checks: OnboardingCheck[] = [];
@@ -440,6 +474,21 @@ export function OnboardingPage() {
         </Card>
       ) : (
         <>
+          {canDbStatus && dbStatus.data?.mode === 'pglite-fallback' && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 14 }}
+              message={t('onb.dbFallbackTitle')}
+              description={t('onb.dbFallbackDesc', { dir: dbStatus.data.pgliteDataDir ?? '.data/pglite' })}
+              action={canDbManage ? (
+                <Button size="small" type="primary" onClick={() => navigate('/settings?tab=ops&section=database')}>
+                  {t('onb.step.database.action')}
+                </Button>
+              ) : undefined}
+            />
+          )}
+
           {failed && (
             <Alert
               type="warning"

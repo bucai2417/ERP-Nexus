@@ -19,6 +19,8 @@ pnpm install
 pnpm start
 ```
 
+首次启动会自动执行幂等迁移与基础数据初始化（权限点 / DEMO 租户 / admin 管理员），无需手工建表。`pnpm start` 不设置 `DATABASE_URL` 时使用本地持久化 **PGlite**（`apps/api/.data/pglite`），可立即登录使用；管理员可在「初始化向导 → 运行模式与数据库」或「系统设置 → 运维中心 → 数据库管理」配置正式 PostgreSQL 并重启生效。
+
 开发模式（可选，Vite 热更新，5173 代理 /api 到 3001）：
 
 ```bash
@@ -28,11 +30,21 @@ pnpm dev:web
 
 > Vite 通过 alias 直接读取 `packages/shared/src/index.ts`，不再依赖运行中可能过期的共享包预构建缓存。
 
-数据库命令（首次或 schema 变更后）：
+### 数据库配置方式（按分发形态）
+
+| 形态 | 配置方式 | 首次使用 |
+|---|---|---|
+| 本机零配置（`pnpm start` / `pnpm dev:api`） | 不设 `DATABASE_URL` → 本地 PGlite 持久化库（`PGLITE_DIR` 可改目录）；设置 `DATABASE_URL` 或写入 `apps/api/.env` → PostgreSQL | 启动自动迁移+种子，直接登录；不弹阻断式配置页，继续使用即隐式选择本地库 |
+| Docker 生产 compose | `docker-compose.production.yml` 通过 `*_FILE` secrets 注入 `DATABASE_URL` / `REDIS_URL` / `NEXUS_SECRET_KEY` | `bootstrap` 服务先迁移、种子并创建非 owner 应用账号，`api` 等待其完成；不允许跳过 |
+| 单端口打包镜像（`Dockerfile`，3001 同时供 web/api） | 同上；离线演示可零配置用 PGlite，正式使用通过 `-e DATABASE_URL` 或 `--secret` 挂载 | 无独立安装器；生产受 `assertProductionSettings` 强校验，必须 PostgreSQL + Redis + HTTPS + ≥32 位密钥 |
+
+> PGlite 是本地磁盘持久化的 WASM PostgreSQL 开发库，**不是临时内存库**；单连接、无 `pg_stat_activity`、不可多实例，生产不可用。生产环境不允许回退或跳过数据库配置。
+
+数据库维护命令（schema 变更后或手工运维）：
 
 ```bash
 pnpm db:generate   # 生成迁移（RLS 迁移为手写文件）
-pnpm db:migrate
+pnpm db:migrate    # 仅执行迁移
 pnpm db:seed       # 幂等：权限点 / 演示租户 / 管理员
 ```
 
@@ -91,6 +103,14 @@ migrations        Drizzle 迁移（apps/api/migrations）
 design/           UI 概念图（生图参考稿）
 scripts/          OpenAPI 同步等脚本
 ```
+
+### 模块边界与扩展约定
+
+- `apps/api/src/common/` 只放无业务状态的横切能力：鉴权与租户守卫、CSRF/安全响应头、SSRF 出站、密钥加密、SMTP 客户端、幂等、分页与游标、i18n、文件存储、Token 限流、日志与可观测性。业务规则不落在此层。
+- `apps/api/src/modules/<业务域>/` 按业务域组织 controller / service / module 三件套：sales、purchase、inventory、finance、manufacturing(planning)、attachments、notifications(platform)、identity、ai 等。新增功能优先归入已有业务域；`platform` 为 `@Global()` 平台底座（审计、通知、Outbox、运维、Token、数据库管理），仅放跨租户平台能力。
+- 历史批次目录（`gap-closure-2`、`finance-depth`、`extended`、`platform-extras`）保留原路径以免破坏现有引用；新增端点不继续按批次建目录，按业务域归位。
+- 契约单一来源：`apps/api/src/openapi-contracts.ts` 的 `describeContracts()` 校验所有路由，`test/openapi-contract-drift.test.ts` 防止新增路由漏登记；修改路由后运行 `pnpm openapi:generate && pnpm openapi:sync`。后端派生类型集中在 `apps/web/src/services/api.ts`，`generated/` 仅保存 OpenAPI 生成产物，不手写接口。
+- 所有新表必须启用 RLS 且查询显式带 `tenant_id`；写操作需 `@RequirePermissions` + 幂等 + 审计；凭据统一经 `common/secret-box.ts` 加密，出站请求统一经 `common/safe-outbound.ts`。
 
 ## AI 助手安全边界
 

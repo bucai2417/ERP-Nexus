@@ -317,6 +317,7 @@ const externalConfigView = z.object({
 });
 const selfTokenView = z.object({
   id, name: str, tokenPrefix: str, scopes: nullable, legalEntityId: nullable, expiresAt: stamp.nullable(), neverExpires: z.boolean(),
+  rateLimitPerMinute: num.nullable().optional(), dailyQuota: num.nullable().optional(), callCount: num.optional(),
   revokedAt: stamp.nullable(), lastUsedAt: stamp.nullable(), createdAt: stamp,
 });
 register('get ai/external-access', externalConfigView);
@@ -825,6 +826,13 @@ register('get manufacturing/mrp', z.object({
   })),
   shortageItems: num,
 }));
+register('post manufacturing/mrp/generate-purchase', z.object({
+  id: id, tenantId: id, documentNo: str, supplierId: id, businessDate: str, status: str,
+  totalAmount: str, taxAmount: str, lines: z.array(z.object({ materialId: id, quantity: str, unitPrice: str })),
+}), z.object({
+  supplierId: id, materialIds: z.array(id).optional(), businessDate: str.optional(),
+  remark: str.optional(), idempotencyKey: str.optional(),
+}).strict());
 
 const financeSummary = z.object({
   receivableTotal: str, receivedTotal: str, receivableOutstanding: str,
@@ -1015,11 +1023,15 @@ register('post notifications/read-all', z.object({ ok: z.literal(true) }));
 register('post notifications/{id}/read', z.object({ ok: z.literal(true) }));
 const channelOut = z.object({
   id, tenantId: id, channelType: str, webhookUrl: str, enabled: z.boolean(), hasSecret: z.boolean(),
+  smtpHost: nullable.optional(), smtpPort: num.nullable().optional(), smtpUser: nullable.optional(),
+  smtpFrom: nullable.optional(), smtpSecure: z.boolean().optional(), hasSmtpPassword: z.boolean().optional(),
   createdAt: stamp, updatedAt: stamp,
 });
 register('get notifications/channel', channelOut.nullable());
 register('put notifications/channel', channelOut, shared.notificationChannelUpsertSchema);
 register('post notifications/channel/test', z.object({ ok: z.boolean(), error: str.optional() }));
+register('get auth/me/notify-email', z.object({ notifyEmail: nullable }));
+register('put auth/me/notify-email', z.object({ notifyEmail: nullable }), shared.userNotifyEmailSchema);
 const depreciationItem = z.object({
   id, assetCode: str, assetName: str, category: nullable, status: str, originalValue: str, purchaseDate: nullable,
   usefulLifeMonths: num, monthsUsed: num, department: nullable, residualValue: str, depreciationMethod: str,
@@ -1271,7 +1283,7 @@ const attachmentOut = z.object({
 register('get attachments', z.object({ items: attachmentOut.array() }), undefined, ['entityType', 'entityId']);
 register('post attachments', attachmentOut.omit({ uploadedByName: true }), shared.attachmentCreateSchema);
 register('post attachments/multipart', attachmentOut.omit({ uploadedByName: true }));
-register('get attachments/{id}/download', z.string());
+register('get attachments/{id}/download', z.string(), undefined, ['inline']);
 
 const jobOut = z.object({
   id, jobCode: str, jobName: str, description: nullable, intervalSeconds: num, enabled: z.boolean(),
@@ -1494,6 +1506,7 @@ register('patch platform/outbox/subscriptions/{id}', ok,
   z.object({ name: str.min(1).max(120).optional(), eventPattern: str.min(1).max(120).optional(), targetUrl: str.url().max(500).optional(), secret: str.max(500).optional(), enabled: z.boolean().optional() }));
 register('delete platform/outbox/subscriptions/{id}', ok);
 register('get platform/outbox/deliveries', page(outboxDeliveryView), undefined, ['page','size']);
+register('post platform/outbox/deliveries/{id}/replay', z.object({ id, status: z.literal('PENDING') }));
 
 const opsLogRow = z.object({
   id, userId: nullable, userName: nullable, requestId: str, level: str, category: str,
@@ -1565,6 +1578,7 @@ const adminTokenRow = z.object({
   id, name: str, tokenPrefix: str, userId: str, userName: str.nullable(),
   loginName: str.nullable(), scopes: str.array().nullable(), legalEntityId: id.nullable(),
   expiresAt: stamp.nullable(), revokedAt: stamp.nullable(), lastUsedAt: stamp.nullable(),
+  rateLimitPerMinute: num.nullable(), dailyQuota: num.nullable(), callCount: num,
   createdAt: stamp, neverExpires: z.boolean(),
 });
 register('get system/admin-tokens/list', z.object({
@@ -1577,6 +1591,11 @@ register('post system/admin-tokens/{id}/revoke', z.object({ id, revokedAt: stamp
 register('post system/admin-tokens/revoke-stale', z.object({
   count: num, items: z.array(z.object({ id, name: str })),
 }));
+register('get system/admin-tokens/{id}/usage', z.object({
+  tokenId: id, tokenName: str, callCount: num, days: num,
+  totals: z.object({ calls: num, errors: num, avgDurationMs: num }),
+  routes: z.array(z.object({ route: str, method: str, statusCode: num, calls: num, avgDurationMs: num })),
+}));
 
 const dbCheck = z.object({ name: str, ok: z.boolean(), detail: str });
 register('get system/database/status', z.object({
@@ -1584,6 +1603,7 @@ register('get system/database/status', z.object({
   serverVersion: str.nullable(), databaseSize: str.nullable(), latencyMs: num.nullable(),
   poolMax: num, connections: z.object({ total: num, active: num, idle: num }).nullable(),
   sessionDriver: str, migrationCount: num, productionReady: z.boolean(),
+  pgliteDataDir: str.nullable(), canSwitch: z.boolean(),
 }));
 register('get system/database/diagnostics', z.object({ checks: dbCheck.array(), ready: z.boolean() }));
 register('post system/database/test', z.object({
@@ -1599,6 +1619,20 @@ register('post system/database/backup', z.object({
   tableCounts: z.record(num).nullable(), createdBy: id.nullable(),
   createdByName: str.nullable(), createdAt: stamp,
 }));
+const capacityOut = z.object({
+  limitBytes: num.nullable(), limitSource: str, warnThresholdPct: num,
+});
+register('get system/database/capacity-policy', capacityOut);
+register('put system/database/capacity-policy', capacityOut, z.object({
+  limitBytes: num.nullable().optional(), warnThresholdPct: num.min(1).max(100).optional(),
+}).strict());
+register('get system/database/sizes', capacityOut.extend({
+  driver: str, databaseSize: num, relationBytes: num, totalSize: str, backupDirBytes: num,
+  remainingBytes: num.nullable(), usagePct: num.nullable(), exceeded: z.boolean(), warning: z.boolean(),
+  items: z.array(z.object({
+    tableName: str, estimatedRows: num, totalBytes: num, tableBytes: num, indexBytes: num, totalSize: str,
+  })),
+}), undefined, ['limit']);
 
 function json(schema: z.ZodTypeAny) {
   const spec = zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none' }) as SchemaObject;
@@ -1612,12 +1646,14 @@ export function describeContracts(document: OpenAPIObject) {
       const key = `${verb} ${path.replace('/api/v1/', '')}`;
       const match = api[key];
       if (!match) throw new Error(`接口尚未登记契约：${key}`);
-      op.security = key === 'get health' || key === 'post auth/login' || key === 'get auth/demo-hint' || key.startsWith('get auth/sso/')
-        || key === 'post auth/sso/saml/acs' || path.startsWith('/api/v1/portal/{token}') ? [] : [{ nx_sid: [] }];
+      const isPublic = key === 'get health' || key === 'post auth/login' || key === 'get auth/demo-hint' || key.startsWith('get auth/sso/')
+        || key === 'post auth/sso/saml/acs' || path.startsWith('/api/v1/portal/{token}');
+      op.security = isPublic ? [] : [{ nx_sid: [] }, { nxpat_: [] }];
       op.parameters = [...(op.parameters ?? []).filter(p => 'in' in p && p.in === 'header')];
       if (verb !== 'get') op.parameters.push({
-        name: 'X-Nexus-CSRF', in: 'header', required: true,
-        schema: { type: 'string', enum: ['1'] }, description: '同源浏览器写请求防护头，所有写接口包括登录和门户均必填',
+        name: 'X-Nexus-CSRF', in: 'header', required: false,
+        schema: { type: 'string', enum: ['1'] },
+        description: '同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填',
       });
       for (const [, name] of path.matchAll(/\{(\w+)\}/g)) {
         const declared = (op.parameters ?? []).some(p => 'in' in p && p.in === 'path' && p.name === name);

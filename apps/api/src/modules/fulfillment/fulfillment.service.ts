@@ -11,6 +11,7 @@ import {
   deliveryOrderLine,
   goodsReceipt,
   goodsReceiptLine,
+  inventoryBalance,
   material,
   purchaseOrder,
   purchaseOrderLine,
@@ -313,6 +314,19 @@ export class FulfillmentService {
           },
           meta,
         );
+        const [balance] = await tx.select({ reservedQty: inventoryBalance.reservedQty })
+          .from(inventoryBalance)
+          .where(and(
+            eq(inventoryBalance.tenantId, tenantId),
+            eq(inventoryBalance.warehouseId, input.warehouseId),
+            eq(inventoryBalance.materialId, line.materialId),
+          ));
+        if (balance && new Decimal(balance.reservedQty).gte(qty)) {
+          await this.inventory.releaseStockTx(tx, tenantId, actorId, {
+            warehouseId: input.warehouseId, materialId: line.materialId, quantity: qty.toFixed(6),
+            sourceType: 'DELIVERY', sourceId: delivery.id,
+          }, meta);
+        }
       }
 
       let journalAmount = new Decimal(0);

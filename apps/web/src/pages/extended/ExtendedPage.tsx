@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Checkbox, Empty, Form, Input, Modal, Popconfirm, Result, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
-import { AttachmentDrawer } from '../../components/AttachmentsPanel';
+import { AttachmentsPanel, AttachmentDrawer } from '../../components/AttachmentsPanel';
 import { CustomFieldItems, customFieldColumn, useCustomFieldDefs } from '../../components/customFieldUi';
 import {
   ApiError, authApi, crmApi, customFieldApi, extendedApi, inventoryApi, masterdataApi,
@@ -509,6 +509,7 @@ function RecordModal({
   const { t } = useI18n();
   const qc = useQueryClient();
   const [form] = Form.useForm();
+  const [savedId, setSavedId] = useState<string | null>(editing ? String(editing.id) : null);
   const formFields = config.fields.filter((f) => !f.hideInForm);
   const needsMaterials = formFields.some((f) => f.kind === 'material');
   const needsWarehouses = formFields.some((f) => f.kind === 'warehouse');
@@ -553,7 +554,8 @@ function RecordModal({
       }
       return saved;
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      setSavedId(String(saved.id));
       message.success(t(editing ? 'ext.recordUpdated' : 'ext.recordCreated'));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['extended', config.entity] }),
@@ -684,6 +686,11 @@ function RecordModal({
         </div>
         <CustomFieldItems defs={customDefs} />
       </Form>
+      {objectType && savedId && (
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #F1F5F9' }}>
+          <AttachmentsPanel entityType={objectType} entityId={savedId} />
+        </div>
+      )}
     </Modal>
   );
 }
@@ -2346,7 +2353,7 @@ export function ExtendedPage({ entity }: { entity: string }) {
           editing={editing}
           objectType={objectType}
           customDefs={customDefs}
-          onClose={() => setEditing(undefined)}
+          onClose={() => { setEditing(undefined); setAttachRow(null); }}
         />
       )}
       {attachRow && objectType && (

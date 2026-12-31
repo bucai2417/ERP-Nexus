@@ -10,6 +10,7 @@ import {
   DollarOutlined,
   DownOutlined,
   InboxOutlined,
+  MailOutlined,
   LineChartOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -37,6 +38,7 @@ import { NAV_GROUPS, NAV_SUBMENUS, PERMISSIONS, navAllowedByPermissions } from '
 import { ChangePassword } from '../components/ChangePassword';
 import { CommandPalette, type PalettePage } from '../components/CommandPalette';
 import { MfaModal } from '../components/MfaModal';
+import { NotifyEmailModal } from '../components/NotifyEmailModal';
 import { useI18n } from '../i18n';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { ApiError, authApi, orgApi } from '../services/api';
@@ -220,6 +222,7 @@ export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mfaOpen, setMfaOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [notifyEmailOpen, setNotifyEmailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const books = useQuery({
     queryKey: ['org', 'accessible-legal-entities'],
@@ -465,6 +468,12 @@ export function AppShell() {
                   onClick: () => setPasswordOpen(true),
                 },
                 {
+                  key: 'notifyEmail',
+                  icon: <MailOutlined />,
+                  label: t('notifyEmail.menu'),
+                  onClick: () => setNotifyEmailOpen(true),
+                },
+                {
                   key: 'mfa',
                   icon: <SafetyCertificateOutlined />,
                   label: t('header.mfa'),
@@ -572,6 +581,7 @@ export function AppShell() {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={palettePages} />
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
       {mfaOpen && <MfaModal onClose={() => setMfaOpen(false)} />}
+      {notifyEmailOpen && <NotifyEmailModal onClose={() => setNotifyEmailOpen(false)} />}
     </Layout>
   );
 }

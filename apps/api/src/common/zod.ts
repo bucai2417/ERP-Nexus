@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ERROR_CODES } from '@nexus/shared';
+import { t } from './i18n';
 import type { z } from 'zod';
 
 export function parseOrThrow<TOut>(
@@ -10,7 +11,7 @@ export function parseOrThrow<TOut>(
   if (!parsed.success) {
     throw new BadRequestException({
       code: ERROR_CODES.VALIDATION_FAILED,
-      message: '参数校验失败',
+      message: t('err.validation-failed'),
       fieldErrors: parsed.error.flatten().fieldErrors,
     });
   }

@@ -20,6 +20,11 @@ export class AdminTokenController {
     return this.tokens.listTokens(this.actorOf(req), includeRevoked === 'true', Number(limit ?? 100));
   }
 
+  @Get(':id/usage')
+  usage(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Query('days') days?: string) {
+    return this.tokens.tokenUsage(this.actorOf(req), id, Number(days ?? 7));
+  }
+
   @Post('revoke-stale')
   revokeStale(@Req() req: AuthenticatedRequest, @Query('unusedDays') unusedDays?: string, @Query('includeNeverExpiring') includeNever?: string) {
     return this.tokens.revokeStaleTokens(this.actorOf(req), Number(unusedDays ?? 30), includeNever === 'true');

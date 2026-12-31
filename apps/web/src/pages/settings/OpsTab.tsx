@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert, App, Button, Card, Checkbox, Descriptions, Drawer, Empty, Input, InputNumber, Popconfirm, Select,
-  Space, Statistic, Table, Tabs, Tag, Timeline, Tooltip, Typography,
+  Alert, App, Button, Card, Checkbox, Descriptions, Drawer, Empty, Input, InputNumber, Popconfirm, Progress,
+  Select, Space, Statistic, Table, Tabs, Tag, Timeline, Tooltip, Typography,
 } from 'antd';
 import {
   CheckCircleOutlined, ClockCircleOutlined, ReloadOutlined, SearchOutlined, WarningOutlined,
@@ -58,6 +58,15 @@ function isNotFound(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
+function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+  return `${v.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+}
+
 export function OpsTab() {
   const { t } = useI18n();
   const { message } = App.useApp();
@@ -65,7 +74,10 @@ export function OpsTab() {
   const { can } = usePermissions();
   const canManage = can(PERMISSIONS.PLATFORM_TENANT_MANAGE);
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    const section = new URLSearchParams(window.location.search).get('section');
+    return section === 'database' ? 'database' : 'overview';
+  });
   const [logFilter, setLogFilter] = useState<Record<string, string | number | undefined>>({ page: 1, size: 20 });
   const [anomalyFilter, setAnomalyFilter] = useState<Record<string, string | number | undefined>>({ page: 1, size: 20 });
   const [days, setDays] = useState(7);
@@ -77,6 +89,8 @@ export function OpsTab() {
   const [dbUrlInput, setDbUrlInput] = useState('');
   const [dbNote, setDbNote] = useState('');
   const [importContent, setImportContent] = useState('');
+  const [limitGb, setLimitGb] = useState<number | null>(null);
+  const [warnThreshold, setWarnThreshold] = useState(80);
   const [policyEnabled, setPolicyEnabled] = useState(false);
   const [policyHours, setPolicyHours] = useState(24);
   const [policyKeep, setPolicyKeep] = useState(14);
@@ -150,6 +164,34 @@ export function OpsTab() {
     queryKey: ['ops', 'db-diagnostics'], queryFn: databaseAdminApi.diagnostics,
     enabled: activeTab === 'database' && canManage && !legacyMode,
   });
+  const dbSizes = useQuery({
+    queryKey: ['ops', 'db-sizes'], queryFn: () => databaseAdminApi.sizes(),
+    enabled: activeTab === 'database' && canManage && !legacyMode,
+  });
+  const capacityPolicy = useQuery({
+    queryKey: ['ops', 'db-capacity-policy'], queryFn: databaseAdminApi.capacityPolicy,
+    enabled: activeTab === 'database' && canManage && !legacyMode,
+  });
+  useEffect(() => {
+    const p = capacityPolicy.data;
+    if (!p) return;
+    setLimitGb(p.limitBytes ? Math.round((p.limitBytes / (1024 ** 3)) * 100) / 100 : null);
+    setWarnThreshold(p.warnThresholdPct);
+  }, [capacityPolicy.data]);
+  const saveCapacity = useMutation({
+    mutationFn: () => databaseAdminApi.setCapacityPolicy({
+      limitBytes: limitGb && limitGb > 0 ? Math.round(limitGb * 1024 ** 3) : null,
+      warnThresholdPct: warnThreshold,
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['ops', 'db-capacity-policy'] }),
+        qc.invalidateQueries({ queryKey: ['ops', 'db-sizes'] }),
+      ]);
+      void message.success(t('ops.db.capacitySaved'));
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ops.db.capacitySaveFailed')),
+  });
   const backupList = useQuery({
     queryKey: ['ops', 'db-backups'], queryFn: backupApi.list,
     enabled: activeTab === 'database' && canManage && !legacyMode,
@@ -176,7 +218,12 @@ export function OpsTab() {
   const dbTest = useMutation({ mutationFn: (url: string) => databaseAdminApi.test(url) });
   const dbApply = useMutation({
     mutationFn: (url: string) => databaseAdminApi.apply(url),
-    onSuccess: (r) => { invalidate(); void message.info(r.hint); },
+    onSuccess: (r) => {
+      setDbUrlInput('');
+      invalidate();
+      void message.info(r.hint);
+    },
+    onError: (err) => message.error(err instanceof ApiError ? err.message : t('ops.db.testFail')),
   });
   const dbBackup = useMutation({
     mutationFn: (note?: string) => databaseAdminApi.backup(note),
@@ -507,9 +554,13 @@ export function OpsTab() {
   const renderDatabase = () => {
     const s = dbStatus.data;
     const d = dbDiagnostics.data;
+    const sizes = dbSizes.data;
     return (
       <div>
-        <GroupCard title={t('ops.db.status')} extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => { void dbStatus.refetch(); void dbDiagnostics.refetch(); void backupList.refetch(); }}>{t('ops.refresh')}</Button>}>
+        <GroupCard title={t('ops.db.status')} extra={<Button size="small" icon={<ReloadOutlined />} onClick={() => {
+          void dbStatus.refetch(); void dbDiagnostics.refetch(); void dbSizes.refetch();
+          void capacityPolicy.refetch(); void backupList.refetch();
+        }}>{t('ops.refresh')}</Button>}>
           <Alert
             type={s?.productionReady ? 'success' : 'warning'} showIcon
             style={{ marginBottom: 10, padding: '7px 10px' }}
@@ -535,36 +586,104 @@ export function OpsTab() {
           />
         </GroupCard>
 
-        <GroupCard title={t('ops.db.configTitle')}>
-          <div style={{ fontSize: 12, color: '#64748B', marginBottom: 8 }}>{t('ops.db.configHint')}</div>
-          <Input.Password
-            placeholder="postgresql://user:password@host:5432/nexus?sslmode=require"
-            value={dbUrlInput} onChange={e => setDbUrlInput(e.target.value)}
-            autoComplete="off" style={{ marginBottom: 10 }}
-          />
-          <Space wrap>
-            <Button size="small" disabled={!dbUrlInput.trim()} loading={dbTest.isPending}
-              onClick={() => dbTest.mutate(dbUrlInput.trim())}>{t('ops.db.test')}</Button>
-            <Popconfirm
-              title={t('ops.db.applyConfirm')}
-              onConfirm={() => dbApply.mutate(dbUrlInput.trim())}
-              disabled={!dbUrlInput.trim()}
-            >
-              <Button size="small" type="primary" loading={dbApply.isPending} disabled={!dbUrlInput.trim()}>
-                {t('ops.db.apply')}
-              </Button>
-            </Popconfirm>
-          </Space>
-          {dbTest.data && (
+        <GroupCard title={t('ops.db.sizesTitle')} extra={<Text style={{ fontSize: 12, color: '#64748B' }}>
+          {s?.serverVersion ? `${t('ops.db.serverVersion')}: ${s.serverVersion.split(' on ')[0]}` : ''}
+        </Text>}>
+          <div style={{ fontSize: 12, color: '#64748B', marginBottom: 10 }}>{t('ops.db.sizesHint')}</div>
+          {(sizes?.warning || sizes?.exceeded) && (
             <Alert
-              style={{ marginTop: 10, padding: '6px 10px' }}
-              type={dbTest.data.ok ? 'success' : 'error'} showIcon
-              message={dbTest.data.ok
-                ? t('ops.db.testOk', { ms: dbTest.data.latencyMs ?? 0 })
-                : dbTest.data.error ?? t('ops.db.testFail')}
+              type={sizes.exceeded ? 'error' : 'warning'} showIcon
+              style={{ marginBottom: 10, padding: '7px 10px' }}
+              message={sizes.exceeded ? t('ops.db.limitExceeded') : t('ops.db.limitWarning', { pct: sizes.warnThresholdPct })}
             />
           )}
+          <Space size={12} wrap style={{ marginBottom: 10 }}>
+            <MetricCard title={t('ops.db.dbTotal')} value={sizes?.totalSize ?? formatBytes(Number(s?.databaseSize ?? 0))} />
+            <MetricCard title={t('ops.db.dbLimit')} value={sizes?.limitBytes ? formatBytes(sizes.limitBytes) : t('ops.db.unlimited')} />
+            <MetricCard title={t('ops.db.remaining')} value={sizes?.remainingBytes !== null && sizes?.remainingBytes !== undefined ? formatBytes(sizes.remainingBytes) : '—'} />
+            <MetricCard title={t('ops.db.tableTotal')} value={formatBytes(sizes?.relationBytes ?? 0)} />
+            <MetricCard title={t('ops.db.backupTotal')} value={formatBytes(sizes?.backupDirBytes ?? 0)} />
+            {s?.connections && (
+              <MetricCard title={t('ops.db.connections')} value={`${s.connections.active} / ${s.connections.total}`} />
+            )}
+          </Space>
+          {sizes?.usagePct !== null && sizes?.usagePct !== undefined && (
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 12, color: '#64748B', marginBottom: 4 }}>
+                {t('ops.db.usage')}: <b>{sizes.usagePct}%</b> · {formatBytes(sizes.databaseSize)} / {formatBytes(sizes.limitBytes!)}
+              </div>
+              <Progress
+                percent={sizes.usagePct} showInfo={false} strokeWidth={8}
+                status={sizes.exceeded ? 'exception' : sizes.warning ? 'active' : 'normal'}
+                strokeColor={sizes.exceeded ? '#CF1322' : sizes.warning ? '#FA8C16' : '#2563EB'}
+              />
+            </div>
+          )}
+          <div style={{ marginBottom: 12, padding: '10px 12px', background: '#F8FAFC', borderRadius: 8 }}>
+            <Space wrap size={10} align="center">
+              <Text style={{ fontSize: 12 }}>{t('ops.db.limitConfig')}:</Text>
+              <InputNumber size="small" min={0.001} max={1024 * 1024} step={1} precision={3}
+                value={limitGb} onChange={v => setLimitGb(v === null ? null : Number(v))}
+                addonAfter="GB" style={{ width: 160 }} />
+              <Text style={{ fontSize: 12 }}>{t('ops.db.warnThreshold')}:</Text>
+              <InputNumber size="small" min={1} max={100} value={warnThreshold}
+                onChange={v => setWarnThreshold(Number(v ?? 80))} addonAfter="%" style={{ width: 110 }} />
+              <Button size="small" type="primary" loading={saveCapacity.isPending}
+                onClick={() => saveCapacity.mutate()}>{t('ops.db.capacitySave')}</Button>
+              <Button size="small" onClick={() => { setLimitGb(null); saveCapacity.mutate(); }}
+                disabled={limitGb === null}>{t('ops.db.capacityClear')}</Button>
+            </Space>
+            <div style={{ fontSize: 11.5, color: '#94A3B8', marginTop: 6 }}>{t('ops.db.capacityHint')}</div>
+          </div>
+          <Table
+            size="small" rowKey="tableName" loading={dbSizes.isFetching} dataSource={sizes?.items ?? []}
+            scroll={{ x: 720 }} pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (n) => t('ops.db.tableCount', { n }) }}
+            columns={[
+              { title: t('ops.db.tableName'), dataIndex: 'tableName', ellipsis: true, width: 240, sorter: (a, b) => a.tableName.localeCompare(b.tableName) },
+              { title: t('ops.db.estimatedRows'), dataIndex: 'estimatedRows', width: 120, align: 'right', sorter: (a, b) => a.estimatedRows - b.estimatedRows,
+                render: (v: number) => v.toLocaleString() },
+              { title: t('ops.db.tableBytes'), dataIndex: 'tableBytes', width: 120, align: 'right', sorter: (a, b) => a.tableBytes - b.tableBytes,
+                render: (v: number) => formatBytes(v) },
+              { title: t('ops.db.indexBytes'), dataIndex: 'indexBytes', width: 120, align: 'right', sorter: (a, b) => a.indexBytes - b.indexBytes,
+                render: (v: number) => formatBytes(v) },
+              { title: t('ops.db.totalBytes'), dataIndex: 'totalBytes', width: 130, align: 'right', defaultSortOrder: 'descend', sorter: (a, b) => a.totalBytes - b.totalBytes,
+                render: (v: number, row) => <Tooltip title={row.totalSize}><b>{formatBytes(v)}</b></Tooltip> },
+            ]}
+          />
         </GroupCard>
+
+        <div id="database-setup-card">
+          <GroupCard title={t('ops.db.configTitle')}>
+            <div style={{ fontSize: 12, color: '#64748B', marginBottom: 8 }}>{t('ops.db.configHint')}</div>
+            <Input.Password
+              placeholder="postgresql://user:password@host:5432/nexus?sslmode=require"
+              value={dbUrlInput} onChange={e => setDbUrlInput(e.target.value)}
+              autoComplete="off" style={{ marginBottom: 10 }}
+            />
+            <Space wrap>
+              <Button size="small" disabled={!dbUrlInput.trim()} loading={dbTest.isPending}
+                onClick={() => dbTest.mutate(dbUrlInput.trim())}>{t('ops.db.test')}</Button>
+              <Popconfirm
+                title={t('ops.db.applyConfirm')}
+                onConfirm={() => dbApply.mutate(dbUrlInput.trim())}
+                disabled={!dbUrlInput.trim()}
+              >
+                <Button size="small" type="primary" loading={dbApply.isPending} disabled={!dbUrlInput.trim()}>
+                  {t('ops.db.apply')}
+                </Button>
+              </Popconfirm>
+            </Space>
+            {dbTest.data && (
+              <Alert
+                style={{ marginTop: 10, padding: '6px 10px' }}
+                type={dbTest.data.ok ? 'success' : 'error'} showIcon
+                message={dbTest.data.ok
+                  ? t('ops.db.testOk', { ms: dbTest.data.latencyMs ?? 0 })
+                  : dbTest.data.error ?? t('ops.db.testFail')}
+              />
+            )}
+          </GroupCard>
+        </div>
 
         <GroupCard title={t('ops.db.policyTitle')} extra={
           <Button size="small" type="primary" loading={policySave.isPending} onClick={() => policySave.mutate()}>

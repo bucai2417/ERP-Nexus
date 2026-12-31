@@ -1,6 +1,13 @@
-import { BadRequestException, Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, Post, Put, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ERROR_CODES, SESSION_COOKIE, changePasswordSchema, loginSchema, mfaCodeSchema, switchLegalEntitySchema, type SessionUser } from '@nexus/shared';
+import { eq } from 'drizzle-orm';
+import { ERROR_CODES, SESSION_COOKIE, changePasswordSchema, loginSchema, mfaCodeSchema, switchLegalEntitySchema, userNotifyEmailSchema, type SessionUser } from '@nexus/shared';
+import { DATABASE } from '../platform/database.token';
+import type { Database } from '../../db/client';
+import { userAccount } from '../../db/schema';
+import { withTenant } from '../../db/tenant-tx';
+import { AuditService } from '../platform/audit.service';
+import { isValidEmail } from '../../common/smtp-mailer';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../../common/public.decorator';
 import { sessionStore } from '../../common/session-store';
@@ -15,7 +22,11 @@ import { AuthService } from './auth.service';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly audit: AuditService,
+  ) {}
 
   @Public()
   @Get('demo-hint')
@@ -68,6 +79,47 @@ export class AuthController {
   @Get('me')
   me(@Req() req: AuthenticatedRequest): { user: SessionUser } {
     return { user: req.session! };
+  }
+
+  @Get('me/notify-email')
+  async getNotifyEmail(@Req() req: AuthenticatedRequest): Promise<{ notifyEmail: string | null }> {
+    return withTenant(this.database, req.session!.tenantId, async (tx) => {
+      const [row] = await tx
+        .select({ email: userAccount.notifyEmail })
+        .from(userAccount)
+        .where(eq(userAccount.id, req.session!.userId))
+        .limit(1);
+      return { notifyEmail: row?.email ?? null };
+    });
+  }
+
+  @Put('me/notify-email')
+  async setNotifyEmail(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ): Promise<{ notifyEmail: string | null }> {
+    const input = parseOrThrow(userNotifyEmailSchema, body);
+    if (input.notifyEmail && !isValidEmail(input.notifyEmail)) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.notification.invalidEmail') });
+    }
+    return withTenant(this.database, req.session!.tenantId, async (tx) => {
+      const [row] = await tx
+        .update(userAccount)
+        .set({ notifyEmail: input.notifyEmail, updatedAt: new Date() })
+        .where(eq(userAccount.id, req.session!.userId))
+        .returning({ email: userAccount.notifyEmail });
+      await this.audit.record(tx, {
+        tenantId: req.session!.tenantId,
+        userId: req.session!.userId,
+        action: 'user.notify_email.update',
+        resourceType: 'user_account',
+        resourceId: req.session!.userId,
+        payload: { hasEmail: Boolean(row?.email) },
+        requestId: req.id,
+        clientIp: req.ip,
+      });
+      return { notifyEmail: row?.email ?? null };
+    });
   }
 
   @Post('switch-legal-entity')

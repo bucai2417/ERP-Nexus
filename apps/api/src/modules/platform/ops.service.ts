@@ -3,13 +3,13 @@ import { ERROR_CODES } from '@nexus/shared';
 import { and, desc, eq, gte, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import {
-  aiExternalAccess, aiScheduledTask, aiScheduledTaskRun, aiToolCall, apiToken,
+  aiExternalAccess, aiScheduledTask, aiScheduledTaskRun, aiToolCall, apiToken, apiTokenUsageLog,
   automationDeadLetter, automationRun, auditEvent, dataBackup, notificationDispatch,
   opsAnomaly, opsRuntimeLog, outboxEvent, role, scheduledJob, scheduledJobRun, userAccount, userRole,
 } from '../../db/schema';
 import { tenant } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
-import { getMetricsSnapshot, setRuntimeLogSink, type RuntimeLogEntry } from '../../common/observability';
+import { addRuntimeLogSink, getMetricsSnapshot, type RuntimeLogEntry } from '../../common/observability';
 import { t } from '../../common/i18n';
 import { DATABASE } from './database.token';
 import { AuditService } from './audit.service';
@@ -77,17 +77,50 @@ function criticalCount(items: Array<{ severity: string }>): number {
 
 @Injectable()
 export class OpsService implements OnModuleInit, OnModuleDestroy {
+  private removeLogSink: (() => void) | null = null;
+
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly audit: AuditService,
   ) {}
 
   onModuleInit() {
-    setRuntimeLogSink((entries) => this.persistLogs(entries));
+    this.removeLogSink = addRuntimeLogSink(async (entries) => {
+      await this.persistLogs(entries);
+      await this.persistApiTokenUsage(entries);
+    });
   }
 
   onModuleDestroy() {
-    setRuntimeLogSink(null);
+    this.removeLogSink?.();
+    this.removeLogSink = null;
+  }
+
+  private async persistApiTokenUsage(entries: RuntimeLogEntry[]): Promise<void> {
+    const rows = entries
+      .filter(e => e.tenantId && e.apiTokenId && /^[0-9a-f-]{36}$/i.test(e.apiTokenId))
+      .slice(0, 200)
+      .map(e => ({
+        tenantId: e.tenantId!,
+        tokenId: e.apiTokenId!,
+        method: (e.method ?? '').slice(0, 10),
+        route: (e.route ?? '').slice(0, 300),
+        statusCode: e.statusCode ?? 0,
+        durationMs: Math.round(e.durationMs ?? 0),
+        requestId: (e.requestId ?? '').slice(0, 100) || null,
+      }));
+    if (!rows.length) return;
+    const group = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = group.get(row.tenantId) ?? [];
+      list.push(row);
+      group.set(row.tenantId, list);
+    }
+    for (const [tenantId, tenantRows] of group) {
+      await withTenant(this.database, tenantId, async tx => {
+        await tx.insert(apiTokenUsageLog).values(tenantRows);
+      });
+    }
   }
 
   async persistLogs(entries: RuntimeLogEntry[]): Promise<void> {
@@ -98,6 +131,7 @@ export class OpsService implements OnModuleInit, OnModuleDestroy {
         tenantId: e.tenantId!,
         userId: e.userId ?? null,
         requestId: (e.requestId ?? '').slice(0, 64) || 'unknown',
+        apiTokenId: e.apiTokenId && /^[0-9a-f-]{36}$/i.test(e.apiTokenId) ? e.apiTokenId : null,
         level: e.level ?? 'info',
         category: e.category ?? 'http',
         method: e.method?.slice(0, 12) ?? null,

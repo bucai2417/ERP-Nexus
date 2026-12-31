@@ -3,6 +3,8 @@ import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { DataSourceCreateInput, DataSourceUpdateInput } from '@nexus/shared';
 import { ERROR_CODES, PERMISSIONS } from '@nexus/shared';
 import { createdByScopeCondition, resolveDataScope } from '../../common/data-scope';
+import { safeOutboundFetch } from '../../common/safe-outbound';
+import { decryptSecrets, encryptSecrets } from '../../common/secret-box';
 import type { Database } from '../../db/client';
 import {
   customer,
@@ -360,8 +362,14 @@ export class DataService {
   // ---------------------------------------------------------------- data sources
 
   private sourceView(row: DataSourceRow) {
-    const { authToken, ...rest } = row;
-    return { ...rest, hasToken: Boolean(authToken) };
+    const { authToken, authTokenEncrypted, ...rest } = row;
+    const plain = this.readSourceToken(row);
+    return { ...rest, hasToken: Boolean(plain) };
+  }
+
+  private readSourceToken(row: DataSourceRow): string | null {
+    if (row.authTokenEncrypted) return decryptSecrets(row.authTokenEncrypted).token ?? null;
+    return row.authToken ?? null;
   }
 
   async listSources(tenantId: string) {
@@ -390,7 +398,8 @@ export class DataService {
           sourceType: input.sourceType,
           url: input.url,
           authType: input.authType,
-          authToken: input.authToken || null,
+          authToken: null,
+          authTokenEncrypted: input.authToken ? encryptSecrets({ token: input.authToken }) : null,
           targetKind: input.targetKind,
           enabled: input.enabled,
           remark: input.remark || null,
@@ -412,7 +421,7 @@ export class DataService {
   async updateSource(tenantId: string, actorId: string, id: string, input: DataSourceUpdateInput, meta: DataRequestMeta) {
     return withTenant(this.database, tenantId, async (tx) => {
       const row = await this.loadSource(tx, tenantId, id);
-      const token = input.authToken === undefined ? row.authToken : input.authToken || null;
+      const plainToken = input.authToken === undefined ? this.readSourceToken(row) : input.authToken || null;
       const [updated] = await tx
         .update(dataSource)
         .set({
@@ -420,7 +429,8 @@ export class DataService {
           ...(input.sourceType !== undefined ? { sourceType: input.sourceType } : {}),
           ...(input.url !== undefined ? { url: input.url } : {}),
           ...(input.authType !== undefined ? { authType: input.authType } : {}),
-          authToken: token,
+          authToken: null,
+          authTokenEncrypted: plainToken ? encryptSecrets({ token: plainToken }) : null,
           ...(input.targetKind !== undefined ? { targetKind: input.targetKind } : {}),
           ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
           ...(input.remark !== undefined ? { remark: input.remark || null } : {}),
@@ -443,9 +453,10 @@ export class DataService {
 
   private async fetchItems(source: DataSourceRow): Promise<unknown[]> {
     const headers: Record<string, string> = {};
-    if (source.authType === 'API_KEY' && source.authToken) headers['X-API-Key'] = source.authToken;
-    if (source.authType === 'BEARER' && source.authToken) headers['Authorization'] = `Bearer ${source.authToken}`;
-    const res = await fetch(source.url, { method: 'GET', headers, signal: AbortSignal.timeout(8000) });
+    const token = this.readSourceToken(source);
+    if (source.authType === 'API_KEY' && token) headers['X-API-Key'] = token;
+    if (source.authType === 'BEARER' && token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await safeOutboundFetch(source.url, { method: 'GET', headers, signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     if (text.length > 2 * 1024 * 1024) throw new Error('响应内容超过 2MB 限制');

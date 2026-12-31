@@ -82,6 +82,10 @@ export const aiSelfApiTokenSchema = z.object({
   /** 0 或 null 表示永不过期；正整数表示有效天数；ISO 字符串表示精确到期时间。 */
   expiresAt: z.union([z.literal(0), z.string().datetime(), z.number().int().min(1).max(90), z.null()]).optional(),
   legalEntityId: z.string().uuid().nullable().optional(),
+  /** 0 表示不限速；1-100000 表示每分钟最大调用次数。 */
+  rateLimitPerMinute: z.number().int().min(0).max(100000).optional(),
+  /** 0 表示不限量；1-10000000 表示每日最大调用次数。 */
+  dailyQuota: z.number().int().min(0).max(10000000).optional(),
 }).strict();
 export type AiSelfApiTokenInput = z.infer<typeof aiSelfApiTokenSchema>;
 

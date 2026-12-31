@@ -7,7 +7,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import { prepareOrderLines } from '../../common/order-lines';
 import type { OrderListSortField, PageQuery } from '../../common/pagination';
 import type { Database } from '../../db/client';
-import { customer, deliveryOrder, deliveryOrderLine, financePayment, material, salesOrder, salesOrderLine, salesReturn, salesReturnLine } from '../../db/schema';
+import { customer, deliveryOrder, deliveryOrderLine, financePayment, inventoryBalance, inventoryTransaction, material, salesOrder, salesOrderLine, salesReturn, salesReturnLine } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { canAccessOwner, createdByScopeCondition, resolveDataScope } from '../../common/data-scope';
 import { statusLabel } from '../../common/change-log-labels';
@@ -277,6 +277,10 @@ export class SalesOrderService {
         binding.workflowInstanceId = await this.workflowService.submitOrderInTx(
           tx, actorId, { ...order, businessType: 'SALES_ORDER' }, meta,
         );
+        await this.syncStockReservation(tx, tenantId, actorId, id, 'reserve', meta);
+      }
+      if (action === 'cancel') {
+        await this.syncStockReservation(tx, tenantId, actorId, id, 'release', meta);
       }
       const [changed] = await tx
         .update(salesOrder)
@@ -303,6 +307,60 @@ export class SalesOrderService {
       });
       return this.loadDetail(tx, tenantId, id);
     });
+  }
+
+  private async syncStockReservation(tx: Database, tenantId: string, actorId: string, id: string, action: 'reserve' | 'release', meta: SalesRequestMeta) {
+    const lines = await tx.select({
+      materialId: salesOrderLine.materialId,
+      quantity: salesOrderLine.quantity,
+    }).from(salesOrderLine).where(and(eq(salesOrderLine.tenantId, tenantId), eq(salesOrderLine.orderId, id)));
+    const [defaultWh] = await tx.select({ id: inventoryBalance.warehouseId })
+      .from(inventoryBalance).where(eq(inventoryBalance.tenantId, tenantId)).limit(1);
+    if (!defaultWh) return;
+    for (const line of lines) {
+      const remaining = new Decimal(line.quantity);
+      if (!remaining.gt(0)) continue;
+      const [bal] = await tx.select({ reservedQty: inventoryBalance.reservedQty, qty: inventoryBalance.qty })
+        .from(inventoryBalance)
+        .where(and(
+          eq(inventoryBalance.tenantId, tenantId),
+          eq(inventoryBalance.warehouseId, defaultWh.id),
+          eq(inventoryBalance.materialId, line.materialId),
+        ));
+      if (action === 'release') {
+        const reserved = new Decimal(bal?.reservedQty ?? '0');
+        if (reserved.lte(0)) continue;
+        await tx.update(inventoryBalance)
+          .set({ reservedQty: sql`greatest(${inventoryBalance.reservedQty} - ${remaining.toFixed(6)}, 0)`, updatedAt: new Date() })
+          .where(and(
+            eq(inventoryBalance.tenantId, tenantId),
+            eq(inventoryBalance.warehouseId, defaultWh.id),
+            eq(inventoryBalance.materialId, line.materialId),
+          ));
+      } else if (bal && new Decimal(bal.qty).minus(bal.reservedQty).gte(remaining)) {
+        await tx.update(inventoryBalance)
+          .set({ reservedQty: sql`${inventoryBalance.reservedQty} + ${remaining.toFixed(6)}`, updatedAt: new Date() })
+          .where(and(
+            eq(inventoryBalance.tenantId, tenantId),
+            eq(inventoryBalance.warehouseId, defaultWh.id),
+            eq(inventoryBalance.materialId, line.materialId),
+            sql`${inventoryBalance.qty} - ${inventoryBalance.reservedQty} >= ${remaining.toFixed(6)}`,
+          ));
+      }
+      await tx.insert(inventoryTransaction).values({
+        tenantId, warehouseId: defaultWh.id, materialId: line.materialId,
+        businessType: action === 'reserve' ? 'RESERVE' : 'RELEASE_RESERVE',
+        direction: 'OUT', quantity: remaining.toFixed(6),
+        businessDate: new Date().toISOString().slice(0, 10),
+        sourceType: 'SALES_ORDER', sourceId: id, operatorId: actorId,
+      });
+      await this.audit.record(tx, {
+        tenantId, userId: actorId, action: `inventory.${action === 'reserve' ? 'reserve' : 'release'}`,
+        resourceType: 'sales_order', resourceId: id,
+        payload: { materialId: line.materialId, quantity: remaining.toFixed(6), warehouseId: defaultWh.id },
+        ...meta,
+      });
+    }
   }
 
   private async assertCreditLimit(

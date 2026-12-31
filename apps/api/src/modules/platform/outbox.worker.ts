@@ -88,11 +88,15 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
       });
       const secret = await withTenant(this.database, delivery.tenantId, tx =>
         this.outbox.secretForTx(tx, delivery.subscriptionId));
+      const timestamp = String(Date.now());
+      const nonce = delivery.id;
       const headers: Record<string, string> = {
         'content-type': 'application/json',
         'x-nexus-event-id': event.id,
         'x-nexus-event-type': event.eventType,
         'x-nexus-delivery-id': delivery.id,
+        'x-nexus-timestamp': timestamp,
+        'x-nexus-nonce': nonce,
       };
       if (secret) headers['x-nexus-signature'] = `sha256=${signPayload(secret, body)}`;
       let status = 0;

@@ -176,6 +176,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/outbox/deliveries/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OutboxController_replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/ops/overview": {
         parameters: {
             query?: never;
@@ -304,6 +320,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/admin-tokens/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminTokenController_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/admin-tokens/revoke-stale": {
         parameters: {
             query?: never;
@@ -361,6 +393,38 @@ export interface paths {
         };
         get: operations["DatabaseAdminController_diagnostics"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DatabaseAdminController_sizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/database/capacity-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DatabaseAdminController_capacityPolicy"];
+        put: operations["DatabaseAdminController_setCapacityPolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -617,6 +681,22 @@ export interface paths {
         };
         get: operations["AuthController_me"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/notify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuthController_getNotifyEmail"];
+        put: operations["AuthController_setNotifyEmail"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4976,6 +5056,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manufacturing/mrp/generate-purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlanningController_generatePurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/tokens": {
         parameters: {
             query?: never;
@@ -7207,9 +7303,9 @@ export interface operations {
     NotificationController_markAllRead: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -7245,9 +7341,9 @@ export interface operations {
     NotificationController_markRead: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -7306,6 +7402,12 @@ export interface operations {
                         webhookUrl: string;
                         enabled: boolean;
                         hasSecret: boolean;
+                        smtpHost?: string | null;
+                        smtpPort?: number | null;
+                        smtpUser?: string | null;
+                        smtpFrom?: string | null;
+                        smtpSecure?: boolean;
+                        hasSmtpPassword?: boolean;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
@@ -7330,9 +7432,9 @@ export interface operations {
     NotificationChannelController_upsert: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -7341,10 +7443,19 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    channelType: "WECOM" | "DINGTALK" | "GENERIC";
-                    /** Format: uri */
+                    channelType: "WECOM" | "DINGTALK" | "GENERIC" | "EMAIL";
+                    /**
+                     * Format: uri
+                     * @default
+                     */
                     webhookUrl: string;
                     secret?: string;
+                    smtpHost?: string;
+                    smtpPort?: number;
+                    smtpUser?: string;
+                    smtpPassword?: string;
+                    smtpFrom?: string;
+                    smtpSecure?: boolean;
                     /** @default true */
                     enabled?: boolean;
                 };
@@ -7366,6 +7477,12 @@ export interface operations {
                         webhookUrl: string;
                         enabled: boolean;
                         hasSecret: boolean;
+                        smtpHost?: string | null;
+                        smtpPort?: number | null;
+                        smtpUser?: string | null;
+                        smtpFrom?: string | null;
+                        smtpSecure?: boolean;
+                        hasSmtpPassword?: boolean;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: date-time */
@@ -7390,9 +7507,9 @@ export interface operations {
     NotificationChannelController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -7478,9 +7595,9 @@ export interface operations {
     OutboxController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -7533,9 +7650,9 @@ export interface operations {
     OutboxController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -7573,9 +7690,9 @@ export interface operations {
     OutboxController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -7661,6 +7778,48 @@ export interface operations {
                         page: number;
                         size: number;
                         total: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    OutboxController_replay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "PENDING";
                     };
                 };
             };
@@ -8070,9 +8229,9 @@ export interface operations {
     OpsController_scan: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8108,9 +8267,9 @@ export interface operations {
     OpsController_acknowledge: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -8193,6 +8352,9 @@ export interface operations {
                             revokedAt: string | null;
                             /** Format: date-time */
                             lastUsedAt: string | null;
+                            rateLimitPerMinute: number | null;
+                            dailyQuota: number | null;
+                            callCount: number;
                             /** Format: date-time */
                             createdAt: string;
                             neverExpires: boolean;
@@ -8221,12 +8383,64 @@ export interface operations {
             };
         };
     };
+    AdminTokenController_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        tokenId: string;
+                        tokenName: string;
+                        callCount: number;
+                        days: number;
+                        totals: {
+                            calls: number;
+                            errors: number;
+                            avgDurationMs: number;
+                        };
+                        routes: {
+                            route: string;
+                            method: string;
+                            statusCode: number;
+                            calls: number;
+                            avgDurationMs: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     AdminTokenController_revokeStale: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8266,9 +8480,9 @@ export interface operations {
     AdminTokenController_revoke: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -8336,6 +8550,8 @@ export interface operations {
                         sessionDriver: string;
                         migrationCount: number;
                         productionReady: boolean;
+                        pgliteDataDir: string | null;
+                        canSwitch: boolean;
                     };
                 };
             };
@@ -8392,12 +8608,149 @@ export interface operations {
             };
         };
     };
+    DatabaseAdminController_sizes: {
+        parameters: {
+            query?: {
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        limitBytes: number | null;
+                        limitSource: string;
+                        warnThresholdPct: number;
+                        driver: string;
+                        databaseSize: number;
+                        relationBytes: number;
+                        totalSize: string;
+                        backupDirBytes: number;
+                        remainingBytes: number | null;
+                        usagePct: number | null;
+                        exceeded: boolean;
+                        warning: boolean;
+                        items: {
+                            tableName: string;
+                            estimatedRows: number;
+                            totalBytes: number;
+                            tableBytes: number;
+                            indexBytes: number;
+                            totalSize: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_capacityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        limitBytes: number | null;
+                        limitSource: string;
+                        warnThresholdPct: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    DatabaseAdminController_setCapacityPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    limitBytes?: number | null;
+                    warnThresholdPct?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        limitBytes: number | null;
+                        limitSource: string;
+                        warnThresholdPct: number;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     DatabaseAdminController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8436,9 +8789,9 @@ export interface operations {
     DatabaseAdminController_apply: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8479,9 +8832,9 @@ export interface operations {
     DatabaseAdminController_backup: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8627,9 +8980,9 @@ export interface operations {
     BackupController_setPolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8686,9 +9039,9 @@ export interface operations {
     BackupController_importFile: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8742,9 +9095,9 @@ export interface operations {
     BackupController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -8831,9 +9184,9 @@ export interface operations {
     BackupController_restore: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -8873,9 +9226,9 @@ export interface operations {
     BackupController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9041,9 +9394,9 @@ export interface operations {
     AuthController_login: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9087,9 +9440,9 @@ export interface operations {
     AuthController_logout: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9174,12 +9527,90 @@ export interface operations {
             };
         };
     };
+    AuthController_getNotifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notifyEmail: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
+    AuthController_setNotifyEmail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    notifyEmail: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notifyEmail: string | null;
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     AuthController_switchLegalEntity: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9239,9 +9670,9 @@ export interface operations {
     AuthController_changePassword: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9318,9 +9749,9 @@ export interface operations {
     AuthController_mfaSetup: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9356,9 +9787,9 @@ export interface operations {
     AuthController_mfaEnable: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9400,9 +9831,9 @@ export interface operations {
     AuthController_mfaDisable: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9504,9 +9935,9 @@ export interface operations {
     IdentityAdminController_createUser: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -9559,9 +9990,9 @@ export interface operations {
     IdentityAdminController_updateUser: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9613,9 +10044,9 @@ export interface operations {
     IdentityAdminController_resetUserPassword: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9748,9 +10179,9 @@ export interface operations {
     IdentityAdminController_updateUserNav: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9800,9 +10231,9 @@ export interface operations {
     IdentityAdminController_resetUserNav: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9885,9 +10316,9 @@ export interface operations {
     IdentityAdminController_updateRoleNav: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -9937,9 +10368,9 @@ export interface operations {
     IdentityAdminController_resetRoleNav: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10022,9 +10453,9 @@ export interface operations {
     IdentityAdminController_createRole: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -10154,9 +10585,9 @@ export interface operations {
     IdentityAdminController_setRolePermissions: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10201,9 +10632,9 @@ export interface operations {
     IdentityAdminController_deleteRole: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10241,9 +10672,9 @@ export interface operations {
     IdentityAdminController_updateRole: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10361,9 +10792,9 @@ export interface operations {
     SsoController_saveSecret: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10479,9 +10910,9 @@ export interface operations {
     SsoController_samlAcs: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -10569,9 +11000,9 @@ export interface operations {
     OrganizationController_createLegalEntity: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -10671,9 +11102,9 @@ export interface operations {
     OrganizationController_updateLegalEntity: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -10789,9 +11220,9 @@ export interface operations {
     OrganizationController_createUnit: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -10853,9 +11284,9 @@ export interface operations {
     OrganizationController_updateUnit: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -11020,9 +11451,9 @@ export interface operations {
     WorkflowController_createDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -11195,9 +11626,9 @@ export interface operations {
     WorkflowController_updateDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -11295,9 +11726,9 @@ export interface operations {
     WorkflowController_publishDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -11513,9 +11944,9 @@ export interface operations {
     WorkflowController_submitInstance: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -11765,9 +12196,9 @@ export interface operations {
     WorkflowController_withdrawInstance: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -11964,9 +12395,9 @@ export interface operations {
     WorkflowController_batchApprove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -12016,9 +12447,9 @@ export interface operations {
     WorkflowController_approveTask: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -12144,9 +12575,9 @@ export interface operations {
     WorkflowController_rejectTask: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -12325,9 +12756,9 @@ export interface operations {
     WorkflowController_createDelegation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -12390,9 +12821,9 @@ export interface operations {
     WorkflowController_revokeDelegation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -12446,9 +12877,9 @@ export interface operations {
     WorkflowController_runEscalations: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -12555,9 +12986,9 @@ export interface operations {
     MasterDataController_createCustomer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -12632,9 +13063,9 @@ export interface operations {
     MasterDataController_updateCustomer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -12778,9 +13209,9 @@ export interface operations {
     MasterDataController_createSupplier: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -12858,9 +13289,9 @@ export interface operations {
     MasterDataController_updateSupplier: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13007,9 +13438,9 @@ export interface operations {
     MasterDataController_createMaterial: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -13090,9 +13521,9 @@ export interface operations {
     MasterDataController_updateMaterial: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13177,9 +13608,9 @@ export interface operations {
     MasterDataController_importMasterData: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 kind: string;
@@ -13291,9 +13722,9 @@ export interface operations {
     SalesOrderController_createOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -13459,9 +13890,9 @@ export interface operations {
     SalesOrderController_updateOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13556,9 +13987,9 @@ export interface operations {
     SalesOrderController_batchAction: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -13611,9 +14042,9 @@ export interface operations {
     SalesOrderController_submitOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13688,9 +14119,9 @@ export interface operations {
     SalesOrderController_cancelOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13765,9 +14196,9 @@ export interface operations {
     SalesOrderController_completeOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -13903,9 +14334,9 @@ export interface operations {
     QuotationController_createQuotation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -14074,9 +14505,9 @@ export interface operations {
     QuotationController_updateQuotation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14173,9 +14604,9 @@ export interface operations {
     QuotationController_sendQuotation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14251,9 +14682,9 @@ export interface operations {
     QuotationController_acceptQuotation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14329,9 +14760,9 @@ export interface operations {
     QuotationController_cancelQuotation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14468,9 +14899,9 @@ export interface operations {
     PurchaseOrderController_createOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -14638,9 +15069,9 @@ export interface operations {
     PurchaseOrderController_updateOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14738,9 +15169,9 @@ export interface operations {
     PurchaseOrderController_batchAction: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -14793,9 +15224,9 @@ export interface operations {
     PurchaseOrderController_submitOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -14870,9 +15301,9 @@ export interface operations {
     PurchaseOrderController_cancelOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15010,9 +15441,9 @@ export interface operations {
     PurchaseRequisitionController_createRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -15186,9 +15617,9 @@ export interface operations {
     PurchaseRequisitionController_updateRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15288,9 +15719,9 @@ export interface operations {
     PurchaseRequisitionController_submitRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15368,9 +15799,9 @@ export interface operations {
     PurchaseRequisitionController_approveRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15454,9 +15885,9 @@ export interface operations {
     PurchaseRequisitionController_rejectRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15540,9 +15971,9 @@ export interface operations {
     PurchaseRequisitionController_cancelRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15620,9 +16051,9 @@ export interface operations {
     PurchaseRequisitionController_convertRequisition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -15796,9 +16227,9 @@ export interface operations {
     InventoryController_createWarehouse: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -16155,9 +16586,9 @@ export interface operations {
     InventoryController_createOpeningStock: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -16209,11 +16640,11 @@ export interface operations {
     InventoryController_createMovement: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 /** @description 24 小时内重复提交返回原记账结果 */
                 "Idempotency-Key"?: string;
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -16294,9 +16725,9 @@ export interface operations {
     InventoryController_createTransfer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -16424,9 +16855,9 @@ export interface operations {
     InventoryController_createStockCount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -16570,9 +17001,9 @@ export interface operations {
     InventoryController_approveStockCount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -16644,9 +17075,9 @@ export interface operations {
     InventoryController_rejectStockCount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -16914,9 +17345,9 @@ export interface operations {
     AgentController_rename: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -16963,9 +17394,9 @@ export interface operations {
     AgentController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -17099,9 +17530,9 @@ export interface operations {
     AgentController_ask: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17218,9 +17649,9 @@ export interface operations {
     AgentController_stream: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17270,9 +17701,9 @@ export interface operations {
     AgentController_resume: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 runId: string;
@@ -17403,9 +17834,9 @@ export interface operations {
     AgentController_confirm: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -17471,9 +17902,9 @@ export interface operations {
     AgentController_cancel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -17617,9 +18048,9 @@ export interface operations {
     AiConfigController_updateProvider: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17667,9 +18098,9 @@ export interface operations {
     AiConfigController_updateAgent: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17718,9 +18149,9 @@ export interface operations {
     AiConfigController_updatePolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17763,9 +18194,9 @@ export interface operations {
     AiConfigController_updatePolicies: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17809,9 +18240,9 @@ export interface operations {
     AiConfigController_resetPolicies: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17853,9 +18284,9 @@ export interface operations {
     AiConfigController_updatePrompt: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17901,9 +18332,9 @@ export interface operations {
     AiConfigController_testProvider: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -17976,9 +18407,9 @@ export interface operations {
     AiConfigController_updatePreferences: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -18174,9 +18605,9 @@ export interface operations {
     AiKnowledgeController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -18224,9 +18655,9 @@ export interface operations {
     AiKnowledgeController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -18263,9 +18694,9 @@ export interface operations {
     AiKnowledgeController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -18561,9 +18992,9 @@ export interface operations {
     RagController_createSpace: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -18613,9 +19044,9 @@ export interface operations {
     RagController_removeSpace: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -18652,9 +19083,9 @@ export interface operations {
     RagController_updateSpace: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -18707,9 +19138,9 @@ export interface operations {
     RagController_reindexSpace: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -18823,9 +19254,9 @@ export interface operations {
     RagController_createDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -18965,9 +19396,9 @@ export interface operations {
     RagController_removeDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19004,9 +19435,9 @@ export interface operations {
     RagController_updateDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19072,9 +19503,9 @@ export interface operations {
     RagController_uploadDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19129,9 +19560,9 @@ export interface operations {
     RagController_createUrlDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19184,9 +19615,9 @@ export interface operations {
     RagController_importDocuments: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19238,9 +19669,9 @@ export interface operations {
     RagController_batchDocuments: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19288,9 +19719,9 @@ export interface operations {
     RagController_reindexDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19328,9 +19759,9 @@ export interface operations {
     RagController_syncDocument: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19410,9 +19841,9 @@ export interface operations {
     RagController_replaceFile: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19571,9 +20002,9 @@ export interface operations {
     RagController_restoreVersion: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19614,9 +20045,9 @@ export interface operations {
     RagController_search: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19686,9 +20117,9 @@ export interface operations {
     RagController_evaluate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19844,9 +20275,9 @@ export interface operations {
     EmbeddingController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -19897,9 +20328,9 @@ export interface operations {
     EmbeddingController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19936,9 +20367,9 @@ export interface operations {
     EmbeddingController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -19991,9 +20422,9 @@ export interface operations {
     EmbeddingController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20095,9 +20526,9 @@ export interface operations {
     EmbeddingController_downloadLocalModel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -20184,9 +20615,9 @@ export interface operations {
     RagChatController_updatePreferences: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -20302,9 +20733,9 @@ export interface operations {
     RagChatController_createConversation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -20519,9 +20950,9 @@ export interface operations {
     RagChatController_patchConversation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20589,9 +21020,9 @@ export interface operations {
     RagChatController_removeConversation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20628,9 +21059,9 @@ export interface operations {
     RagChatController_clearConversation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20667,9 +21098,9 @@ export interface operations {
     RagChatController_compactConversation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20747,9 +21178,9 @@ export interface operations {
     RagChatController_autoTitle: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -20789,9 +21220,9 @@ export interface operations {
     RagChatController_compare: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -20880,9 +21311,9 @@ export interface operations {
     RagChatController_ask: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -21047,9 +21478,9 @@ export interface operations {
     RagChatController_stream: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -21190,9 +21621,9 @@ export interface operations {
     RagChatController_stopRun: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 runId: string;
@@ -21277,9 +21708,9 @@ export interface operations {
     RagChatController_resume: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 runId: string;
@@ -21434,9 +21865,9 @@ export interface operations {
     ChatAttachmentController_upload: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -21522,9 +21953,9 @@ export interface operations {
     ChatAttachmentController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21614,9 +22045,9 @@ export interface operations {
     ModelController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -21735,9 +22166,9 @@ export interface operations {
     ModelController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21774,9 +22205,9 @@ export interface operations {
     ModelController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21829,9 +22260,9 @@ export interface operations {
     ModelController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21876,9 +22307,9 @@ export interface operations {
     ModelController_discover: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21920,9 +22351,9 @@ export interface operations {
     ModelController_addModel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -21980,9 +22411,9 @@ export interface operations {
     ModelController_removeModel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22020,9 +22451,9 @@ export interface operations {
     ModelController_updateModel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22141,9 +22572,9 @@ export interface operations {
     KbConnectorController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -22223,9 +22654,9 @@ export interface operations {
     KbConnectorController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22262,9 +22693,9 @@ export interface operations {
     KbConnectorController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22346,9 +22777,9 @@ export interface operations {
     KbConnectorController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22387,9 +22818,9 @@ export interface operations {
     KbConnectorController_sync: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22437,9 +22868,9 @@ export interface operations {
     KbConnectorController_discover: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22497,9 +22928,9 @@ export interface operations {
     AiInsightsController_submitFeedback: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22634,9 +23065,9 @@ export interface operations {
     AiInsightsController_updateFeedback: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22744,9 +23175,9 @@ export interface operations {
     AiInsightsController_createLibraryItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -22811,9 +23242,9 @@ export interface operations {
     AiInsightsController_importLibrary: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -22884,9 +23315,9 @@ export interface operations {
     AiInsightsController_deleteLibraryItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22923,9 +23354,9 @@ export interface operations {
     AiInsightsController_updateLibraryItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -22992,9 +23423,9 @@ export interface operations {
     AiInsightsController_useLibraryItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -23046,9 +23477,9 @@ export interface operations {
     AiInsightsController_createShare: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -23153,9 +23584,9 @@ export interface operations {
     AiInsightsController_revokeShare: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -23429,9 +23860,9 @@ export interface operations {
     AiScheduledTaskController_applyTemplate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -23530,9 +23961,9 @@ export interface operations {
     AiScheduledTaskController_batch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -23575,9 +24006,9 @@ export interface operations {
     AiScheduledTaskController_command: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -23618,9 +24049,9 @@ export interface operations {
     AiScheduledTaskController_todoFromRun: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -23782,9 +24213,9 @@ export interface operations {
     AiScheduledTaskController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -23898,9 +24329,9 @@ export interface operations {
     AiScheduledTaskController_createFromChat: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -24093,9 +24524,9 @@ export interface operations {
     AiScheduledTaskController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -24132,9 +24563,9 @@ export interface operations {
     AiScheduledTaskController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -24249,9 +24680,9 @@ export interface operations {
     AiScheduledTaskController_runNow: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -24294,9 +24725,9 @@ export interface operations {
     AiScheduledTaskController_clone: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -24504,9 +24935,9 @@ export interface operations {
     ExternalAgentController_updateConfig: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -24594,6 +25025,9 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string | null;
                         neverExpires: boolean;
+                        rateLimitPerMinute?: number | null;
+                        dailyQuota?: number | null;
+                        callCount?: number;
                         /** Format: date-time */
                         revokedAt: string | null;
                         /** Format: date-time */
@@ -24620,9 +25054,9 @@ export interface operations {
     ExternalAgentController_createToken: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -24635,6 +25069,8 @@ export interface operations {
                     expiresAt?: 0 | string | number | ("null" | null);
                     /** Format: uuid */
                     legalEntityId?: string | null;
+                    rateLimitPerMinute?: number;
+                    dailyQuota?: number;
                 };
             };
         };
@@ -24655,6 +25091,9 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt: string | null;
                         neverExpires: boolean;
+                        rateLimitPerMinute?: number | null;
+                        dailyQuota?: number | null;
+                        callCount?: number;
                         /** Format: date-time */
                         revokedAt: string | null;
                         /** Format: date-time */
@@ -24682,9 +25121,9 @@ export interface operations {
     ExternalAgentController_revokeToken: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -24767,9 +25206,9 @@ export interface operations {
     ExternalAgentController_mcp: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -25028,9 +25467,9 @@ export interface operations {
     FinanceController_createPayment: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -25176,9 +25615,9 @@ export interface operations {
     FinanceController_createInvoice: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -25247,9 +25686,9 @@ export interface operations {
     FinanceController_voidInvoice: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -25308,9 +25747,9 @@ export interface operations {
     FinanceController_approvePayment: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -25379,9 +25818,9 @@ export interface operations {
     FinanceController_rejectPayment: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -25495,9 +25934,9 @@ export interface operations {
     LedgerController_createAccount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -25623,9 +26062,9 @@ export interface operations {
     LedgerController_createEntry: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -25829,9 +26268,9 @@ export interface operations {
     LedgerController_deleteDraft: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -25869,9 +26308,9 @@ export interface operations {
     LedgerController_reverse: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -25969,9 +26408,9 @@ export interface operations {
     LedgerController_post: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -26345,9 +26784,9 @@ export interface operations {
     AccountingPeriodController_close: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 period: string;
@@ -26398,9 +26837,9 @@ export interface operations {
     AccountingPeriodController_reopen: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 period: string;
@@ -26451,9 +26890,9 @@ export interface operations {
     AccountingPeriodController_carryForward: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 period: string;
@@ -26496,9 +26935,9 @@ export interface operations {
     AccountingPeriodController_reverseCarryForward: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 period: string;
@@ -26583,9 +27022,9 @@ export interface operations {
     FiscalYearController_closeYear: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 year: string;
@@ -26626,9 +27065,9 @@ export interface operations {
     FiscalYearController_reverseYearClose: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 year: string;
@@ -26972,9 +27411,9 @@ export interface operations {
     ConsolidationController_createElimination: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -27032,9 +27471,9 @@ export interface operations {
     ConsolidationController_deleteElimination: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27127,9 +27566,9 @@ export interface operations {
     PurchaseReceiptController_receive: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27260,9 +27699,9 @@ export interface operations {
     SalesDeliveryController_deliver: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27407,9 +27846,9 @@ export interface operations {
     ExpenseController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -27550,9 +27989,9 @@ export interface operations {
     ExpenseController_submit: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27614,9 +28053,9 @@ export interface operations {
     ExpenseController_cancel: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27739,9 +28178,9 @@ export interface operations {
     ExtendedController_postAssetDepreciation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -27792,9 +28231,9 @@ export interface operations {
     ExtendedController_disposeAsset: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -27910,9 +28349,9 @@ export interface operations {
     ExtendedController_replaceBomLines: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28058,9 +28497,9 @@ export interface operations {
     ExtendedController_issueProductionOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28116,9 +28555,9 @@ export interface operations {
     ExtendedController_completeProductionOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28173,9 +28612,9 @@ export interface operations {
     ExtendedController_recordProductionCost: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28228,9 +28667,9 @@ export interface operations {
     ExtendedController_disposeInspection: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28285,9 +28724,9 @@ export interface operations {
     ExtendedController_impairAsset: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28378,9 +28817,9 @@ export interface operations {
     ExtendedController_replaceProductionOutputs: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28435,9 +28874,9 @@ export interface operations {
     ExtendedController_recordProductionRework: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28579,9 +29018,9 @@ export interface operations {
     ExtendedController_createManufacturingOverhead: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -28629,9 +29068,9 @@ export interface operations {
     ExtendedController_allocateManufacturingOverhead: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28685,9 +29124,9 @@ export interface operations {
     ExtendedController_allocateManufacturingOverheadByHours: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28786,9 +29225,9 @@ export interface operations {
     ExtendedController_addContractChange: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28877,9 +29316,9 @@ export interface operations {
     ExtendedController_occupyBudget: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -28929,9 +29368,9 @@ export interface operations {
     ExtendedController_releaseBudgetOccupation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29070,9 +29509,9 @@ export interface operations {
     ExtendedController_accruePayroll: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29122,9 +29561,9 @@ export interface operations {
     ExtendedController_payPayroll: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29221,9 +29660,9 @@ export interface operations {
     ExtendedController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 entity: string;
@@ -29266,9 +29705,9 @@ export interface operations {
     ExtendedController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 entity: string;
@@ -29312,9 +29751,9 @@ export interface operations {
     CrmController_convertLead: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29471,9 +29910,9 @@ export interface operations {
     SalesReturnController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29620,9 +30059,9 @@ export interface operations {
     PurchaseReturnController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29759,9 +30198,9 @@ export interface operations {
     FundsController_createAccount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -29838,9 +30277,9 @@ export interface operations {
     FundsController_updateAccount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -29965,9 +30404,9 @@ export interface operations {
     FundsController_createTransfer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -30095,9 +30534,9 @@ export interface operations {
     FundsController_importStatement: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -30152,9 +30591,9 @@ export interface operations {
     FundsController_matchStatement: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -30309,9 +30748,9 @@ export interface operations {
     FundsController_upsertRate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -30412,6 +30851,70 @@ export interface operations {
             };
         };
     };
+    PlanningController_generatePurchase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    supplierId: string;
+                    materialIds?: string[];
+                    businessDate?: string;
+                    remark?: string;
+                    idempotencyKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        tenantId: string;
+                        documentNo: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        businessDate: string;
+                        status: string;
+                        totalAmount: string;
+                        taxAmount: string;
+                        lines: {
+                            /** Format: uuid */
+                            materialId: string;
+                            quantity: string;
+                            unitPrice: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message: string | string[];
+                    };
+                };
+            };
+        };
+    };
     PortalTokensController_list: {
         parameters: {
             query?: never;
@@ -30466,9 +30969,9 @@ export interface operations {
     PortalTokensController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -30529,9 +31032,9 @@ export interface operations {
     PortalTokensController_revoke: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -30646,9 +31149,9 @@ export interface operations {
     PortalPublicController_confirmOrder: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 token: string;
@@ -30706,9 +31209,9 @@ export interface operations {
     PortalPublicController_confirmStatement: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 token: string;
@@ -30764,9 +31267,9 @@ export interface operations {
     PortalPublicController_feedback: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 token: string;
@@ -30952,9 +31455,9 @@ export interface operations {
     DataController_createSource: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -31027,9 +31530,9 @@ export interface operations {
     DataController_updateSource: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -31099,9 +31602,9 @@ export interface operations {
     DataController_testSource: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -31141,9 +31644,9 @@ export interface operations {
     DataController_syncSource: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -31302,9 +31805,9 @@ export interface operations {
     PrintController_createTemplate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -31379,9 +31882,9 @@ export interface operations {
     PrintController_deleteTemplate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -31419,9 +31922,9 @@ export interface operations {
     PrintController_updateTemplate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -31542,9 +32045,9 @@ export interface operations {
     PrintController_recordPrint: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -31749,9 +32252,9 @@ export interface operations {
     AttachmentController_upload: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -31808,9 +32311,9 @@ export interface operations {
     AttachmentController_uploadMultipart: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -31854,7 +32357,9 @@ export interface operations {
     };
     AttachmentController_download: {
         parameters: {
-            query?: never;
+            query?: {
+                inline?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -31889,9 +32394,9 @@ export interface operations {
     AttachmentController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32030,9 +32535,9 @@ export interface operations {
     SchedulerController_updateJob: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32089,9 +32594,9 @@ export interface operations {
     SchedulerController_run: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32193,9 +32698,9 @@ export interface operations {
     SubscriptionController_create: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -32257,9 +32762,9 @@ export interface operations {
     SubscriptionController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32297,9 +32802,9 @@ export interface operations {
     SubscriptionController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32359,9 +32864,9 @@ export interface operations {
     SubscriptionController_run: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32460,9 +32965,9 @@ export interface operations {
     AutomationController_createRule: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -32553,9 +33058,9 @@ export interface operations {
     AutomationController_deleteRule: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32593,9 +33098,9 @@ export interface operations {
     AutomationController_updateRule: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -32686,9 +33191,9 @@ export interface operations {
     AutomationController_dryRun: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -32812,9 +33317,9 @@ export interface operations {
     AutomationController_retryRuns: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -32953,9 +33458,9 @@ export interface operations {
     AutomationController_createPolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -33026,9 +33531,9 @@ export interface operations {
     AutomationController_deletePolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -33066,9 +33571,9 @@ export interface operations {
     AutomationController_updatePolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -33137,9 +33642,9 @@ export interface operations {
     AutomationController_runReplenish: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -33456,9 +33961,9 @@ export interface operations {
     CustomFieldController_createDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -33523,9 +34028,9 @@ export interface operations {
     CustomFieldController_deleteDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -33563,9 +34068,9 @@ export interface operations {
     CustomFieldController_updateDefinition: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -33668,9 +34173,9 @@ export interface operations {
     CustomFieldController_setValues: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -33774,9 +34279,9 @@ export interface operations {
     IntegrationController_reset: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 provider: string;
@@ -33814,9 +34319,9 @@ export interface operations {
     IntegrationController_update: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 provider: string;
@@ -33884,9 +34389,9 @@ export interface operations {
     IntegrationController_test: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 provider: string;
@@ -34033,9 +34538,9 @@ export interface operations {
     GapFinanceController_updateSettings: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34108,9 +34613,9 @@ export interface operations {
     GapFinanceController_createSettlement: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34145,9 +34650,9 @@ export interface operations {
     GapFinanceController_reverseSettlement: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34218,9 +34723,9 @@ export interface operations {
     GapFinanceController_createAdvance: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34255,9 +34760,9 @@ export interface operations {
     GapFinanceController_applyAdvance: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34328,9 +34833,9 @@ export interface operations {
     GapTaxController_createCode: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34365,9 +34870,9 @@ export interface operations {
     GapTaxController_updateCode: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34478,9 +34983,9 @@ export interface operations {
     GapTaxController_generate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34515,9 +35020,9 @@ export interface operations {
     GapTaxController_file: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34590,9 +35095,9 @@ export interface operations {
     GapFundsController_createPlan: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34627,9 +35132,9 @@ export interface operations {
     GapFundsController_updatePlan: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34737,9 +35242,9 @@ export interface operations {
     GapFundsController_createBatch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34774,9 +35279,9 @@ export interface operations {
     GapFundsController_submitBatch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34813,9 +35318,9 @@ export interface operations {
     GapFundsController_confirmBatch: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34886,9 +35391,9 @@ export interface operations {
     GapPurchaseController_createInquiry: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -34959,9 +35464,9 @@ export interface operations {
     GapPurchaseController_addQuote: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -34998,9 +35503,9 @@ export interface operations {
     GapPurchaseController_selectQuote: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35073,9 +35578,9 @@ export interface operations {
     GapPurchaseController_createEvaluation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35180,9 +35685,9 @@ export interface operations {
     GapManufacturingController_createWorkCenter: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35253,9 +35758,9 @@ export interface operations {
     GapManufacturingController_setCalendar: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35326,9 +35831,9 @@ export interface operations {
     GapManufacturingController_createRouting: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35399,9 +35904,9 @@ export interface operations {
     GapManufacturingController_addOperation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35474,9 +35979,9 @@ export interface operations {
     GapManufacturingController_createProductionReport: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35547,9 +36052,9 @@ export interface operations {
     GapInventoryController_createLocation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35622,9 +36127,9 @@ export interface operations {
     GapInventoryController_createSerial: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35659,9 +36164,9 @@ export interface operations {
     GapInventoryController_updateSerial: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35732,9 +36237,9 @@ export interface operations {
     GapSalesController_createPriceList: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35769,9 +36274,9 @@ export interface operations {
     GapSalesController_addPriceItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35880,9 +36385,9 @@ export interface operations {
     GapSalesController_createDiscountPolicy: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -35917,9 +36422,9 @@ export interface operations {
     GapSalesController_marginEvaluate: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -35956,9 +36461,9 @@ export interface operations {
     GapSalesController_marginApprove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -36031,9 +36536,9 @@ export interface operations {
     GapExtendedController_createAssetTransfer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36104,9 +36609,9 @@ export interface operations {
     GapExtendedController_createAssetCount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36177,9 +36682,9 @@ export interface operations {
     GapExtendedController_createAssetRepair: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36250,9 +36755,9 @@ export interface operations {
     GapExtendedController_createShiftSchedule: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36323,9 +36828,9 @@ export interface operations {
     GapExtendedController_createLeaveRequest: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36396,9 +36901,9 @@ export interface operations {
     GapExtendedController_createMilestone: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36469,9 +36974,9 @@ export interface operations {
     GapExtendedController_createTimesheet: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36540,9 +37045,9 @@ export interface operations {
     GapExtendedController_createPromotion: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36613,9 +37118,9 @@ export interface operations {
     GapExtendedController_createReconciliation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36684,9 +37189,9 @@ export interface operations {
     GapExtendedController_createPortalAsn: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36755,9 +37260,9 @@ export interface operations {
     GapPlatformController_createApiToken: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36792,9 +37297,9 @@ export interface operations {
     GapPlatformController_revokeApiToken: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -36865,9 +37370,9 @@ export interface operations {
     GapPlatformController_createSsoConfig: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -36902,9 +37407,9 @@ export interface operations {
     GapPlatformController_updateSsoConfig: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -36977,9 +37482,9 @@ export interface operations {
     GapPlatformController_updateRoleScope: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -37086,9 +37591,9 @@ export interface operations {
     FinanceDepthController_createFx: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37197,9 +37702,9 @@ export interface operations {
     FinanceDepthController_saveBudgetLines: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -37272,9 +37777,9 @@ export interface operations {
     FinanceDepthController_adjustBudget: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -37417,9 +37922,9 @@ export interface operations {
     FinanceDepthController_createProvision: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37490,9 +37995,9 @@ export interface operations {
     FinanceDepthController_createCollectionTask: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37527,9 +38032,9 @@ export interface operations {
     FinanceDepthController_addCollectionRecord: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -37600,9 +38105,9 @@ export interface operations {
     FinanceDepthController_upsertStandardCost: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37707,9 +38212,9 @@ export interface operations {
     FinanceDepthController_createCostCenter: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37778,9 +38283,9 @@ export interface operations {
     FinanceDepthController_createProfitCenter: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -37815,9 +38320,9 @@ export interface operations {
     FinanceDepthController_assignAccountCenters: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path: {
                 id: string;
@@ -37961,9 +38466,9 @@ export interface operations {
     FinanceDepthController_createIncomeTax: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -38032,9 +38537,9 @@ export interface operations {
     FinanceDepthController_createInputTaxTransfer: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;
@@ -38103,9 +38608,9 @@ export interface operations {
     FinanceDepthController_calculateTaxSurcharge: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 同源浏览器写请求防护头，所有写接口包括登录和门户均必填 */
-                "X-Nexus-CSRF": "1";
+            header?: {
+                /** @description 同源 Cookie 会话写请求必填；使用 Authorization: Bearer nxpat_ 的外部程序免填 */
+                "X-Nexus-CSRF"?: "1";
             };
             path?: never;
             cookie?: never;

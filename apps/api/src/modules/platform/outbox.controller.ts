@@ -40,4 +40,9 @@ export class OutboxController {
     const { page, size } = parsePageQuery(query);
     return this.outbox.deliveries(req.session!, page, size);
   }
+
+  @Post('deliveries/:id/replay')
+  replay(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.outbox.replayDeadDelivery(req.session!, id);
+  }
 }

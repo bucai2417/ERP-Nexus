@@ -8,7 +8,7 @@ async function server(production = false) {
   const app = Fastify({ trustProxy: ['127.0.0.1'] });
   await app.register(cookie);
   registerHttpSecurity(app, { origins: ['https://erp.example.test', 'http://localhost:5173'], secureCookies: production });
-  for (const path of ['/api/v1/auth/login', '/api/v1/sales/orders', '/api/v1/portal/token/feedback']) {
+  for (const path of ['/api/v1/auth/login', '/api/v1/sales/orders', '/api/v1/portal/token/feedback', '/api/v1/ai/mcp']) {
     app.route({ method: ['POST', 'PUT', 'PATCH', 'DELETE'], url: path, handler: async (_, reply) => {
       reply.setCookie('nx_sid', 'test', { httpOnly: true, sameSite: 'lax', secure: production, path: '/' });
       return { ok: true };
@@ -23,7 +23,7 @@ describe('HTTP 写请求来源保护', () => {
   it('登录、业务、公开门户全部拒绝缺失防护头和跨站来源', async () => {
     const app = await server();
     try {
-      for (const url of ['/api/v1/auth/login', '/api/v1/sales/orders', '/api/v1/portal/token/feedback']) {
+      for (const url of ['/api/v1/auth/login', '/api/v1/sales/orders', '/api/v1/portal/token/feedback', '/api/v1/ai/mcp']) {
         for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
           expect((await app.inject({ method, url })).statusCode).toBe(403);
           expect((await app.inject({ method, url, headers: { 'x-nexus-csrf': '1', origin: 'https://evil.example.test' } })).statusCode).toBe(403);
@@ -33,6 +33,19 @@ describe('HTTP 写请求来源保护', () => {
           expect((await app.inject({ method, url, headers: { 'x-nexus-csrf': '1' } })).statusCode).toBe(200);
         }
       }
+    } finally { await app.close(); }
+  });
+
+  it('标准 Bearer nxpat_ 调用开放接口写请求免 CSRF 头，但跨站仍拒绝', async () => {
+    const app = await server();
+    try {
+      const bearer = `Bearer nxpat_${'a'.repeat(48)}`;
+      const allowed = await app.inject({ method: 'POST', url: '/api/v1/sales/orders', headers: { authorization: bearer } });
+      expect(allowed.statusCode).toBe(200);
+      expect((await app.inject({ method: 'POST', url: '/api/v1/ai/mcp', headers: { authorization: bearer } })).statusCode).toBe(200);
+      expect((await app.inject({ method: 'POST', url: '/api/v1/sales/orders', headers: { authorization: bearer, 'sec-fetch-site': 'cross-site' } })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: '/api/v1/sales/orders', headers: { authorization: bearer, origin: 'https://evil.example.test' } })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: '/api/v1/sales/orders', headers: { authorization: 'Bearer short-token' } })).statusCode).toBe(403);
     } finally { await app.close(); }
   });
 

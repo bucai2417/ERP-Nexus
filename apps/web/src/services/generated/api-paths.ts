@@ -36,6 +36,9 @@ export const API_PATHS = {
   "/api/v1/platform/outbox/deliveries": [
     "GET"
   ],
+  "/api/v1/platform/outbox/deliveries/{id}/replay": [
+    "POST"
+  ],
   "/api/v1/system/ops/overview": [
     "GET"
   ],
@@ -60,6 +63,9 @@ export const API_PATHS = {
   "/api/v1/system/admin-tokens/list": [
     "GET"
   ],
+  "/api/v1/system/admin-tokens/{id}/usage": [
+    "GET"
+  ],
   "/api/v1/system/admin-tokens/revoke-stale": [
     "POST"
   ],
@@ -71,6 +77,13 @@ export const API_PATHS = {
   ],
   "/api/v1/system/database/diagnostics": [
     "GET"
+  ],
+  "/api/v1/system/database/sizes": [
+    "GET"
+  ],
+  "/api/v1/system/database/capacity-policy": [
+    "GET",
+    "PUT"
   ],
   "/api/v1/system/database/test": [
     "POST"
@@ -120,6 +133,10 @@ export const API_PATHS = {
   ],
   "/api/v1/auth/me": [
     "GET"
+  ],
+  "/api/v1/auth/me/notify-email": [
+    "GET",
+    "PUT"
   ],
   "/api/v1/auth/switch-legal-entity": [
     "POST"
@@ -1008,6 +1025,9 @@ export const API_PATHS = {
   ],
   "/api/v1/manufacturing/mrp": [
     "GET"
+  ],
+  "/api/v1/manufacturing/mrp/generate-purchase": [
+    "POST"
   ],
   "/api/v1/portal/tokens": [
     "GET",

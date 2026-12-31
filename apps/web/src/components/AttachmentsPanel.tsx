@@ -1,6 +1,6 @@
-import { DeleteOutlined, PaperClipOutlined, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EyeOutlined, PaperClipOutlined, UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Drawer, Empty, Popconfirm, Table, Typography } from 'antd';
+import { App, Button, Drawer, Empty, Modal, Popconfirm, Space, Table, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { PERMISSIONS } from '@nexus/shared';
 import { usePermissions } from '../hooks/usePermissions';
@@ -11,6 +11,54 @@ function sizeText(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+export const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+export const PDF_MIME = 'application/pdf';
+
+export function canPreviewAttachment(mimeType: string | null | undefined): boolean {
+  return previewKind(mimeType) !== null;
+}
+
+export function AttachmentPreviewModal({ item, onClose }: { item: AttachmentItem | null; onClose: () => void }) {
+  const { t } = useI18n();
+  if (!item) return null;
+  const kind = previewKind(item.mimeType);
+  return (
+    <Modal
+      open
+      onCancel={onClose}
+      title={`${t('attachments.previewTitle')} · ${item.fileName}`}
+      width={880}
+      footer={<a href={attachmentApi.downloadUrl(item.id)}>{t('attachments.download')}</a>}
+      destroyOnHidden
+    >
+      {kind === 'image' ? (
+        <div style={{ textAlign: 'center', background: '#F8FAFC', padding: 12, borderRadius: 8 }}>
+          <img
+            src={attachmentApi.downloadUrl(item.id, true)}
+            alt={item.fileName}
+            style={{ maxWidth: '100%', maxHeight: '65vh', objectFit: 'contain' }}
+          />
+        </div>
+      ) : kind === 'pdf' ? (
+        <iframe
+          src={attachmentApi.downloadUrl(item.id, true)}
+          title={item.fileName}
+          style={{ width: '100%', height: '65vh', border: '1px solid #E9EEF5', borderRadius: 8 }}
+        />
+      ) : (
+        <Typography.Text type="secondary">{t('attachments.previewUnsupported')}</Typography.Text>
+      )}
+    </Modal>
+  );
+}
+
+function previewKind(mimeType: string | null | undefined): 'image' | 'pdf' | null {
+  const mime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (IMAGE_MIMES.has(mime)) return 'image';
+  if (mime === PDF_MIME) return 'pdf';
+  return null;
 }
 
 /** 抽屉形态的附件面板：供扩展业务 / 主数据等列表行快捷打开。 */
@@ -46,6 +94,7 @@ export function AttachmentsPanel({
   const canManage = can(PERMISSIONS.ATTACHMENT_MANAGE);
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState<AttachmentItem | null>(null);
   const list = useQuery({
     queryKey: ['attachments', entityType, entityId],
     queryFn: () => attachmentApi.list(entityType, entityId),
@@ -105,6 +154,7 @@ export function AttachmentsPanel({
             <input
               ref={inputRef}
               type="file"
+              accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
               style={{ display: 'none' }}
               onChange={(e) => void onFile(e.target.files?.[0])}
             />
@@ -126,7 +176,14 @@ export function AttachmentsPanel({
             title: t('attachments.column.name'),
             dataIndex: 'fileName',
             render: (v: string, r) => (
-              <a href={attachmentApi.downloadUrl(r.id)} target="_blank" rel="noreferrer">{v}</a>
+              <Space size={4}>
+                <a href={attachmentApi.downloadUrl(r.id)}>{v}</a>
+                {previewKind(r.mimeType) && (
+                  <Button size="small" type="link" icon={<EyeOutlined />} onClick={() => setPreview(r)}>
+                    {t('attachments.preview')}
+                  </Button>
+                )}
+              </Space>
             ),
           },
           { title: t('attachments.column.size'), dataIndex: 'size', width: 90, align: 'right', className: 'num', render: sizeText },
@@ -152,6 +209,7 @@ export function AttachmentsPanel({
             : []),
         ]}
       />
+      <AttachmentPreviewModal item={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

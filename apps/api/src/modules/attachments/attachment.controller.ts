@@ -123,16 +123,20 @@ export class AttachmentController {
   async download(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
+    @Query('inline') inline: string | undefined,
     @Res({ passthrough: true }) res: { header: (name: string, value: string) => void; status?: (code: number) => unknown },
   ) {
     const row = await this.attachmentService.getMeta(req.session!.tenantId, id);
     assertEntityView(req, row.entityType);
+    const mime = (row.mimeType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const isSafeInline = inline === '1' && ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'].includes(mime);
     const rangeHeader = req.headers.range;
     res.header('Accept-Ranges', 'bytes');
-    res.header('Content-Type', row.mimeType || 'application/octet-stream');
+    res.header('Content-Type', mime);
+    res.header('X-Content-Type-Options', 'nosniff');
     res.header(
       'Content-Disposition',
-      `attachment; filename="attachment"; filename*=UTF-8''${encodeURIComponent(row.fileName)}`,
+      `${isSafeInline ? 'inline' : 'attachment'}; filename="attachment"; filename*=UTF-8''${encodeURIComponent(row.fileName)}`,
     );
     if (typeof rangeHeader === 'string' && rangeHeader.includes('bytes=')) {
       const range = parseRange(rangeHeader, row.size);

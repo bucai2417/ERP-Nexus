@@ -529,12 +529,31 @@ export const exchangeRateCreateSchema = z.object({
 export type ExchangeRateCreateInput = z.infer<typeof exchangeRateCreateSchema>;
 
 export const notificationChannelUpsertSchema = z.object({
-  channelType: z.enum(['WECOM', 'DINGTALK', 'GENERIC']),
-  webhookUrl: z.string().trim().url().max(500),
+  channelType: z.enum(['WECOM', 'DINGTALK', 'GENERIC', 'EMAIL']),
+  webhookUrl: z.string().trim().url().max(500).optional().default(''),
   secret: z.string().max(200).optional(),
+  smtpHost: z.string().trim().min(1).max(200).optional(),
+  smtpPort: z.number().int().min(1).max(65535).optional(),
+  smtpUser: z.string().trim().max(200).optional(),
+  smtpPassword: z.string().max(200).optional(),
+  smtpFrom: z.string().trim().max(200).optional(),
+  smtpSecure: z.boolean().optional(),
   enabled: z.boolean().default(true),
+}).superRefine((v, ctx) => {
+  if (v.channelType !== 'EMAIL' && !v.webhookUrl) {
+    ctx.addIssue({ code: 'custom', path: ['webhookUrl'], message: '请填写 Webhook 地址' });
+  }
+  if (v.channelType === 'EMAIL') {
+    if (!v.smtpHost) ctx.addIssue({ code: 'custom', path: ['smtpHost'], message: '请填写 SMTP 服务器' });
+    if (!v.smtpPort) ctx.addIssue({ code: 'custom', path: ['smtpPort'], message: '请填写 SMTP 端口' });
+    if (!v.smtpFrom) ctx.addIssue({ code: 'custom', path: ['smtpFrom'], message: '请填写发件人邮箱' });
+  }
 });
 export type NotificationChannelUpsertInput = z.infer<typeof notificationChannelUpsertSchema>;
+
+export const userNotifyEmailSchema = z.object({
+  notifyEmail: z.string().trim().email('请输入有效的邮箱地址').max(200).nullable(),
+});
 
 export const portalTokenCreateSchema = z.object({
   partyType: z.enum(['SUPPLIER', 'CUSTOMER']),

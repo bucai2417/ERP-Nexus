@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { PERMISSIONS as P } from '@nexus/shared';
+import { ERROR_CODES, PERMISSIONS as P } from '@nexus/shared';
 import type { Database } from '../../db/client';
 import { outboxDelivery, outboxEvent, outboxSubscription } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
@@ -177,6 +177,30 @@ export class OutboxService {
       created++;
     }
     return created;
+  }
+
+  /** 管理员重放死信投递：仅重置 DEAD 记录为 PENDING，不重建事件，幂等安全。 */
+  async replayDeadDelivery(actor: { tenantId: string; userId: string; permissions: string[] }, id: string) {
+    return this.scoped(actor, async tx => {
+      const [row] = await tx.update(outboxDelivery)
+        .set({ status: 'PENDING', attempts: 0, lastError: null, lastStatus: null, nextAttemptAt: new Date() })
+        .where(and(
+          eq(outboxDelivery.id, id),
+          eq(outboxDelivery.tenantId, actor.tenantId),
+          eq(outboxDelivery.status, 'DEAD'),
+        ))
+        .returning({ id: outboxDelivery.id, eventId: outboxDelivery.eventId });
+      if (!row) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: '死信投递不存在' });
+      await tx.update(outboxEvent)
+        .set({ status: 'PROCESSING', deadAt: null, lastError: null })
+        .where(eq(outboxEvent.id, row.eventId));
+      await this.audit.record(tx, {
+        tenantId: actor.tenantId, userId: actor.userId,
+        action: 'platform.outbox.replay_dead', resourceType: 'outbox_delivery', resourceId: id,
+        payload: { eventId: row.eventId },
+      });
+      return { id: row.id, status: 'PENDING' };
+    });
   }
 
   secretFor(sub: typeof outboxSubscription.$inferSelect): string | null {

@@ -1076,7 +1076,10 @@ export const aiApi = {
     enabled?: boolean; toolNames?: string[]; requireConfirmForAll?: boolean; rateLimitPerMinute?: number;
   }) => apiFetch<ExternalAccessConfig>('/ai/external-access', { method: 'PATCH', body: JSON.stringify(body) }),
   selfTokens: () => apiFetch<ExternalAccessToken[]>('/ai/external-access/tokens'),
-  createSelfToken: (body: { name: string; scopes?: string[] | null; expiresAt: 0 | string | null; legalEntityId?: string | null }) =>
+  createSelfToken: (body: {
+    name: string; scopes?: string[] | null; expiresAt: 0 | string | null; legalEntityId?: string | null;
+    rateLimitPerMinute?: number; dailyQuota?: number;
+  }) =>
     apiFetch<ExternalAccessToken & { token: string }>('/ai/external-access/tokens', { method: 'POST', body: JSON.stringify(body) }),
   revokeSelfToken: (id: string) =>
     apiFetch<{ id: string; revokedAt: string }>(`/ai/external-access/tokens/${id}/revoke`, { method: 'POST', body: '{}' }),
@@ -2082,6 +2085,9 @@ export interface ExternalAccessToken {
   tokenPrefix: string;
   scopes: string[] | null;
   legalEntityId: string | null;
+  rateLimitPerMinute?: number | null;
+  dailyQuota?: number | null;
+  callCount?: number;
   expiresAt: string | null;
   neverExpires: boolean;
   revokedAt: string | null;
@@ -2912,9 +2918,23 @@ export interface NotificationChannelItem {
   webhookUrl: string;
   enabled: boolean;
   hasSecret: boolean;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpUser?: string | null;
+  smtpFrom?: string | null;
+  smtpSecure?: boolean;
+  hasSmtpPassword?: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+export const notifyEmailApi = {
+  get: () => apiFetch<{ notifyEmail: string | null }>('/auth/me/notify-email'),
+  set: (notifyEmail: string | null) =>
+    apiFetch<{ notifyEmail: string | null }>('/auth/me/notify-email', {
+      method: 'PUT', body: JSON.stringify({ notifyEmail }),
+    }),
+};
 
 
 export interface AssetDepreciationItem {
@@ -3575,7 +3595,7 @@ export const attachmentApi = {
     return apiFetch<AttachmentItem>('/attachments/multipart', { method: 'POST', body: form });
   },
   remove: (id: string) => apiFetch<{ ok: true }>(`/attachments/${id}`, { method: 'DELETE' }),
-  downloadUrl: (id: string) => `/api/v1/attachments/${id}/download`,
+  downloadUrl: (id: string, inline = false) => `/api/v1/attachments/${id}/download${inline ? '?inline=1' : ''}`,
   overview: () =>
     apiFetch<{ totalFiles: number; totalSize: number; byType: { entityType: string; count: number; size: number }[] }>(
       '/attachments/overview',
@@ -3782,6 +3802,8 @@ export interface DatabaseAdminStatus {
   sessionDriver: string;
   migrationCount: number;
   productionReady: boolean;
+  pgliteDataDir: string | null;
+  canSwitch: boolean;
 }
 
 export interface DatabaseAdminDiagnostics {
@@ -3822,7 +3844,37 @@ export const databaseAdminApi = {
     ),
   backup: (note?: string) =>
     apiFetch<BackupItem>('/system/database/backup', { method: 'POST', body: JSON.stringify({ note }) }),
+  sizes: (limit = 200) => apiFetch<DatabaseSizes>(`/system/database/sizes${qs({ limit })}`),
+  capacityPolicy: () => apiFetch<DatabaseCapacityPolicy>('/system/database/capacity-policy'),
+  setCapacityPolicy: (body: { limitBytes?: number | null; warnThresholdPct?: number }) =>
+    apiFetch<DatabaseCapacityPolicy>('/system/database/capacity-policy', { method: 'PUT', body: JSON.stringify(body) }),
 };
+
+export interface DatabaseCapacityPolicy {
+  limitBytes: number | null;
+  limitSource: string;
+  warnThresholdPct: number;
+}
+
+export interface DatabaseSizes extends DatabaseCapacityPolicy {
+  driver: string;
+  databaseSize: number;
+  relationBytes: number;
+  totalSize: string;
+  backupDirBytes: number;
+  remainingBytes: number | null;
+  usagePct: number | null;
+  exceeded: boolean;
+  warning: boolean;
+  items: {
+    tableName: string;
+    estimatedRows: number;
+    totalBytes: number;
+    tableBytes: number;
+    indexBytes: number;
+    totalSize: string;
+  }[];
+}
 
 // ------------------------------------------------------------------ 第三方集成
 
@@ -4107,6 +4159,48 @@ export interface SearchResult {
 
 export const searchApi = {
   query: (q: string) => apiFetch<SearchResult>(`/search${qs({ q })}`),
+};
+
+export interface AdminTokenItem {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  userId: string;
+  userName: string | null;
+  loginName: string | null;
+  scopes: string[] | null;
+  legalEntityId: string | null;
+  rateLimitPerMinute: number | null;
+  dailyQuota: number | null;
+  callCount: number;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+  neverExpires: boolean;
+}
+
+export interface AdminTokenUsage {
+  tokenId: string;
+  tokenName: string;
+  callCount: number;
+  days: number;
+  totals: { calls: number; errors: number; avgDurationMs: number };
+  routes: { route: string; method: string; statusCode: number; calls: number; avgDurationMs: number }[];
+}
+
+export const devPortalApi = {
+  listTokens: (includeRevoked = false) =>
+    apiFetch<{ items: AdminTokenItem[]; stats: { active: number; revoked: number; expired: number; neverExpires: number; neverUsed: number } }>(
+      `/system/admin-tokens/list${qs({ includeRevoked })}`,
+    ),
+  tokenUsage: (id: string, days = 7) => apiFetch<AdminTokenUsage>(`/system/admin-tokens/${id}/usage${qs({ days })}`),
+  revokeToken: (id: string) => apiFetch<{ id: string; revokedAt: string }>(`/system/admin-tokens/${id}/revoke`, { method: 'POST', body: '{}' }),
+  revokeStale: (unusedDays = 30) =>
+    apiFetch<{ count: number; items: { id: string; name: string }[] }>(`/system/admin-tokens/revoke-stale${qs({ unusedDays })}`, {
+      method: 'POST',
+      body: '{}',
+    }),
 };
 
 export type BriefingSeverity = 'CRITICAL' | 'WARNING' | 'INFO';

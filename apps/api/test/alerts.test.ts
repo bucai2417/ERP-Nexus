@@ -32,8 +32,8 @@ beforeAll(async () => {
   tenantBId = tB.id;
 
   const [wh] = await memDb.insert(schema.warehouse).values({ tenantId: tenantAId, warehouseCode: 'W1', warehouseName: '主仓' }).returning();
-  const [m1] = await memDb.insert(schema.material).values({ tenantId: tenantAId, materialCode: 'M1', materialName: '低库存物料', uomCode: 'PCS' }).returning();
-  const [m2] = await memDb.insert(schema.material).values({ tenantId: tenantAId, materialCode: 'M2', materialName: '满仓物料', uomCode: 'PCS' }).returning();
+  const [m1] = await memDb.insert(schema.material).values({ tenantId: tenantAId, materialCode: 'M1', materialName: '低库存物料', uomCode: 'PCS', safetyStock: '1' }).returning();
+  const [m2] = await memDb.insert(schema.material).values({ tenantId: tenantAId, materialCode: 'M2', materialName: '满仓物料', uomCode: 'PCS', safetyStock: '1' }).returning();
   await memDb.insert(schema.inventoryBalance).values([
     { tenantId: tenantAId, warehouseId: wh.id, materialId: m1.id, qty: '0', reservedQty: '0' },
     { tenantId: tenantAId, warehouseId: wh.id, materialId: m2.id, qty: '5', reservedQty: '5' },

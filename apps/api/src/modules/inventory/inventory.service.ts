@@ -8,7 +8,7 @@ import { nextDocumentNo } from '../../common/document-number';
 import type { PageQuery } from '../../common/pagination';
 import { isUniqueViolation } from '../../common/zod';
 import type { Database } from '../../db/client';
-import { inventoryBalance, inventoryBatch, inventoryTransaction, material, qualityInspection, stockCount, stockCountLine, stockTransfer, stockTransferLine, warehouse, customer, deliveryOrder, goodsReceipt, purchaseOrder, purchaseReturn, salesOrder, salesReturn, supplier } from '../../db/schema';
+import { inventoryBalance, inventoryBatch, inventorySerial, inventoryTransaction, material, qualityInspection, stockCount, stockCountLine, stockTransfer, stockTransferLine, warehouse, customer, deliveryOrder, goodsReceipt, purchaseOrder, purchaseReturn, salesOrder, salesReturn, supplier } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { AuditService } from '../platform/audit.service';
 import { DATABASE } from '../platform/database.token';
@@ -604,6 +604,70 @@ export class InventoryService {
         }
       }
 
+      if (mat.trackingType === 'SERIAL') {
+        if (!qty.eq(1)) {
+          throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.serial-quantity-must-be-one') });
+        }
+        const today = input.businessDate ?? new Date().toISOString().slice(0, 10);
+        if (input.direction === 'IN') {
+          const [existing] = await tx
+            .select({ id: inventorySerial.id, status: inventorySerial.status })
+            .from(inventorySerial)
+            .where(and(eq(inventorySerial.tenantId, tenantId), eq(inventorySerial.serialNo, batchNo)))
+            .for('update');
+          if (existing && existing.status === 'IN_STOCK') {
+            throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.serial-already-in-stock') });
+          }
+          await tx
+            .insert(inventorySerial)
+            .values({
+              tenantId,
+              warehouseId: input.warehouseId,
+              materialId: input.materialId,
+              serialNo: batchNo,
+              batchNo,
+              status: 'IN_STOCK',
+              inboundDate: today,
+              outboundDate: null,
+              sourceType: input.sourceType ?? null,
+              sourceId: input.sourceId ?? null,
+            })
+            .onConflictDoUpdate({
+              target: [inventorySerial.tenantId, inventorySerial.serialNo],
+              set: {
+                warehouseId: input.warehouseId,
+                materialId: input.materialId,
+                batchNo,
+                status: 'IN_STOCK',
+                inboundDate: today,
+                outboundDate: null,
+                sourceType: input.sourceType ?? null,
+                sourceId: input.sourceId ?? null,
+                updatedAt: new Date(),
+              },
+            });
+        } else {
+          const [serialRow] = await tx
+            .select({ id: inventorySerial.id })
+            .from(inventorySerial)
+            .where(and(
+              eq(inventorySerial.tenantId, tenantId),
+              eq(inventorySerial.serialNo, batchNo),
+              eq(inventorySerial.warehouseId, input.warehouseId),
+              eq(inventorySerial.materialId, input.materialId),
+              eq(inventorySerial.status, 'IN_STOCK'),
+            ))
+            .for('update');
+          if (!serialRow) {
+            throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.serial-not-found-or-not-in-stock') });
+          }
+          await tx
+            .update(inventorySerial)
+            .set({ status: 'OUT', outboundDate: today, updatedAt: new Date() })
+            .where(and(eq(inventorySerial.id, serialRow.id), eq(inventorySerial.status, 'IN_STOCK')));
+        }
+      }
+
       const [txRow] = await tx
         .insert(inventoryTransaction)
         .values({
@@ -639,6 +703,77 @@ export class InventoryService {
       });
 
       return { transaction: txRow, balance: updatedRows[0] };
+  }
+
+  /** 按可用量（qty - reservedQty）原子占用库存，条件更新防并发超占。 */
+  async reserveStockTx(tx: Database, tenantId: string, actorId: string, input: {
+    warehouseId: string; materialId: string; quantity: string; sourceType: string; sourceId: string;
+  }, meta: InventoryRequestMeta) {
+    const qty = new Decimal(input.quantity);
+    if (!qty.isFinite() || qty.lte(0) || qty.decimalPlaces() > 6) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quantity-must-be-greater-than-0-with-up-to') });
+    }
+    const qtyText = qty.toFixed(6);
+    const [row] = await tx.update(inventoryBalance)
+      .set({ reservedQty: sql`${inventoryBalance.reservedQty} + ${qtyText}`, updatedAt: new Date() })
+      .where(and(
+        eq(inventoryBalance.tenantId, tenantId),
+        eq(inventoryBalance.warehouseId, input.warehouseId),
+        eq(inventoryBalance.materialId, input.materialId),
+        sql`${inventoryBalance.qty} - ${inventoryBalance.reservedQty} >= ${qtyText}`,
+      ))
+      .returning({ id: inventoryBalance.id });
+    if (!row) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.insufficient-stock-cannot-issue') });
+    }
+    await tx.insert(inventoryTransaction).values({
+      tenantId, warehouseId: input.warehouseId, materialId: input.materialId,
+      businessType: 'RESERVE', direction: 'OUT', quantity: qtyText,
+      businessDate: new Date().toISOString().slice(0, 10),
+      sourceType: input.sourceType, sourceId: input.sourceId, operatorId: actorId,
+    });
+    await this.audit.record(tx, {
+      tenantId, userId: actorId, action: 'inventory.reserve',
+      resourceType: 'inventory_balance', resourceId: row.id,
+      payload: { ...input }, ...meta,
+    });
+    return { id: row.id, quantity: qtyText };
+  }
+
+  /** 释放已占用库存；发货过账时同时扣减 qty 与 reservedQty，取消时仅释放 reservedQty。 */
+  async releaseStockTx(tx: Database, tenantId: string, actorId: string, input: {
+    warehouseId: string; materialId: string; quantity: string; sourceType: string; sourceId: string; consume?: boolean;
+  }, meta: InventoryRequestMeta) {
+    const qty = new Decimal(input.quantity);
+    if (!qty.isFinite() || qty.lte(0) || qty.decimalPlaces() > 6) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.the-quantity-must-be-greater-than-0-with-up-to') });
+    }
+    const qtyText = qty.toFixed(6);
+    const [row] = await tx.update(inventoryBalance)
+      .set({
+        reservedQty: sql`greatest(${inventoryBalance.reservedQty} - ${qtyText}, 0)`,
+        ...(input.consume ? { qty: sql`greatest(${inventoryBalance.qty} - ${qtyText}, 0)` } : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(inventoryBalance.tenantId, tenantId),
+        eq(inventoryBalance.warehouseId, input.warehouseId),
+        eq(inventoryBalance.materialId, input.materialId),
+        sql`${inventoryBalance.reservedQty} >= ${qtyText}`,
+        ...(input.consume ? [sql`${inventoryBalance.qty} >= ${qtyText}`] : []),
+      ))
+      .returning({ id: inventoryBalance.id });
+    if (!row) {
+      throw new BadRequestException({ code: ERROR_CODES.VALIDATION_FAILED, message: t('err.insufficient-stock-cannot-issue') });
+    }
+    await tx.insert(inventoryTransaction).values({
+      tenantId, warehouseId: input.warehouseId, materialId: input.materialId,
+      businessType: input.consume ? 'SALES_OUT' : 'RELEASE_RESERVE',
+      direction: 'OUT', quantity: qtyText,
+      businessDate: new Date().toISOString().slice(0, 10),
+      sourceType: input.sourceType, sourceId: input.sourceId, operatorId: actorId,
+    });
+    return { id: row.id, quantity: qtyText };
   }
 
   async createTransfer(tenantId: string, actorId: string, legalEntityId: string | null, input: StockTransferCreateInput, meta: InventoryRequestMeta) {

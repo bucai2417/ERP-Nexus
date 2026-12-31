@@ -99,7 +99,11 @@ export async function collectAlerts(tx: Database, tenantId: string) {
         .from(inventoryBalance)
         .innerJoin(material, and(eq(material.tenantId, tenantId), eq(inventoryBalance.materialId, material.id)))
         .innerJoin(warehouse, and(eq(warehouse.tenantId, tenantId), eq(inventoryBalance.warehouseId, warehouse.id)))
-        .where(and(eq(inventoryBalance.tenantId, tenantId), sql`${inventoryBalance.qty} <= ${inventoryBalance.reservedQty}`))
+        .where(and(
+          eq(inventoryBalance.tenantId, tenantId),
+          sql`${inventoryBalance.qty} - ${inventoryBalance.reservedQty} <= ${material.safetyStock}`,
+          sql`${material.safetyStock} > 0`,
+        ))
         .orderBy(asc(inventoryBalance.qty), asc(inventoryBalance.id))
         .limit(50);
       for (const row of lowRows) {

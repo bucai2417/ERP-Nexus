@@ -1,8 +1,8 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { ERROR_CODES, PERMISSIONS as P } from '@nexus/shared';
 import type { Database } from '../../db/client';
-import { apiToken, userAccount } from '../../db/schema';
+import { apiToken, apiTokenUsageLog, userAccount } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
 import { t } from '../../common/i18n';
 import { DATABASE } from './database.token';
@@ -39,6 +39,7 @@ export class AdminTokenService {
         id: apiToken.id, name: apiToken.name, tokenPrefix: apiToken.tokenPrefix,
         userId: apiToken.userId, userName: userAccount.displayName, loginName: userAccount.loginName,
         scopes: apiToken.scopes, legalEntityId: apiToken.legalEntityId,
+        rateLimitPerMinute: apiToken.rateLimitPerMinute, dailyQuota: apiToken.dailyQuota, callCount: apiToken.callCount,
         expiresAt: apiToken.expiresAt, revokedAt: apiToken.revokedAt,
         lastUsedAt: apiToken.lastUsedAt, createdAt: apiToken.createdAt,
         neverExpires: sql<boolean>`${apiToken.expiresAt} is null`,
@@ -54,6 +55,41 @@ export class AdminTokenService {
         neverUsed: sql<number>`count(*) filter (where ${apiToken.revokedAt} is null and ${apiToken.lastUsedAt} is null)::int`,
       }).from(apiToken).where(eq(apiToken.tenantId, actor.tenantId));
       return { items: rows, stats };
+    });
+  }
+
+  async tokenUsage(actor: AdminActor, tokenId: string, days = 7) {
+    assertManage(actor);
+    const span = Math.min(90, Math.max(1, Math.floor(days)));
+    const since = new Date(Date.now() - span * 86400_000);
+    return withTenant(this.database, actor.tenantId, async tx => {
+      const [token] = await tx.select({ id: apiToken.id, name: apiToken.name, callCount: apiToken.callCount })
+        .from(apiToken).where(and(eq(apiToken.id, tokenId), eq(apiToken.tenantId, actor.tenantId))).limit(1);
+      if (!token) throw new NotFoundException({ code: ERROR_CODES.SYSTEM_NOT_FOUND, message: t('err.the-api-token-does-not-exist') });
+      const rows = await tx.select({
+        route: apiTokenUsageLog.route, method: apiTokenUsageLog.method,
+        statusCode: apiTokenUsageLog.statusCode,
+        calls: sql<number>`count(*)::int`,
+        avgDurationMs: sql<number>`coalesce(round(avg(${apiTokenUsageLog.durationMs}))::int, 0)`,
+      }).from(apiTokenUsageLog)
+        .where(and(
+          eq(apiTokenUsageLog.tenantId, actor.tenantId),
+          eq(apiTokenUsageLog.tokenId, tokenId),
+          gte(apiTokenUsageLog.createdAt, since),
+        ))
+        .groupBy(apiTokenUsageLog.route, apiTokenUsageLog.method, apiTokenUsageLog.statusCode)
+        .orderBy(desc(sql`count(*)`)).limit(50);
+      const [totals] = await tx.select({
+        calls: sql<number>`count(*)::int`,
+        errors: sql<number>`count(*) filter (where ${apiTokenUsageLog.statusCode} >= 400)::int`,
+        avgDurationMs: sql<number>`coalesce(round(avg(${apiTokenUsageLog.durationMs}))::int, 0)`,
+      }).from(apiTokenUsageLog)
+        .where(and(
+          eq(apiTokenUsageLog.tenantId, actor.tenantId),
+          eq(apiTokenUsageLog.tokenId, tokenId),
+          gte(apiTokenUsageLog.createdAt, since),
+        ));
+      return { tokenId, tokenName: token.name, callCount: Number(token.callCount), days: span, totals, routes: rows };
     });
   }
 

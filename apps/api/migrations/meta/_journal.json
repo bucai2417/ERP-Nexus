@@ -568,6 +568,34 @@
       "when": 1800547200000,
       "tag": "0080_backup_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1800633600000,
+      "tag": "0081_encrypt_channel_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1800720000000,
+      "tag": "0082_api_token_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1800806400000,
+      "tag": "0083_email_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1800892800000,
+      "tag": "0084_database_capacity_policy",
+      "breakpoints": true
     }
   ]
 }

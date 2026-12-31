@@ -10,9 +10,12 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { config } from './config';
 import { registerHttpSecurity } from './common/http-security';
+import { registerDocsAccess } from './common/docs-access';
+import { DATABASE } from './modules/platform/database.token';
 import { LOCALE_HEADER, resolveLocale, runWithLocale } from './common/i18n';
 import { registerRequestMetrics } from './common/observability';
 import { assertProductionSettings } from './common/security-config';
+import { bootstrapDatabase } from './db/bootstrap';
 import { createOpenApiDocument } from './openapi-document';
 import { AuthService } from './modules/identity/auth.service';
 import { SchedulerService } from './modules/scheduler/scheduler.service';
@@ -29,6 +32,7 @@ interface FastifyLikeReply {
 
 async function bootstrap(): Promise<void> {
   assertProductionSettings(process.env);
+  await bootstrapDatabase();
   // 附件上传为 JSON Base64（上限 5MB），放宽 Fastify 默认 1MB 请求体限制。
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
@@ -50,6 +54,7 @@ async function bootstrap(): Promise<void> {
     runWithLocale(resolveLocale(req.headers[LOCALE_HEADER]), done);
   });
 
+  registerDocsAccess(app.getHttpAdapter().getInstance(), app.get(DATABASE));
   const openApiDocument = createOpenApiDocument(app);
   SwaggerModule.setup('api/docs', app, openApiDocument);
   app.get(AiToolCatalog).initializeFromApp(app);

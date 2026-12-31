@@ -1,4 +1,4 @@
-import { pgTable, uniqueIndex, index, varchar, uuid, timestamp, numeric, integer, date, text, jsonb, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, uniqueIndex, index, varchar, uuid, timestamp, numeric, integer, bigint, date, text, jsonb, boolean } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { tenant } from './tenant';
 
@@ -538,6 +538,9 @@ export const apiToken = pgTable(
     tokenHash: varchar('token_hash', { length: 64 }).notNull(),
     scopes: jsonb('scopes').$type<string[]>(),
     legalEntityId: uuid('legal_entity_id'),
+    rateLimitPerMinute: integer('rate_limit_per_minute'),
+    dailyQuota: integer('daily_quota'),
+    callCount: bigint('call_count', { mode: 'number' }).notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),

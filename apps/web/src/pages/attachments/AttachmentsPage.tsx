@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n';
-import { DeleteOutlined } from '@ant-design/icons';
+import { AttachmentPreviewModal, canPreviewAttachment } from '../../components/AttachmentsPanel';
+import { DeleteOutlined, EyeOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Empty, Input, Popconfirm, Result, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
@@ -27,6 +28,7 @@ export function AttachmentsPage() {
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [entityType, setEntityType] = useState<string | undefined>();
+  const [preview, setPreview] = useState<AttachmentCenterItem | null>(null);
   const overview = useQuery({ queryKey: ['attachments', 'overview'], queryFn: attachmentApi.overview, enabled: allowed });
   const list = useQuery({
     queryKey: ['attachments', 'all', page, keyword, entityType],
@@ -121,7 +123,14 @@ export function AttachmentsPage() {
               title: t('attachments.column.fileName'),
               dataIndex: 'fileName',
               render: (v: string, r) => (
-                <a href={attachmentApi.downloadUrl(r.id)} target="_blank" rel="noreferrer">{v}</a>
+                <Space size={4}>
+                  <a href={attachmentApi.downloadUrl(r.id)}>{v}</a>
+                  {canPreviewAttachment(r.mimeType) && (
+                    <Button size="small" type="link" icon={<EyeOutlined />} onClick={() => setPreview(r)}>
+                      {t('attachments.preview')}
+                    </Button>
+                  )}
+                </Space>
               ),
             },
             {
@@ -151,6 +160,7 @@ export function AttachmentsPage() {
           ]}
         />
       </Card>
+      <AttachmentPreviewModal item={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

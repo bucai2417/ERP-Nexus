@@ -8,6 +8,7 @@ export const userAccount = pgTable(
     id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
     loginName: varchar('login_name', { length: 64 }).notNull(),
     email: varchar('email', { length: 200 }),
+    notifyEmail: varchar('notify_email', { length: 200 }),
     phone: varchar('phone', { length: 32 }),
     displayName: varchar('display_name', { length: 100 }).notNull(),
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),

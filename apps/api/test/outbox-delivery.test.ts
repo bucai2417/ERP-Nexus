@@ -12,6 +12,7 @@ import type { Database } from '../src/db/client';
 import { addMembers } from './members';
 import { AuditService } from '../src/modules/platform/audit.service';
 import { isSafeWebhookUrl, matchesPattern, OutboxService, signPayload } from '../src/modules/platform/outbox.service';
+import { OutboxController } from '../src/modules/platform/outbox.controller';
 import { OutboxWorker } from '../src/modules/platform/outbox.worker';
 
 const pg = new PGlite();
@@ -122,4 +123,26 @@ describe('Outbox 可靠投递', () => {
       server.close();
     }
   }, 30000);
+
+  it('死信投递可通过控制器重放回 PENDING 且事件恢复处理态', async () => {
+    const [ev] = await db.insert(schema.outboxEvent).values({
+      tenantId: owner.tenantId, eventType: 'audit.dead.replay', aggregateType: 'test',
+      aggregateId: randomUUID(), payload: {}, status: 'DEAD', attempts: 5, deadAt: new Date(),
+    }).returning();
+    const [sub] = await db.insert(schema.outboxSubscription).values({
+      tenantId: owner.tenantId, name: '死信订阅', eventPattern: '*',
+      targetUrl: 'https://example.com/hook', enabled: true, createdBy: owner.userId,
+    }).returning();
+    const [delivery] = await db.insert(schema.outboxDelivery).values({
+      tenantId: owner.tenantId, eventId: ev.id, subscriptionId: sub.id,
+      status: 'DEAD', attempts: 5, lastError: 'HTTP 500',
+    }).returning();
+    const controller = new OutboxController(outbox);
+    const res = await controller.replay({ session: owner } as never, delivery.id);
+    expect(res).toEqual({ id: delivery.id, status: 'PENDING' });
+    const [after] = await db.select().from(schema.outboxDelivery).where(eq(schema.outboxDelivery.id, delivery.id));
+    expect(after.attempts).toBe(0);
+    expect(after.status).toBe('PENDING');
+    await outbox.deleteSubscription(owner, sub.id);
+  });
 });

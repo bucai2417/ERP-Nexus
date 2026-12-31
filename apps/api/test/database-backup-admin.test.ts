@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
+import { BadRequestException } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERMISSIONS as P } from '@nexus/shared';
 import * as schema from '../src/db/schema';
@@ -85,9 +86,58 @@ describe('database admin & backup chain', () => {
     expect(status.driver).toBe('pglite');
     expect(status.productionReady).toBe(false);
     expect(status.migrationCount).toBeGreaterThan(0);
+    expect(status.serverVersion).toBeTruthy();
+    expect(Number(status.databaseSize)).toBeGreaterThan(0);
+    expect(status.latencyMs).toBeGreaterThanOrEqual(0);
     const diag = await adminController.diagnostics(reqOf(manager));
     expect(diag.ready).toBe(false);
     expect(diag.checks.find(c => c.name === '业务表结构')?.ok).toBe(true);
+  });
+
+  it('measures database and per-table storage sizes with permission checks', async () => {
+    await expect(adminController.sizes(reqOf(viewer))).rejects.toThrow();
+    const sizes = await adminController.sizes(reqOf(manager));
+    expect(sizes.driver).toBe('pglite');
+    expect(sizes.databaseSize).toBeGreaterThan(0);
+    expect(sizes.relationBytes).toBeGreaterThan(0);
+    expect(sizes.totalSize).toBeTruthy();
+    expect(sizes.backupDirBytes).toBeGreaterThanOrEqual(0);
+    expect(sizes.items.length).toBeGreaterThan(10);
+    expect(sizes.items.some(i => i.tableName === 'tenant' && i.totalBytes > 0)).toBe(true);
+    for (const item of sizes.items) {
+      expect(item.tableBytes).toBeGreaterThanOrEqual(0);
+      expect(item.indexBytes).toBeGreaterThanOrEqual(0);
+      expect(item.totalBytes).toBeGreaterThanOrEqual(item.tableBytes);
+      expect(item.totalSize).toBeTruthy();
+    }
+    const limited = await adminController.sizes(reqOf(manager), '3');
+    expect(limited.items.length).toBe(3);
+  });
+
+  it('configures database capacity limit, warning threshold and remaining usage', async () => {
+
+    const initial = await adminController.capacityPolicy(reqOf(manager));
+    expect(initial.limitBytes).toBeNull();
+    expect(initial.warnThresholdPct).toBe(80);
+
+    const saved = await adminController.setCapacityPolicy(reqOf(manager), { limitBytes: 256 * 1024 ** 2, warnThresholdPct: 50 });
+    expect(saved.limitBytes).toBe(256 * 1024 ** 2);
+    expect(saved.limitSource).toBe('configured');
+    expect(saved.warnThresholdPct).toBe(50);
+
+    const sizes = await adminController.sizes(reqOf(manager), '5');
+    expect(sizes.limitBytes).toBe(256 * 1024 ** 2);
+    expect(sizes.remainingBytes).toBeGreaterThan(0);
+    expect(sizes.usagePct).toBeGreaterThan(0);
+    expect(sizes.usagePct).toBeLessThan(100);
+    expect(sizes.exceeded).toBe(false);
+    expect(sizes.warning).toBe(false);
+
+    const cleared = await adminController.setCapacityPolicy(reqOf(manager), { limitBytes: null });
+    expect(cleared.limitBytes).toBeNull();
+    const afterClear = await adminController.sizes(reqOf(manager), '3');
+    expect(afterClear.remainingBytes).toBeNull();
+    expect(afterClear.usagePct).toBeNull();
   });
 
   it('creates, lists, imports and restores tenant backups', async () => {

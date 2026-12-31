@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -111,5 +111,45 @@ describe('批次管理、移动加权平均成本与期初建账', () => {
       openingDate: '2026-12-01',
       lines: [{ materialId: openingMaterialId, quantity: '1' }],
     }, {})).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('序列号物料：出入库校验唯一序列号与数量，并同步台账状态', async () => {
+    const [sm] = await memDb.insert(schema.material).values({
+      tenantId, materialCode: 'SN-M1', materialName: '序列号物料', trackingType: 'SERIAL',
+    }).returning();
+    const meta = {};
+
+    await expect(inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'IN', quantity: '2', batchNo: 'SN-001',
+    }, meta)).rejects.toMatchObject({ status: 400 });
+
+    await inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'IN', quantity: '1', batchNo: 'SN-001',
+    }, meta);
+    const [created] = await memDb.select().from(schema.inventorySerial)
+      .where(and(eq(schema.inventorySerial.tenantId, tenantId), eq(schema.inventorySerial.serialNo, 'SN-001')));
+    expect(created.status).toBe('IN_STOCK');
+    expect(created.warehouseId).toBe(warehouseId);
+    expect(created.materialId).toBe(sm.id);
+
+    await expect(inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'IN', quantity: '1', batchNo: 'SN-001',
+    }, meta)).rejects.toMatchObject({ status: 400 });
+
+    await expect(inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'OUT', quantity: '1', batchNo: 'SN-999',
+    }, meta)).rejects.toMatchObject({ status: 400 });
+
+    await inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'OUT', quantity: '1', batchNo: 'SN-001',
+    }, meta);
+    const [issued] = await memDb.select().from(schema.inventorySerial)
+      .where(eq(schema.inventorySerial.id, created.id));
+    expect(issued.status).toBe('OUT');
+    expect(issued.outboundDate).toBeTruthy();
+
+    await expect(inventory.createMovement(tenantId, actorId, {
+      warehouseId, materialId: sm.id, direction: 'OUT', quantity: '1', batchNo: 'SN-001',
+    }, meta)).rejects.toMatchObject({ status: 400 });
   });
 });

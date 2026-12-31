@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { apiToken, tenant as tenantTable, userAccount } from '../../db/schema';
 import { withTenant } from '../../db/tenant-tx';
@@ -12,6 +12,7 @@ import type { FastifyRequest } from 'fastify';
 import { IS_PUBLIC } from '../../common/public.decorator';
 import { sessionStore, type SessionData } from '../../common/session-store';
 import { t } from '../../common/i18n';
+import { apiTokenRateLimiter } from '../../common/api-token-rate-limit';
 
 export interface AuthenticatedRequest extends FastifyRequest {
   session?: SessionData;
@@ -38,7 +39,8 @@ export class SessionGuard implements CanActivate {
       if (!tokenRow || tokenRow.revokedAt || (tokenRow.expiresAt && tokenRow.expiresAt.getTime() < Date.now())) {
         throw new UnauthorizedException({ code: ERROR_CODES.AUTH_SESSION_EXPIRED, message: t('err.not-signed-in-or-the-session-has-expired') });
       }
-      await this.database.update(apiToken).set({ lastUsedAt: new Date() }).where(eq(apiToken.id, tokenRow.id));
+      await apiTokenRateLimiter.consume(tokenRow.id, tokenRow.rateLimitPerMinute, tokenRow.dailyQuota);
+      await this.database.update(apiToken).set({ lastUsedAt: new Date(), callCount: sql`${apiToken.callCount} + 1` }).where(eq(apiToken.id, tokenRow.id));
       const [account] = await this.database.select({ loginName: userAccount.loginName, displayName: userAccount.displayName }).from(userAccount).where(eq(userAccount.id, tokenRow.userId)).limit(1);
       const [tenantRow] = await this.database.select({ tenantName: tenantTable.tenantName }).from(tenantTable).where(eq(tenantTable.id, tokenRow.tenantId)).limit(1);
       const { access, books } = await withTenant(this.database, tokenRow.tenantId, (tx) =>

@@ -38,15 +38,19 @@ export function registerHttpSecurity(server: FastifyInstance, options: HttpSecur
     if (req.url.split('?')[0] === '/api/v1/auth/sso/saml/acs') return;
     const origin = req.headers.origin;
     const site = req.headers['sec-fetch-site'];
-    // 标准 MCP 客户端使用 Bearer API Token 且不带浏览器 CSRF 头；跨站浏览器请求仍被拒绝。
-    const isMcpBearer = req.url.split('?')[0] === '/api/v1/ai/mcp'
+    // 外部程序使用 Bearer API Token 调用开放接口，不带浏览器 CSRF 头；跨站浏览器请求仍被拒绝。
+    const urlPath = req.url.split('?')[0];
+    const isApiBearerWrite = urlPath.startsWith('/api/v1/')
       && typeof req.headers.authorization === 'string'
       && /^Bearer nxpat_[a-f0-9]{48}$/i.test(req.headers.authorization.trim());
-    if (!isMcpBearer && (req.headers['x-nexus-csrf'] !== '1' || site === 'cross-site'
+    if (site === 'cross-site') {
+      return reply.code(403).send({ code: 'CSRF_REJECTED', message: '请求来源验证失败，请从系统页面操作' });
+    }
+    if (!isApiBearerWrite && (req.headers['x-nexus-csrf'] !== '1'
       || (origin !== undefined && (typeof origin !== 'string' || !options.origins.includes(origin))))) {
       return reply.code(403).send({ code: 'CSRF_REJECTED', message: '请求来源验证失败，请从系统页面操作' });
     }
-    if (isMcpBearer && site === 'cross-site') {
+    if (isApiBearerWrite && origin !== undefined && (typeof origin !== 'string' || !options.origins.includes(origin))) {
       return reply.code(403).send({ code: 'CSRF_REJECTED', message: '请求来源验证失败，请从系统页面操作' });
     }
     if (req.url.split('?')[0].startsWith('/api/v1/attachments') && req.headers['content-length']) {
