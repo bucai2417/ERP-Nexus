@@ -8,3 +8,13 @@ dist/
 .tmp_*
 .DS_Store
 Thumbs.db
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+design/
+skills-lock.json
+.agents/
+.claude/skills/
+packages/shared/src/*.js
